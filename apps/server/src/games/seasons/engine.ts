@@ -66,9 +66,10 @@ import {
   resolveCost,
 } from './rules/play.js';
 import { randIntAt, shuffleWithSeed } from './rules/random.js';
-import { crystalsAfterGain, drawOne, drawToHand, patchPlayer, playerLogName, printedCardType, pushLog, seatName, winterStaffActive } from './rules/state.js';
+import { activeShields, actualReserveCount, actualReserveTotal, crystalGainText, crystalsAfterGain, drawOne, drawToHand, gainCrystals, logCardDiscard, logCardsKept, patchPlayer, logPlayerChanges, playerLogName, printedCardType, pushLog, removeRuntimeTwists, seatName, transmutationBonus, winterStaffActive } from './rules/state.js';
 import { parseCardList, parseElementAlloc } from './rules/choice.js';
 import { DICE_BY_ELEMENT } from './rules/dice.js';
+import { canUndo, reduceWithUndo } from './rules/undo.js';
 
 /* ------------------------------------------------------------------ */
 /* 状态                                                                */
@@ -113,7 +114,9 @@ export interface SeasonsCardMarks {
   /** Raven target instance uid. */
   ravenTarget?: number;
   ravenOriginalId?: number;
-  /** Argosian lock source instance uid. */
+  /** A resolved leave event must not repeatedly sacrifice a shield-protected Raven. */
+  ravenTargetLost?: boolean;
+  /** Effective lock source; persistent edges remain in lockSources while suspended. */
   lockSource?: number;
   lockSources?: number[];
   /** Urmian one-shot trap is still armed. */
@@ -132,9 +135,12 @@ export interface SeasonsCardMarks {
   storedFire?: number;
   /** Persistent jewel tokens, independent of which element was sealed. */
   jewels?: number;
+  jewelElements?: Element[];
 }
 
 export interface SeasonsPlayerState {
+  /** Counter used to enforce Titan's prepayment atomically across every sacrifice path. */
+  sacrificeCount?: number;
   seat: number;
   /** 第 1 年手牌 */
   hand: CardRef[];
@@ -164,6 +170,9 @@ export interface SeasonsPlayerState {
   transmuteBonus: number;
   /** Whether this player used Io's Transmuter during the current round. */
   transmutedThisTurn: boolean;
+  /** Set only when this turn's crystal die reward was actually resolved. */
+  crystalDieResolved?: boolean;
+  transmutersUsed?: number[];
   /** 本回合已激活的能力："<uid>:<abilityKey>" */
   activatedThisTurn: string[];
   /** Extension-card persistent state, keyed by card instance uid. */
@@ -171,6 +180,12 @@ export interface SeasonsPlayerState {
 }
 
 export interface SeasonsState {
+  /** Private, flat snapshots. Never included in a player/spectator view. */
+  undo?: { seat: number; frames: Omit<SeasonsState, 'undo'>[] };
+  /** Transient guard for the pure reducer's sacrifice-cost preflight. Never persisted. */
+  prepaidSacrificeTaxes?: boolean;
+  drawCount?: number;
+  singleDraws?: { seat: number; card: CardRef }[];
   version: 1;
   rulesVersion?: 'seasons-90-v2';
   /** Monotonic successful-action counter used by summon events and their continuations. */
@@ -183,8 +198,9 @@ export interface SeasonsState {
   players: SeasonsPlayerState[];
   deck: CardRef[];
   discard: CardRef[];
-  /** 0–35 */
+  /** Absolute month, including movement beyond year three during the final round. */
   month: number;
+  gameEndPending?: boolean;
   year: number;
   seasonIdx: number;
   season: SeasonsSeasonState | null;
@@ -232,18 +248,69 @@ function promoteQueued(state: SeasonsState): SeasonsState {
   while (queue.length > 0) {
     const [next, ...rest] = queue;
     if (!next) break;
+    if (next.key === 'speedwall') {
+      const drawer = state.players[Number(next.options.drawerSeat)];
+      const card = next.options.card as CardRef;
+      const owner = state.players[next.choosingSeat];
+      if (!drawer?.hand.some((item) => item.u === card.u) || !owner ||
+        !owner.played.some((item) => item.u === next.options.cardUid && !lockedOut(owner, item))) {
+        queue = rest;
+        continue;
+      }
+    }
     if (next.kind === 'finish_turn') {
       const result = finishEndTurn({ ...state, pendingQueue: rest }, next.choosingSeat);
       return result.ok ? promoteQueued(result.state) : state;
     }
-    if (next.kind === 'finish_game') return finishGame({ ...state, month: TOTAL_MONTHS, pendingQueue: rest });
+    if (next.kind === 'finish_game') return finishGame({ ...state, month: Math.max(state.month, TOTAL_MONTHS), pendingQueue: rest });
+    if (next.kind === 'summon_entry') {
+      const base = resolveSummonEntry({ ...state, pendingQueue: [] },
+        next.choosingSeat, Number(next.options.cardUid));
+      return promoteQueued({ ...base, pendingQueue: [...base.pendingQueue, ...rest] });
+    }
+    if (next.kind === 'month_step') {
+      const base = stepMonth({ ...state, pendingQueue: [] }, Number(next.options.direction));
+      return promoteQueued({ ...base, pendingQueue: [...base.pendingQueue, ...rest] });
+    }
+    if (next.kind === 'complete_month_move') {
+      const base = { ...state, pendingQueue: rest };
+      if (!next.options.reroll) return promoteQueued(base);
+      if (base.gameEndPending || base.month >= TOTAL_MONTHS) {
+        return promoteQueued(queueChoice(base, {
+          kind: 'finish_game', key: 'finish_game', choosingSeat: 0, options: {},
+        }));
+      }
+      return promoteQueued(queueChoice(base, {
+        kind: 'start_month', key: 'start_month', choosingSeat: 0, options: {},
+      }));
+    }
+    if (next.kind === 'start_month') return promoteQueued({ ...startMonth({ ...state, pendingQueue: [] }), pendingQueue: rest });
     if (next.kind === 'round_end_card') {
-      let settled = applyRoundEndCard(
-        { ...state, pendingQueue: [] }, next.choosingSeat, Number(next.options.cardUid),
-      );
-      settled = reconcileArgosianLocks(state, reconcileRavens(settled));
-      settled = normalizeReserve(state, settled);
-      return promoteQueued({ ...settled, pendingQueue: [...settled.pendingQueue, ...rest] });
+      return promoteQueued(settleRoundEndCard(
+        { ...state, pendingQueue: rest }, next.choosingSeat, Number(next.options.cardUid),
+      ));
+    }
+    if (next.kind === 'round_end_player') {
+      const base = { ...state, pendingQueue: [] };
+      const cards = roundEndCandidates(base, next.choosingSeat);
+      if (!cards.length) {
+        state = base;
+        queue = rest;
+        continue;
+      }
+      if (cards.length > 1) {
+        return {
+          ...base,
+          pendingChoice: {
+            kind: 'card_pick', key: 'round_end_order', choosingSeat: next.choosingSeat, cards,
+            options: { title: '选择下一张结算回合结束效果的卡牌', label: '结算', amount: 1 },
+          },
+          pendingCards: cards, pendingQueue: [next, ...rest],
+        };
+      }
+      return promoteQueued(settleRoundEndCard(
+        { ...base, pendingQueue: [next, ...rest] }, next.choosingSeat, cards[0]!.u,
+      ));
     }
     if (next.kind === 'finish_round') {
       return promoteQueued(finishRound({ ...state, pendingQueue: rest }, next.choosingSeat));
@@ -327,7 +394,7 @@ function queueUrmianTrap(
       key: 'urmian_psychic_cage',
       choosingSeat: summonerSeat,
       options: {
-        title: `心灵囚笼：${seatName(summonerSeat)} 召唤了「${
+        title: `乌姆的灵魂牢笼：${seatName(summonerSeat)} 召唤了「${
           cardById(summoned.i)?.nameZh ?? `#${summoned.i}`
         }」。弃掉它且不结算效果，或牺牲一张其他魔法牌。`,
         label: '确认',
@@ -348,50 +415,28 @@ function queueUrmianTrap(
       log: pushLog(
         next.log,
         'effect',
-        `${seatName(summonerSeat)} 的召唤触发「心灵囚笼」`,
+        `${seatName(summonerSeat)} 的召唤触发「乌姆的灵魂牢笼」`,
       ),
     };
   }
   return next;
 }
 
-function clearArgosianLocks(state: SeasonsState, removedUids: readonly number[]): SeasonsState {
-  if (removedUids.length === 0) return state;
-  const removed = new Set(removedUids);
-  return {
-    ...state,
-    players: state.players.map((player) => {
-      const marks = { ...(player.cardMarks ?? {}) };
-      let changed = false;
-      const played = player.played.map((card) => {
-        const mark = marks[card.u];
-        const sources = mark?.lockSources ?? (mark?.lockSource ? [mark.lockSource] : []);
-        if (!mark || !sources.some((source) => removed.has(source))) return card;
-        changed = true;
-        const remaining = sources.filter((source) => !removed.has(source));
-        marks[card.u] = { ...mark, lockSource: remaining[0], lockSources: remaining.length ? remaining : undefined };
-        if (remaining.length) return card;
-        return card;
-      });
-      if (!changed) return player;
-      const updated = { ...player, played, cardMarks: marks };
-      return { ...updated, maxEnergy: Math.max(0,
-        player.maxEnergy + reserveCapacityBonus(updated) - reserveCapacityBonus(player)) };
-    }),
-  };
-}
-
 /**
- * Locks reference live battlefield instances, not card definitions. A source
- * that leaves its owner or changes controller can no longer suppress the target.
+ * Preserve physical deadbolts while their source is sealed. Entry timing makes
+ * live dependency chains acyclic; the visiting guard also tolerates legacy saves.
  */
 function reconcileArgosianLocks(
   prev: SeasonsState,
   state: SeasonsState,
 ): SeasonsState {
   const sourceOwners = new Map<number, number>();
+  const live = new Map<number, CardInstance>();
   for (const player of state.players) {
-    for (const card of player.played) sourceOwners.set(card.u, player.seat);
+    for (const card of player.played) {
+      sourceOwners.set(card.u, player.seat);
+      live.set(card.u, card);
+    }
   }
   const invalidSources = new Set<number>();
   for (const player of state.players) {
@@ -406,7 +451,35 @@ function reconcileArgosianLocks(
       if (sourceOwners.get(card.u) !== player.seat) invalidSources.add(card.u);
     }
   }
-  return clearArgosianLocks(state, [...invalidSources]);
+  const edges = new Map<number, number[]>();
+  for (const player of state.players) for (const card of player.played) {
+    const mark = player.cardMarks?.[card.u];
+    edges.set(card.u, (mark?.lockSources ?? (mark?.lockSource ? [mark.lockSource] : []))
+      .filter((uid) => !invalidSources.has(uid) && live.get(uid)?.i === 87));
+  }
+  const memo = new Map<number, boolean>();
+  const visiting = new Set<number>();
+  const sealed = (uid: number): boolean => {
+    if (memo.has(uid)) return memo.get(uid)!;
+    if (visiting.has(uid)) return Boolean(state.players[sourceOwners.get(uid)!]?.cardMarks?.[uid]?.lockSource);
+    visiting.add(uid);
+    const result = (edges.get(uid) ?? []).some((source) => !sealed(source));
+    visiting.delete(uid);
+    memo.set(uid, result);
+    return result;
+  };
+  return { ...state, players: state.players.map((player) => {
+    const marks = { ...player.cardMarks };
+    for (const card of player.played) {
+      const sources = edges.get(card.u) ?? [];
+      if (!marks[card.u] && !sources.length) continue;
+      marks[card.u] = { ...marks[card.u], lockSources: sources.length ? sources : undefined,
+        lockSource: sources.find((source) => !sealed(source)) };
+    }
+    const updated = { ...player, cardMarks: marks };
+    return { ...updated, maxEnergy: Math.max(0,
+      player.maxEnergy + reserveCapacityBonus(updated) - reserveCapacityBonus(player)) };
+  }) };
 }
 
 function lockedOut(owner: SeasonsPlayerState, card: CardRef): boolean {
@@ -426,7 +499,11 @@ function queueChoice(
   state: SeasonsState,
   choice: SeasonsPendingChoiceState,
 ): SeasonsState {
-  return { ...state, pendingQueue: [...state.pendingQueue, choice] };
+  const boundary = state.pendingQueue.findIndex((pending) =>
+    ['start_month', 'finish_game', 'finish_round', 'finish_turn', 'round_end_player', 'round_end_card',
+      'summon_entry', 'month_step', 'complete_month_move'].includes(pending.kind));
+  return { ...state, pendingQueue: boundary < 0 ? [...state.pendingQueue, choice]
+    : [...state.pendingQueue.slice(0, boundary), choice, ...state.pendingQueue.slice(boundary)] };
 }
 
 function continueAfterChoice(
@@ -458,6 +535,9 @@ function addReserveEnergy(
     0,
   );
   if (amount === 0) return state;
+  state = { ...state, log: pushLog(state.log, 'effect',
+    `${seatName(seat)}「${label}」获得 ${ELEMENTS.filter((element) => incoming[element])
+      .map((element) => `${incoming[element]}{{${element}}}`).join('、')}`) };
   const current = energySum(player.energies);
   if (current + amount <= player.maxEnergy) {
     return patchPlayer(state, seat, (item) => ({
@@ -485,6 +565,8 @@ function finish(
 ): ReduceResult<SeasonsState> {
   if (!res.ok) return res;
   let next = reconcileRavens(res.state);
+  next = { ...next, players: next.players.map((player) => player.gauge > 15
+    ? { ...player, gauge: 15 } : player) };
   next = normalizeReserve(prev, next);
   next = skipEmptyCardChoice(next);
   next = reconcileArgosianLocks(prev, next);
@@ -573,6 +655,8 @@ function cardView(ref: CardRef, extra?: Partial<SeasonsCardView>): SeasonsCardVi
   if (extra?.paid) view.paid = extra.paid;
   if (extra?.usedAbilityKeys) view.usedAbilityKeys = extra.usedAbilityKeys;
   if (extra?.jewels) view.jewels = extra.jewels;
+  if (extra?.jewelElements) view.jewelElements = extra.jewelElements;
+  if (extra?.ravenTokens) view.ravenTokens = extra.ravenTokens;
   if (extra?.trapArmed) view.trapArmed = true;
   if (extra?.lockedBy) view.lockedBy = extra.lockedBy;
   if (extra?.copyOf) view.copyOf = extra.copyOf;
@@ -610,6 +694,12 @@ function playerView(
         usedAbilityKeys: keys,
         paid: card.paid,
         jewels: mark?.jewels,
+        jewelElements: mark?.jewelElements ?? ELEMENTS.flatMap((element) => {
+          const key = `stored${element[0]!.toUpperCase()}${element.slice(1)}` as keyof SeasonsCardMarks;
+          return Array.from({ length: Number(mark?.[key] ?? 0) }, () => element);
+        }),
+        ravenTokens: state.players.flatMap((owner) => Object.values(owner.cardMarks ?? {}))
+          .filter((item) => item.ravenTarget === card.u).length,
         trapArmed: mark?.trapArmed,
         lockedBy: mark?.lockSource,
         copyOf: mark?.ravenOriginalId ? card.i : undefined,
@@ -631,7 +721,8 @@ function playerView(
     crystals: player.crystals,
     gauge: player.gauge,
     maxEnergy: player.maxEnergy,
-    canTransmute: player.canTransmute,
+    canTransmute: player.canTransmute || Boolean(player.crystalDieResolved &&
+      player.played.some((card) => card.i === 59 && !lockedOut(player, card))),
     transmuteBonus: player.transmuteBonus,
     badgesUsed: player.badgesUsed,
       badgeDrawDieId: player.badgeDrawDieId,
@@ -671,6 +762,9 @@ function dieViews(state: SeasonsState, season: SeasonsSeasonView | null): Season
     face: die.face,
     pip: die.pip,
     rewards: { ...die.rewards },
+    faces: DICE_BY_ELEMENT[SEASONS.find((def) => def.letter === die.letter)?.element ?? season?.element ?? 'water']
+      .find((def) => def.id === die.id)?.faces
+      .map((face) => ({ face: face.roll, pip: face.pip, rewards: { ...face.rewards } })) ?? [],
     picked: die.pickedBy !== null,
     pickedBy: die.pickedBy,
   }));
@@ -888,7 +982,8 @@ function prepareDraftTwists(state: SeasonsState): SeasonsState {
   if (![...state.deck, ...state.players.flatMap((player) => player.drafted)].some((card) => card.i === 73)) return state;
   let next: SeasonsState = { ...state, deck: state.deck.filter((card) => card.i !== 73) };
   next = { ...next, rngCursor: shuffleWithSeed(next.deck, next.rngSeed, next.rngCursor) };
-  for (const player of state.players) {
+  for (const player of state.players.map((_, offset) =>
+    state.players[(state.startPlayer + offset) % state.players.length]!)) {
     const twists = player.drafted.filter((card) => card.i === 73);
     if (!twists.length) continue;
     next = patchPlayer(next, player.seat, (owner) => ({ drafted: owner.drafted.filter((card) => card.i !== 73) }));
@@ -1042,7 +1137,7 @@ function dieRerollOf(
 ): { crystals: number; name: string; count: number } | null {
   let count = 0;
   let crystals = 2;
-  let name = '恶意之骰';
+  let name = '捣蛋魔骰';
   for (const card of player.played) {
     if (lockedOut(player, card)) continue;
     const def = cardById(card.i);
@@ -1094,64 +1189,59 @@ function beginTurn(state: SeasonsState, seat: number): ReduceResult<SeasonsState
   };
 }
 
+function drawDieCards(state: SeasonsState, seat: number, upgraded: boolean): SeasonsState {
+  let next = state;
+  const drawn: CardRef[] = [];
+  for (let i = 0; i < (upgraded ? 2 : 1); i++) {
+    const [drawnState, card] = drawOne(next);
+    next = drawnState;
+    if (card) drawn.push(card);
+  }
+  if (!drawn.length) return next;
+  next = { ...next, log: pushLog(next.log, 'effect',
+    `${seatName(seat)}${upgraded ? '使用抽牌徽章，' : '结算抽牌骰，'}摸取 ${drawn.length} 张牌`) };
+  return queueChoice(next, { kind: 'card_list', key: 'die_draw', choosingSeat: seat,
+    options: { amount: drawn.length, keep: 1, mandatoryKeep: upgraded,
+      title: upgraded ? '抽牌徽章：摸 2 张，保留 1 张并弃置另 1 张' : '骰面抽牌：保留或弃置',
+      label: '保留', source: 'die' }, cards: drawn });
+}
+
 /** 行动阶段开始：结算该玩家骰面奖励（旧引擎 resolveDieEffects 的简化版）。 */
 function resolveDieRewards(state: SeasonsState, seat: number, skipSteadfast = false): SeasonsState {
   const die = state.season?.dice.find((item) => item.pickedBy === seat);
   if (!die) return state;
   if (!skipSteadfast && state.players[seat]!.played.some((card) => card.i === 64 && !lockedOut(state.players[seat]!, card))) {
     return queueChoice(state, { kind: 'branch', key: 'steadfast_die', choosingSeat: seat,
-      options: { title: '坚定骰子：选择本行动轮奖励', branches: [
+      options: { title: '禅定魔骰：选择本行动轮奖励', branches: [
         { id: 'normal', label: '执行季节骰奖励' }, { id: 'gauge', label: '召唤等级 +1' },
         { id: 'energy', label: '获得 1 个能量' }, { id: 'transmute', label: '获得晶化权' },
       ] } });
   }
   // 与旧引擎一致：每回合开始先失去转换能力，只有骰面奖励能重新给。
-  let next = patchPlayer(state, seat, () => ({ canTransmute: false }));
+  let next = patchPlayer(state, seat, () => ({ canTransmute: false, crystalDieResolved: false }));
   const parts: string[] = [];
   const me = (): SeasonsPlayerState => next.players[seat] as SeasonsPlayerState;
 
   if (die.rewards.summon) {
+    const before = me().gauge;
     next = patchPlayer(next, seat, (player) => ({ gauge: player.gauge + 1 }));
-    parts.push('召唤等级+1');
+    parts.push(`召唤等级+${me().gauge - before}`);
   }
   if (die.rewards.crystals) {
+    parts.push(crystalGainText(me(), die.rewards.crystals));
     next = patchPlayer(next, seat, (player) => ({
       crystals: player.crystals + (die.rewards.crystals ?? 0),
+      crystalDieResolved: crystalsAfterGain(player, die.rewards.crystals ?? 0) > player.crystals,
     }));
-    parts.push(`💎${die.rewards.crystals}`);
-    if (me().played.some((card) => card.i === 59 && !lockedOut(me(), card))) {
-      next = patchPlayer(next, seat, () => ({ canTransmute: true }));
-    }
   }
   if (die.rewards.card) {
-    const badgeUpgraded = me().badgeDrawDieId === die.id;
-    const count = badgeUpgraded ? 2 : 1;
-    const drawn: CardRef[] = [];
-    for (let i = 0; i < count; i++) {
-      const [drawnState, card] = drawOne(next);
-      next = drawnState;
-      if (card) drawn.push(card);
-    }
-    if (drawn.length > 0) {
-      // The draw reward is a private decision. The candidate cards never enter
-      // the public log or the hand until the player keeps them.
-      next = queueChoice(next, {
-        kind: 'card_list',
-        key: 'die_draw',
-        choosingSeat: seat,
-        options: {
-          amount: drawn.length,
-          keep: 1,
-          title: badgeUpgraded
-            ? '抽牌徽章：摸 2 张，选择保留 1 张'
-            : '骰面抽牌：选择保留或弃置',
-          label: badgeUpgraded ? '保留' : '保留此牌',
-          source: 'die',
-        },
-        cards: drawn,
-      });
-      parts.push(badgeUpgraded ? '抽牌×2（待选择）' : '抽牌×1（待选择）');
-    }
+    next = me().badgesUsed < MAX_BADGES
+      ? queueChoice(next, { kind: 'branch', key: 'die_draw_bonus', choosingSeat: seat,
+        options: { title: '是否使用抽牌徽章？', dieId: die.id, branches: [
+          { id: 'normal', label: '不使用，正常抽牌' }, { id: 'bonus', label: '使用抽牌徽章' },
+        ] } })
+      : drawDieCards(next, seat, false);
+    parts.push('抽牌（待结算）');
   }
   if (die.rewards.transmute) {
     next = patchPlayer(next, seat, () => ({ canTransmute: true }));
@@ -1258,95 +1348,57 @@ function draftDice(
 }
 
 /** 召唤一张手牌：校验召唤等级/费用，扣能量与水晶，进入场上。 */
-/** 召唤时的被动能力：春之杖（水晶）与对手的奥术水蛭。 */
+/** Ordinary summon hooks run only after the cage permits entry. */
 type SummonOrigin = 'normal' | 'freeEffect' | 'otus';
 
-function applyPassiveSummonEffects(state: SeasonsState, seat: number): SeasonsState {
+function applyPassiveSummonEffects(state: SeasonsState, seat: number, summoned: CardRef): SeasonsState {
   let next = state;
   const me = state.players[seat];
   if (!me) return state;
 
-  let crystalsGain = 0;
   for (const card of me.played) {
-    if (lockedOut(me, card)) continue;
+    if (card.u === summoned.u || lockedOut(me, card)) continue;
     const def = cardById(card.i);
-    if (def) crystalsGain += abilityAmount(def, 'on_summon_crystal');
-  }
-  if (crystalsGain > 0) {
-    next = patchPlayer(next, seat, (player) => ({
-      crystals: player.crystals + crystalsGain,
-    }));
-    next = {
-      ...next,
-      log: pushLog(next.log, 'effect', `春之杖：水晶 +${crystalsGain}`),
-    };
+    const amount = def ? abilityAmount(def, 'on_summon_crystal') : 0;
+    if (amount > 0) next = gainCrystals(next, seat, amount, def!.nameZh);
   }
 
-  // 扩展包「对手召唤时」奖励（皇家书记官等）：按 triggerKind 过滤。
-  const extraDraws: number[] = [];
-  const withRewards = next.players.map((player) => {
-    if (player.seat === seat) return player;
-    let crystals = player.crystals;
-    for (const card of player.played) {
-      if (lockedOut(player, card)) continue;
-      const effect = cardById(card.i)?.effect;
-      if (!effect || (effect.typeKey ?? effect.type) !== 'opponent_action_reward') continue;
-      if (effect.triggerKind && effect.triggerKind !== 'opponent_summon') continue;
-      if (effect.crystals) crystals += effect.crystals;
-      if (effect.draw) extraDraws.push(player.seat);
-    }
-    return crystals === player.crystals ? player : {
-      ...player, crystals: crystalsAfterGain(player, crystals - player.crystals),
-    };
-  });
-  const crystalsChanged = withRewards.some((player, index) => player !== next.players[index]);
-  if (crystalsChanged || extraDraws.length > 0) {
-    next = { ...next, players: withRewards };
-    if (crystalsChanged) {
-      next = { ...next, log: pushLog(next.log, 'effect', '对手召唤奖励：水晶已结算') };
-    }
-  }
-  for (const ownerSeat of extraDraws) {
-    const [drawnState, drawn] = drawOne(next);
-    next = drawnState;
-    if (drawn) {
-      next = patchPlayer(next, ownerSeat, (player) => ({ hand: [...player.hand, drawn] }));
-      next = { ...next, log: pushLog(next.log, 'effect', '对手召唤奖励：抽 1 张牌') };
-    }
-  }
-
-  let summonerCrystals = next.players[seat]?.crystals ?? 0;
-  let stolen = 0;
-  const players = next.players.map((player) => {
-    if (player.seat === seat) return player;
-    let crystals = player.crystals;
+  for (const player of state.players) {
+    if (player.seat === seat) continue;
     for (const card of player.played) {
       if (lockedOut(player, card)) continue;
       const def = cardById(card.i);
-      if (!def?.effect) continue;
-      if ((def.effect.typeKey ?? def.effect.type) !== 'arcano_leech') continue;
-      if (summonerCrystals <= 0) continue;
-      summonerCrystals -= 1;
-      crystals += 1;
-      stolen += 1;
+      const effect = def?.effect;
+      if (!effect || (effect.typeKey ?? effect.type) !== 'opponent_action_reward') continue;
+      if (effect.triggerKind && effect.triggerKind !== 'opponent_summon') continue;
+      const source = `${def!.nameZh}：${seatName(seat)}召唤`;
+      if (effect.crystals) next = gainCrystals(next, player.seat, effect.crystals, source);
+      if (effect.draw) next = drawToHand(next, player.seat, effect.draw, source);
     }
-    return crystals === player.crystals ? player : {
-      ...player, crystals: crystalsAfterGain(player, crystals - player.crystals),
-    };
-  });
-  if (stolen > 0) {
-    next = {
-      ...next,
-      players: players.map((player) =>
-        player.seat === seat ? { ...player, crystals: summonerCrystals } : player,
-      ),
-      log: pushLog(next.log, 'effect', `奥术水蛭：对手获得 ${stolen} 水晶`),
-    };
+  }
+
+  return next;
+}
+
+function summonLeeches(state: SeasonsState, seat: number) {
+  return state.players.filter((player) => player.seat !== seat).flatMap((player) =>
+    player.played.filter((card) => !lockedOut(player, card) &&
+      cardById(card.i)?.effect?.typeKey === 'arcano_leech').map((card) => ({ seat: player.seat, card })));
+}
+
+function paySummonLeeches(state: SeasonsState, seat: number): SeasonsState {
+  let next = state;
+  for (const leech of summonLeeches(state, seat)) {
+    next = patchPlayer(next, seat, (player) => ({ crystals: player.crystals - 1 }));
+    const keeper = next.players[leech.seat]!;
+    next = patchPlayer(next, leech.seat, (player) => ({ crystals: crystalsAfterGain(player, 1) }));
+    next = { ...next, log: pushLog(next.log, 'effect',
+      `${seatName(seat)} 召唤前支付 1 水晶给 ${seatName(leech.seat)}「邪术魔蛭」；${crystalGainText(keeper, 1)}`) };
   }
   return next;
 }
 
-/** 公共的召唤后结算：正常召唤与效果免费召唤共用。 */
+/** Keep passive choices ahead of the printed entry effect, including their overflow choices. */
 function settleSummonedCard(
   state: SeasonsState,
   seat: number,
@@ -1356,23 +1408,42 @@ function settleSummonedCard(
   const def = cardById(card.i);
   if (!def) return state;
 
-  let next = runSummonEffect(state, seat, card);
-  // 特殊召唤（卡牌效果免费召唤）不属于“召唤”，不触发水蛭/春之杖/对手召唤奖励等
-  // 召唤时被动（反馈 #46/#50，2026-12-02）。
-  if (origin !== 'freeEffect') next = applyPassiveSummonEffects(next, seat);
-  next = applyMagmaCoreForOpponentSummon(next, seat, card, origin);
-  return {
-    ...next,
+  const rest = state.pendingQueue;
+  let next: SeasonsState = {
+    ...state, pendingQueue: [],
     log: pushLog(
-      next.log,
+      state.log,
       'summon',
-      `${seatName(seat)} ${origin === 'freeEffect' ? '免费' : ''}召唤「${def.nameZh}」`,
+      `${seatName(seat)} ${origin === 'freeEffect' ? '特殊' : ''}召唤「${def.nameZh}」`,
     ),
   };
+  if (origin !== 'freeEffect') {
+    next = applyPassiveSummonEffects(next, seat, card);
+    next = applyMagmaCoreForOpponentSummon(next, seat, card, origin);
+    next = applySummonEnergyEffects(next, seat, card);
+  }
+  return promoteQueued({ ...next, pendingQueue: [...next.pendingQueue, {
+    kind: 'summon_entry', key: 'summon_entry', choosingSeat: seat, options: { cardUid: card.u },
+  }, ...rest] });
+}
+
+function resolveSummonEntry(state: SeasonsState, seat: number, cardUid: number): SeasonsState {
+  const card = state.players[seat]?.played.find((item) => item.u === cardUid);
+  if (!card || card.generated) return state;
+  const def = cardById(card.i);
+  if (!def) return state;
+  // Choice builders historically receive the battlefield before this card enters.
+  const choiceState = patchPlayer(state, seat, (player) => ({
+    played: player.played.filter((item) => item.u !== cardUid),
+  }));
+  const choice = summonChoiceFor(def, card.paid ?? [], choiceState, seat);
+  let next = runSummonEffect(state, seat, card);
+  if (choice && choice !== 'unimplemented') next = openSummonChoice(next, seat, card, choice);
+  return next;
 }
 
 /**
- * 熔岩核只响应对手完成的普通召唤。自己召唤、被效果免费召唤以及失败的
+ * 熔岩核响应对手完成的普通或 Otus 召唤。自己召唤、被效果免费召唤以及失败的
  * 召唤都不触发；固定火元素自动入账，仅溢出时要求弃置。
  */
 function applyMagmaCoreForOpponentSummon(
@@ -1381,7 +1452,7 @@ function applyMagmaCoreForOpponentSummon(
   summoned: CardRef,
   origin: SummonOrigin,
 ): SeasonsState {
-  if (origin !== 'normal') return state;
+  if (origin === 'freeEffect') return state;
   let next = state;
   for (const player of state.players) {
     if (player.seat === summonerSeat) continue;
@@ -1393,13 +1464,13 @@ function applyMagmaCoreForOpponentSummon(
     if (cores.length === 0) continue;
 
     for (const core of cores) {
-      next = addReserveEnergy(next, player.seat, { fire: 1 }, '熔岩核');
+      next = addReserveEnergy(next, player.seat, { fire: 1 }, '熔岩之心');
       next = {
         ...next,
         log: pushLog(
           next.log,
           'effect',
-          `${seatName(player.seat)}「熔岩核」#${summoned.i}（UID ${summoned.u}）：${
+          `${seatName(player.seat)}「熔岩之心」#${summoned.i}（UID ${summoned.u}）：${
             seatName(summonerSeat)
           } 召唤「${cardById(summoned.i)?.nameZh ?? `#${summoned.i}`}」，获得 1 个火元素`,
         ),
@@ -1416,7 +1487,12 @@ function openSummonChoice(
   card: CardRef,
   request: SummonChoiceRequest,
 ): SeasonsState {
-  const options: Record<string, unknown> = { ...request, cardUid: card.u };
+  if (request.kind === 'multi_player_pick' && request.purpose === 'sacrifice') {
+    request = { ...request, players: request.players?.filter((target) => canPaySacrificeTax(state, target)) };
+    if (!request.players?.length) return { ...state, log: pushLog(state.log, 'effect',
+      `${seatName(seat)}「${cardById(card.i)?.nameZh}」：对手均无法支付水晶泰坦的牺牲费用，不能牺牲`) };
+  }
+  const options: Record<string, unknown> = { ...request, cardUid: card.u, sourceCard: cardById(card.i)?.nameZh };
   let next = state;
   let pendingCards: CardRef[] | null = request.cards ? [...request.cards] : null;
   if (request.key === 'selenias_codex') {
@@ -1447,7 +1523,7 @@ function openSummonChoice(
         : 0;
   if (request.kind === 'card_list' && (pendingCards?.length ?? 0) <= keepCount) {
     const drawn = pendingCards ?? [];
-    return {
+    return logCardsKept({
       ...next,
       players: next.players.map((player) =>
         player.seat === seat ? { ...player, hand: [...player.hand, ...drawn] } : player,
@@ -1456,9 +1532,9 @@ function openSummonChoice(
       log: pushLog(
         next.log,
         'choice',
-        `${seatName(seat)} 抽到的牌不足以舍弃，全部保留`,
+        `${seatName(seat)}「${cardById(card.i)?.nameZh}」抽到的牌不足以舍弃，全部保留`,
       ),
-    };
+    }, seat, drawn, cardById(card.i)?.nameZh ?? request.key);
   }
 
   const choice: SeasonsPendingChoiceState = {
@@ -1574,7 +1650,7 @@ function summon(
   if (!card) {
     return fail(
       fromOtus ? 'card_not_in_otus' : 'card_not_in_hand',
-      fromOtus ? '所选牌不在猫头鹰贤者的中央候选中' : '所选牌不在手牌中',
+      fromOtus ? '所选牌不在猫头鹰的神谕的中央候选中' : '所选牌不在手牌中',
     );
   }
   if (me.gauge <= me.played.length) {
@@ -1582,13 +1658,17 @@ function summon(
   }
   const def = cardById(card.i);
   if (!def) return fail('unknown_card', '未知卡牌');
+  if (card.i === 222 || card.i === 73) return fail('special_card', '这张牌不能从手牌或公共区召唤');
   if (fromOtus) {
     if ((state.otusUsedThisRound?.[seat] ?? 0) >= 1) {
-      return fail('otus_already_used', '本行动轮已从猫头鹰贤者处召唤过一张牌');
+      return fail('otus_already_used', '本行动轮已从猫头鹰的神谕处召唤过一张牌');
     }
   }
 
-  let cost = resolveCost(def, state.players.length);
+  const orb = me.played.some((item) => item.i === 93 && !lockedOut(me, item)) && def.points < 12;
+  let cost = orb ? { water: 0, air: 0, fire: 0, earth: 0, crystal: 5 }
+    : card.i === 94 ? { water: 0, air: 0, fire: 0, earth: 0, crystal: me.gauge }
+    : resolveCost(def, state.players.length);
   if (costOverride) {
     cost = { ...cost, ...costOverride };
   } else if (!def.costFlexible) {
@@ -1658,35 +1738,52 @@ function summon(
   let payer: SeasonsPlayerState = me;
   let paid: Element[] | undefined;
 
-  if (def.costFlexible) {
+  if (def.costFlexible && !orb) {
     const flex = def.costFlexible;
     const max = Math.min(flex.max || 4, ELEMENTS.length);
     const min = Math.max(flex.min || 1, 1);
-    const chosenSources = paidSources?.length
-      ? paidSources
-      : (paidElements ?? []).map((element) => ({ element, source: 'reserve' as const }));
-    if (chosenSources.length < min || chosenSources.length > max) {
-      return fail('flex_cost_count', `本卡需支付 ${min}~${max} 种能量`);
+    const declared = paidElements ?? paidSources?.map((source) => source.element) ?? [];
+    if (declared.length < min || declared.length > max || declared.some((element) => !ELEMENTS.includes(element))) {
+      return fail('flex_cost_count', `本卡需声明 ${min}~${max} 种能量`);
     }
     const maxPer = flex.maxPerType || 1;
     const counts: Partial<Record<Element, number>> = {};
-    for (const source of chosenSources) {
-      counts[source.element] = (counts[source.element] ?? 0) + 1;
+    for (const element of declared) {
+      counts[element] = (counts[element] ?? 0) + 1;
     }
     for (const element of ELEMENTS) {
       if ((counts[element] ?? 0) > maxPer) {
         return fail('flex_cost_duplicate', '每种能量支付数量超出上限');
       }
     }
-    const payment = payElementSources(payer, { ...cost, crystal: 0 }, chosenSources, undefined, true);
+    const reduction = Math.min(costReductionOf(me), declared.length - 1);
+    let payment: PaymentResolution;
+    if (paidSources) {
+      if (paidSources.length < declared.length - reduction || paidSources.length > declared.length ||
+        paidSources.some((source) => !declared.includes(source.element)) ||
+        ELEMENTS.some((element) => paidSources.filter((source) => source.element === element).length > (counts[element] ?? 0))) {
+        return fail('invalid_payment', '实际支付与声明元素及减免数量不符');
+      }
+      payment = payElementSources(payer, { ...cost, crystal: 0 }, paidSources, undefined, true);
+    } else {
+      const payable = declared.filter((element) => reserveElementCount(me, element) > 0)
+        .slice(0, declared.length - reduction);
+      if (payable.length < declared.length - reduction) return fail('energy_low', '能量不足');
+      const actualCost = Object.fromEntries(ELEMENTS.map((element) =>
+        [element, payable.filter((item) => item === element).length])) as Record<Element, number>;
+      payment = payElementSources(payer, { ...actualCost, crystal: 0 }, undefined, undefined, false);
+    }
     if (!payment.ok) return fail(payment.code, payment.message);
     payer = payment.player;
-    paid = payment.paid;
+    paid = [...declared];
   } else {
     const payment = payElementSources(payer, cost, paidSources, paidElements, false, winterStaffActive(state, me));
     if (!payment.ok) return fail(payment.code, payment.message);
     payer = payment.player;
     paid = payment.paid.length > 0 ? payment.paid : undefined;
+  }
+  if (payer.crystals < summonLeeches(state, seat).length) {
+    return fail('crystals_low', '必须先支付邪术魔蛭的水晶费用');
   }
 
   let maxEnergy = me.maxEnergy + enteringCapacityBonus(me, def);
@@ -1742,13 +1839,14 @@ function summon(
       },
     }));
   }
+  next = paySummonLeeches(next, seat);
   const trapNext = queueUrmianTrap(next, seat, card, fromOtus ? 'otus' : 'normal');
   if (trapNext !== next) {
     return {
       ok: true,
       state: {
         ...trapNext,
-        log: pushLog(trapNext.log, 'summon', `${seatName(seat)} 召唤「${def.nameZh}」，等待心灵囚笼结算`),
+        log: pushLog(trapNext.log, 'summon', `${seatName(seat)} 召唤「${def.nameZh}」，等待乌姆的灵魂牢笼结算`),
       },
       events: [
         {
@@ -1776,38 +1874,6 @@ function summon(
     });
   }
   next = settleSummonedCard(next, seat, playedCard, fromOtus ? 'otus' : 'normal');
-  if (summonChoice) {
-    next = openSummonChoice(next, seat, card, summonChoice);
-  }
-  // 「扬被遗忘的花瓶」等永久被动：每次召唤后获得 N 个任意能量（旧引擎 applyPermanentOnSummon，排除本次召唤的牌）。
-  const meAfter = next.players[seat];
-  if (meAfter) {
-    let bonus = 0;
-    let source = '';
-    for (const item of meAfter.played) {
-      if (item.u === playedCard.u) continue;
-      const itemDef = cardById(item.i);
-      if (!itemDef) continue;
-      const amount = abilityAmount(itemDef, 'on_summon_energy');
-      if (amount > 0) {
-        bonus += amount;
-        source = itemDef.nameZh;
-      }
-    }
-    if (bonus > 0) {
-      next = queueChoice(next, {
-        kind: 'element_alloc',
-        key: 'on_summon_energy',
-        choosingSeat: seat,
-        options: {
-          title: `「${source}」被动：选择获得 ${bonus} 个能量`,
-          amount: bonus,
-          target: 'reserve',
-          label: '获得',
-        },
-      });
-    }
-  }
 
   return {
     ok: true,
@@ -1824,6 +1890,41 @@ function summon(
       },
     ],
   };
+}
+
+function applySummonEnergyEffects(state: SeasonsState, seat: number, summoned: CardRef): SeasonsState {
+  let next = state;
+  const meAfter = next.players[seat];
+  if (meAfter) {
+    let bonus = 0;
+    let source = '';
+    for (const item of meAfter.played) {
+      if (item.u === summoned.u || lockedOut(meAfter, item)) continue;
+      const itemDef = cardById(item.i);
+      if (!itemDef) continue;
+      const amount = abilityAmount(itemDef, 'on_summon_energy');
+      if (amount > 0) {
+        bonus += amount;
+        source = itemDef.nameZh;
+      }
+    }
+    if (bonus > 0) {
+      next = queueChoice(next, {
+        kind: 'element_alloc',
+        key: 'on_summon_energy',
+        choosingSeat: seat,
+        options: {
+          title: `「${source}」被动：选择获得 ${bonus} 个能量`,
+          sourceCard: source,
+          amount: bonus,
+          target: 'reserve',
+          label: '获得',
+        },
+      });
+    }
+  }
+
+  return next;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1851,6 +1952,7 @@ function resolveElementAlloc(
   const amount =
     typeof pending.options.amount === 'number' ? pending.options.amount : 0;
   const target = pending.options.target === 'card' ? 'card' : 'reserve';
+  const source = typeof pending.options.sourceCard === 'string' ? `「${pending.options.sourceCard}」` : '';
   const maxPerElement = pending.options.maxPerElement as
     | Partial<Record<Element, number>>
     | undefined;
@@ -1928,7 +2030,7 @@ function resolveElementAlloc(
     } else for (const element of ELEMENTS) {
       const count = alloc[element];
       if (count <= 0) continue;
-      const after = takeElementEnergy(paid, element, count);
+      const after = takeElementEnergy(paid, element, count, pending.options.reserveOnly === true);
       if (!after) {
         return fail('energy_low', `${ELEMENT_NAME_ZH[element]}能量不足`);
       }
@@ -1960,7 +2062,8 @@ function resolveElementAlloc(
         log: pushLog(
           state.log,
           'choice',
-          `${seatName(seat)} 选择：获得 ${gainTotal} 个能量（储备区将超上限，待分配）`,
+          `${seatName(seat)}${source} 获得 ${ELEMENTS.filter((element) => alloc[element])
+            .map((element) => `${alloc[element]}{{${element}}}`).join('、')}（储备区将超上限，待弃置）`,
         ),
       };
       if (typeof pending.options.actId === 'string') {
@@ -1979,6 +2082,7 @@ function resolveElementAlloc(
           pool: energySum(me.energies) + gainTotal,
           current: { ...me.energies },
           incoming: alloc,
+          sourceCard: pending.options.sourceCard,
           cards: [...(state.pendingCards ?? [])],
           ...(swapAfter ? { after: swapAfter } : {}),
         },
@@ -2021,7 +2125,7 @@ function resolveElementAlloc(
     ...state,
     players,
     pendingChoice: null,
-    log: pushLog(state.log, 'choice', `${seatName(seat)} 选择：${detail}`),
+    log: pushLog(state.log, 'choice', `${seatName(seat)}${source} ${payMode ? '支付' : '获得'}：${detail}`),
   };
   if (typeof pending.options.actId === 'string') {
     nextState = markActivated(nextState, seat, pending.options.actId);
@@ -2046,9 +2150,8 @@ function resolveElementAlloc(
     const me = paidState.players[seat];
     if (!me) return fail('bad_seat', '座位不存在');
     if (reward?.crystals) {
-      paidState = patchPlayer(paidState, seat, (player) => ({
-        crystals: crystalsAfterGain(player, reward.crystals ?? 0),
-      }));
+      paidState = gainCrystals(paidState, seat, reward.crystals,
+        String(pending.options.sourceCard ?? cardById(me.played.find((card) => card.u === pending.options.cardUid)?.i ?? -1)?.nameZh ?? '支付元素奖励'));
     }
     if (reward?.opponentCrystals) {
       const amount = reward.opponentCrystals;
@@ -2089,17 +2192,12 @@ function resolveElementAlloc(
   }
   if (pending.options.then === 'discard_pending') {
     const dropped = pending.cards ?? state.pendingCards ?? [];
-    const continued = promoteQueued({
+    const continued = promoteQueued(logCardDiscard({
       ...nextState,
       pendingChoice: null,
       pendingCards: null,
       discard: [...nextState.discard, ...dropped],
-      log: pushLog(
-        nextState.log,
-        'effect',
-        `弃掉 ${dropped.length} 张牌`,
-      ),
-    });
+    }, seat, dropped, String(pending.options.sourceCard ?? '卡牌效果'), false, '候选牌'));
     return {
       ok: true,
       state: continued,
@@ -2133,11 +2231,13 @@ function resolveCardList(
       ...(pending.options.actId ? markActivated(state, seat, String(pending.options.actId)) : state),
       deck: [...state.deck.filter((card) => !ids.has(card.u)), ...ordered.reverse()],
       pendingChoice: null, pendingCards: null,
+      log: pushLog(state.log, 'effect', `${seatName(seat)}「邪术望远镜」：调整牌堆顶 ${ordered.length} 张牌的顺序`),
     }, events: [] };
   }
   if (pending.key === 'die_draw' && Array.isArray(choice) && choice.length === 0) {
-    return { ok: true, state: { ...state, discard: [...state.discard, ...cards],
-      pendingChoice: null, pendingCards: null }, events: [] };
+    if (pending.options.mandatoryKeep) return fail('invalid_choice', '使用抽牌徽章后必须保留一张牌');
+    return { ok: true, state: logCardDiscard({ ...state, discard: [...state.discard, ...cards],
+      pendingChoice: null, pendingCards: null }, seat, cards, '抽牌骰', false, '候选牌'), events: [] };
   }
   const keep = typeof pending.options.keep === 'number' ? pending.options.keep : 1;
   const kept = parseCardList(
@@ -2155,7 +2255,7 @@ function resolveCardList(
   if (distribute && dropped.length > 0 && opponents.length > 0) {
     // 娜莉亚：由召唤者逐张指定每张牌交给哪位对手（每位对手各 1 张）。
     const targets = opponents.map((player) => player.seat);
-    let queued: SeasonsState = {
+    let queued: SeasonsState = logCardsKept({
       ...state,
       players: state.players.map((player) =>
         player.seat === seat ? { ...player, hand: [...player.hand, ...gained] } : player,
@@ -2167,7 +2267,7 @@ function resolveCardList(
         'choice',
         `${seatName(seat)} 保留 1 张，开始分配其余 ${dropped.length} 张`,
       ),
-    };
+    }, seat, gained, String(pending.options.sourceCard ?? '先知娜丽亚'));
     const first = targets[0];
     if (first !== undefined) {
       queued = queueChoice(queued, {
@@ -2192,7 +2292,8 @@ function resolveCardList(
       ? (pending.options.after as { kind?: string })
       : undefined;
   const discardAfter = after?.kind === 'discard_pending';
-  const next = promoteQueued({
+  const source = String(pending.options.sourceCard ?? (pending.key === 'die_draw' ? '抽牌骰' : '选牌效果'));
+  const next = promoteQueued(logCardDiscard(logCardsKept({
     ...state,
     players,
     discard:
@@ -2206,7 +2307,7 @@ function resolveCardList(
       'choice',
       `${seatName(seat)} 保留 ${gained.length} 张，弃置 ${dropped.length} 张`,
     ),
-  });
+  }, seat, gained, source), seat, distribute || discardAfter ? [] : dropped, source, false, '候选牌'));
   return {
     ok: true,
     state: next,
@@ -2250,7 +2351,7 @@ function resolveSacrificeCards(
       uid === summonedUid ||
       !summoner.played.some((item) => item.u === summonedUid)
     ) {
-      return fail('invalid_choice', '心灵囚笼：必须牺牲刚召唤牌之外的场牌');
+      return fail('invalid_choice', '乌姆的灵魂牢笼：必须牺牲刚召唤牌之外的场牌');
     }
     let next = patchPlayer(
       {
@@ -2267,6 +2368,9 @@ function resolveSacrificeCards(
         ),
       }),
     );
+    if (activeShields(me).some((shield) => shield.u === card.u)) {
+      next = gainCrystals(next, seat, 10, '泽拉神盾：代替牺牲');
+    }
     next = clearCardMark(next, Number(pending.options.cageSeat), Number(pending.options.cageUid), [
       'trapArmed',
       'trapPending',
@@ -2276,7 +2380,7 @@ function resolveSacrificeCards(
       log: pushLog(
         next.log,
         'effect',
-        `心灵囚笼：${seatName(summonerSeat)} 牺牲「${
+        `乌姆的灵魂牢笼：${seatName(summonerSeat)} 牺牲「${
           cardById(card.i)?.nameZh ?? card.i
         }」`,
       ),
@@ -2295,14 +2399,15 @@ function resolveSacrificeCards(
   const def = cardById(card.i);
   const name = def?.nameZh ?? `#${card.i}`;
   const isNecrotic = pending.options.then === 'necrotic_energy';
-  if (isNecrotic && printedCardType(me, card) !== 'familiar') {
-    return fail('invalid_choice', '死灵匕首只能弃置或牺牲随从');
+  const shield = Boolean(inPlay && activeShields(me).some((item) => item.u === uid));
+  if (isNecrotic && printedCardType(me, card) !== 'familiar' && !shield) {
+    return fail('invalid_choice', '噬魂匕首只能弃置或牺牲随从');
   }
-  const logLine = isNecrotic
+  const logLine = `${seatName(seat)} ` + (isNecrotic
     ? inHand
-      ? `死灵匕首：弃掉手牌「${name}」`
-      : `死灵匕首：牺牲「${name}」`
-    : `龙之头骨：牺牲「${name}」`;
+      ? `噬魂匕首：弃掉手牌「${name}」`
+      : `噬魂匕首：牺牲「${name}」`
+    : `巨龙骸骨：牺牲「${name}」`);
   let next: SeasonsState = {
     ...state,
     players: state.players.map((player) => {
@@ -2319,14 +2424,8 @@ function resolveSacrificeCards(
     discard: [...state.discard, printedCard(me, card)],
     log: pushLog(state.log, 'effect', logLine),
   };
-  if (def?.effect?.typeKey === 'shield_of_zira') {
-    next = patchPlayer(next, seat, (player) => ({
-      crystals: player.crystals + 10,
-    }));
-    next = {
-      ...next,
-      log: pushLog(next.log, 'effect', '席拉之盾：代替牺牲，水晶 +10'),
-    };
+  if (shield) {
+    next = gainCrystals(next, seat, 10, '泽拉神盾：代替牺牲');
   }
 
   if (remaining > 0) {
@@ -2363,14 +2462,11 @@ function resolveSacrificeCards(
     };
     return { ok: true, state: next, events: [] };
   }
-  next = patchPlayer(next, seat, (player) => ({
-    crystals: player.crystals + 15,
-  }));
+  next = gainCrystals(next, seat, 15, '巨龙骸骨');
   next = markActivated(next, seat, actId);
   next = {
     ...next,
     pendingChoice: null,
-    log: pushLog(next.log, 'effect', '龙之头骨：水晶 +15'),
   };
   return { ok: true, state: next, events: [] };
 }
@@ -2388,7 +2484,9 @@ function freeSummonCard(
   const def = cardById(ref.i);
   if (!def) return fail('invalid_choice', '未知卡牌');
   if (abilitiesOf(def, 'no_free_summon').length > 0) return fail('no_free_summon', '这张牌不能免费召唤');
-  const summonChoice = summonChoiceFor(def, [], state, seat);
+  if (ref.i === 222 || ref.i === 73) return fail('special_card', '这张牌不能通过此效果召唤');
+  const freePaid = def.costFlexible ? [...ELEMENTS] : [];
+  const summonChoice = summonChoiceFor(def, freePaid, state, seat);
   if (summonChoice === 'unimplemented') {
     return fail('effect_not_implemented', `「${def.nameZh}」的免费召唤效果尚未实现`);
   }
@@ -2396,7 +2494,7 @@ function freeSummonCard(
     ...state,
     players: state.players.map((player) =>
       player.seat === seat
-        ? { ...player, played: [...player.played, { i: ref.i, u: ref.u }],
+        ? { ...player, played: [...player.played, { i: ref.i, u: ref.u, paid: freePaid }],
             maxEnergy: player.maxEnergy + enteringCapacityBonus(player, def),
             cardMarks: { ...player.cardMarks, [ref.u]: { summonEffectPending: true, summonOrigin: 'freeEffect' } } }
         : player,
@@ -2406,9 +2504,6 @@ function freeSummonCard(
   if (trapped !== next) return { ok: true, state: trapped, events: [] };
   next = clearCardMark(next, seat, ref.u, ['summonEffectPending', 'summonOrigin']);
   next = settleSummonedCard(next, seat, ref, 'freeEffect');
-  if (summonChoice) {
-    next = openSummonChoice(next, seat, ref, summonChoice);
-  }
   return {
     ok: true,
     state: next,
@@ -2489,11 +2584,12 @@ function resolveMultiPlayerPick(
       {
         ...me,
         played: me.played.filter((item) => item.u !== uid),
-        hand: [...me.hand, printedCard(me, card)],
+        hand: printedCard(me, card).i === 222 ? me.hand : [...me.hand, printedCard(me, card)],
       },
       card,
     );
-    detail = `${seatName(seat)} 收回「${def?.nameZh ?? card.i}」`;
+    detail = printedCard(me, card).i === 222 ? `${seatName(seat)} 的复制魔法牌移出游戏`
+      : `${seatName(seat)} 收回「${def?.nameZh ?? card.i}」`;
   } else if (purpose === 'sacrifice') {
     player = cardSacrificed(
       { ...me, played: me.played.filter((item) => item.u !== uid) },
@@ -2511,6 +2607,9 @@ function resolveMultiPlayerPick(
       purpose === 'sacrifice' ? [...state.discard, printedCard(me, card)] : state.discard,
     log: pushLog(state.log, 'effect', detail),
   };
+  if (purpose === 'sacrifice' && activeShields(me).some((shield) => shield.u === uid)) {
+    next = gainCrystals(next, seat, 10, '泽拉神盾：代替牺牲');
+  }
 
   const rest = queue.slice(1);
   if (rest.length > 0) {
@@ -2552,7 +2651,7 @@ function resolveHandDiscard(
   if (!picked) return fail('invalid_choice', '无效的卡牌');
   return {
     ok: true,
-    state: {
+    state: logCardDiscard({
       ...state,
       players: state.players.map((player) =>
         player.seat === seat
@@ -2562,34 +2661,145 @@ function resolveHandDiscard(
       pendingChoice: null,
       pendingCards: null,
       discard: [...state.discard, picked],
-      log: pushLog(state.log, 'effect', `${seatName(seat)} 弃掉 1 张手牌（元素护符·风）`),
-    },
+    }, seat, [picked], String(state.pendingChoice?.options.sourceCard ?? '元素护符')),
     events: [],
   };
 }
 
 function reconcileRavens(state: SeasonsState): SeasonsState {
   let next = state;
+  const blocked = new Set<number>();
   for (let pass = 0; pass < state.players.flatMap((player) => player.played).length; pass++) {
     const live = new Set(next.players.flatMap((player) => player.played.map((card) => card.u)));
     let changed = false;
     for (const player of next.players) {
       for (const card of player.played) {
         const mark = player.cardMarks?.[card.u];
-        if (!mark?.ravenTarget || live.has(mark.ravenTarget)) continue;
+        if (!mark?.ravenTarget) continue;
+        if (live.has(mark.ravenTarget)) {
+          if (mark.ravenTargetLost) next = clearCardMark(next, player.seat, card.u, ['ravenTargetLost']);
+          continue;
+        }
+        if (mark.ravenTargetLost) continue;
+        if (!canPaySacrificeTax(next, player.seat)) {
+          if (!blocked.has(card.u)) {
+            blocked.add(card.u);
+            next = { ...next, log: pushLog(next.log, 'effect',
+              `${seatName(player.seat)}「篡夺者乌鸦」：付不起水晶泰坦的牺牲费用，本次不能牺牲`) };
+          }
+          continue;
+        }
+        if (activeShields(player).some((shield) => shield.u !== card.u)) {
+          next = patchPlayer(next, player.seat, (owner) => ({
+            cardMarks: { ...owner.cardMarks, [card.u]: { ...owner.cardMarks?.[card.u], ravenTargetLost: true } },
+          }));
+          next = queueForcedSacrifice(next, player.seat, card, '篡夺者乌鸦：复制目标离场');
+          continue;
+        }
         changed = true;
         next = patchPlayer(
           { ...next, discard: [...next.discard, { i: 68, u: card.u }] },
           player.seat,
-          (owner) => cardLeavingPlay({
+          (owner) => cardSacrificed({
             ...owner, played: owner.played.filter((item) => item.u !== card.u),
           }, card),
         );
+        next = { ...next, log: pushLog(next.log, 'effect',
+          `${seatName(player.seat)}「篡夺者乌鸦」：复制的魔器离场，牺牲本牌`) };
       }
     }
     if (!changed) break;
   }
   return next;
+}
+
+function crownEnergy(state: SeasonsState, seat: number, card: CardRef): SeasonsState {
+  const points = cardById(card.i)?.points ?? 0;
+  const amount = Math.max(0, points);
+  const next = { ...state, log: pushLog(state.log, 'effect',
+    `${seatName(seat)}「吸血鬼王冠」：公开「${cardById(card.i)?.nameZh ?? card.i}」，声望 ${points}，获得 ${amount} 个元素`) };
+  return amount ? queueChoice(next, {
+    kind: 'element_alloc', key: 'vampiric_crown_energy', choosingSeat: seat,
+    options: { amount, target: 'reserve', label: '获得', sourceCard: '吸血鬼王冠',
+      title: `吸血鬼王冠：选择获得 ${amount} 个元素` },
+  }) : next;
+}
+
+interface TitanPlan {
+  actor: number;
+  titanUid: number;
+  targetSeat: number;
+  targetUid: number;
+  targetSacrifice?: number;
+  selfSacrifice?: number;
+  discardUids?: number[];
+}
+
+/** Collect every replacement decision before paying the Titan activation atomically. */
+function continueTitan(state: SeasonsState, plan: TitanPlan): ReduceResult<SeasonsState> {
+  const owner = state.players[plan.actor]!;
+  const opponent = state.players[plan.targetSeat]!;
+  const titan = owner.played.find((card) => card.u === plan.titanUid && card.i === 92);
+  const target = opponent?.played.find((card) => card.u === plan.targetUid);
+  if (!titan || !target || plan.actor === plan.targetSeat) return fail('invalid_choice', '泰坦或目标已离场');
+  if (!canPaySacrificeTax(state, plan.actor) || !canPaySacrificeTax(state, plan.targetSeat)) {
+    return fail('cant_afford', '牺牲前必须付得起水晶泰坦的 3 水晶费用');
+  }
+  const ask = (key: string, seat: number, original: CardRef, shields: CardInstance[]): ReduceResult<SeasonsState> => ({
+    ok: true, events: [], state: { ...state, pendingChoice: {
+      kind: 'branch', key, choosingSeat: seat, options: {
+        title: '水晶泰坦：选择实际牺牲的牌', plan,
+        branches: [{ id: String(original.u), label: `牺牲「${cardById(original.i)?.nameZh}」` },
+          ...shields.filter((card) => card.u !== original.u)
+            .map((card) => ({ id: String(card.u), label: '牺牲泽拉神盾代替' }))],
+      },
+    }, pendingCards: null },
+  });
+  if (plan.targetSacrifice === undefined) {
+    const shields = activeShields(opponent);
+    if (shields.some((card) => card.u !== target.u)) return ask('crystal_titan_target', plan.targetSeat, target, shields);
+    plan = { ...plan, targetSacrifice: target.u };
+  }
+  if (plan.selfSacrifice === undefined) {
+    const shields = activeShields(owner);
+    if (shields.length) return ask('crystal_titan_self', plan.actor, titan, shields);
+    plan = { ...plan, selfSacrifice: titan.u };
+  }
+  const shields = activeShields(owner).filter((card) => card.u !== plan.selfSacrifice);
+  if (plan.discardUids === undefined) {
+    if (owner.hand.length && shields.length) {
+      const cards = [...owner.hand, ...shields];
+      return { ok: true, events: [], state: { ...state, pendingCards: cards,
+        pendingChoice: { kind: 'card_list', key: 'crystal_titan_discard', choosingSeat: plan.actor, cards,
+          options: { title: '水晶泰坦：弃置全部手牌，可用神盾替代其中的弃置',
+            keep: owner.hand.length, label: '确认弃置', plan } } } };
+    }
+    plan = { ...plan, discardUids: owner.hand.map((card) => card.u) };
+  }
+  const self = owner.played.find((card) => card.u === plan.selfSacrifice);
+  const victim = opponent.played.find((card) => card.u === plan.targetSacrifice);
+  if (!self || (self.u !== titan.u && !activeShields(owner).some((card) => card.u === self.u)) ||
+    !victim || (victim.u !== target.u && !activeShields(opponent).some((card) => card.u === victim.u))) {
+    return fail('invalid_choice', '神盾替代来源已失效');
+  }
+  const selected = plan.discardUids!;
+  const candidates = [...owner.hand, ...shields];
+  if (selected.length !== owner.hand.length || new Set(selected).size !== selected.length ||
+    selected.some((uid) => !candidates.some((card) => card.u === uid))) {
+    return fail('invalid_choice', '每张手牌必须弃置或由一张实际神盾替代');
+  }
+  let next = sacrificeWithLog(state, plan.actor, self, '水晶泰坦', self.u !== titan.u ? titan : undefined);
+  for (const shield of shields.filter((card) => selected.includes(card.u))) {
+    next = sacrificeWithLog(next, plan.actor, shield, '水晶泰坦：代替手牌弃置');
+  }
+  const discarded = owner.hand.filter((card) => selected.includes(card.u));
+  next = logCardDiscard(patchPlayer({ ...next, discard: [...next.discard, ...discarded] },
+    plan.actor, (player) => ({ hand: player.hand.filter((card) => !selected.includes(card.u)), crystals: 0 })),
+    plan.actor, discarded, '水晶泰坦');
+  next = sacrificeWithLog(next, plan.targetSeat, victim, '水晶泰坦', victim.u !== target.u ? target : undefined);
+  next = markActivated(next, plan.actor, String(titan.u));
+  return { ok: true, events: [], state: { ...next, log: pushLog(next.log, 'activate',
+    `${seatName(plan.actor)}「水晶泰坦」：完成牺牲及弃牌，弃掉全部水晶；${seatName(plan.targetSeat)}完成目标牺牲`) } };
 }
 
 /** Explicit extension continuations. No unknown choice can fall into free summon. */
@@ -2615,52 +2825,157 @@ function resolveExtensionChoice(
       ? markActivated(next, seat, options.actId) : next;
   const gain = (next: SeasonsState, amount: number) => queueChoice(next, {
     kind: 'element_alloc', key: 'extension_energy', choosingSeat: seat,
-    options: { amount, title: `选择获得 ${amount} 个能量`, target: 'reserve', label: '获得' },
+    options: { amount, title: `选择获得 ${amount} 个能量`, target: 'reserve', label: '获得',
+      sourceCard: options.sourceCard ?? cardById(me.played.find((card) => card.u === sourceUid)?.i ?? -1)?.nameZh },
   });
   const discardCard = (next: SeasonsState, card: CardRef, fromPlay: boolean): SeasonsState => {
     const owner = next.players[seat]!;
     const updated = fromPlay
       ? cardSacrificed({ ...owner, played: owner.played.filter((item) => item.u !== card.u) }, card)
       : { ...owner, hand: owner.hand.filter((item) => item.u !== card.u) };
-    return { ...next, players: next.players.map((p) => p.seat === seat ? updated : p),
+    const discarded = { ...next, players: next.players.map((p) => p.seat === seat ? updated : p),
       discard: [...next.discard, { i: owner.cardMarks?.[card.u]?.ravenOriginalId ?? card.i, u: card.u }] };
+    return fromPlay && activeShields(owner).some((shield) => shield.u === card.u)
+      ? gainCrystals(discarded, seat, 10, '泽拉神盾：代替弃置或牺牲') : discarded;
+  };
+  const discardCandidate = (uid: number) =>
+    me.hand.find((card) => card.u === uid) ?? activeShields(me).find((card) => card.u === uid);
+  const discardWithShield = (next: SeasonsState, card: CardRef, source: string, reveal = false) => {
+    const fromPlay = activeShields(me).some((shield) => shield.u === card.u);
+    const removed = discardCard(next, card, fromPlay);
+    return fromPlay ? { ...removed, log: pushLog(removed.log, 'effect',
+      `${seatName(seat)}「${source}」：牺牲「泽拉神盾」代替弃置`) }
+      : logCardDiscard(removed, seat, [card], source, reveal);
   };
 
+  if (pending.key === 'round_end_order') {
+    if (!roundEndCandidates(clear(), seat).some((card) => card.u === uid)) {
+      return fail('invalid_choice', '请选择尚未结算的回合结束效果');
+    }
+    return done(settleRoundEndCard(clear(), seat, uid));
+  }
+  if (pending.key === 'forced_sacrifice') {
+    const target = me.played.find((card) => card.u === sourceUid);
+    const selected = id === 'original' ? target
+      : activeShields(me).find((card) => id === `shield:${card.u}`);
+    if (!target || !selected) return fail('invalid_choice', '请选择实际牺牲的场牌');
+    let next = sacrificeWithLog(clear(), seat, selected, String(options.sourceCard),
+      selected.u !== target.u ? target : undefined);
+    if (options.cauldronReturn) {
+      next = patchPlayer(next, seat, (player) => ({
+        played: player.played.map((card) => card.u === sourceUid ? { ...card, stored: {} } : card),
+      }));
+      next = gainCrystals(next, seat, 15, '贪吃锅');
+      next = addReserveEnergy(next, seat, options.cauldronReturn as Partial<Record<Element, number>>, '贪吃锅返还能量');
+      next = markActivated(next, seat, String(options.actId));
+    }
+    return done(next);
+  }
+  if (pending.key === 'die_draw_bonus') {
+    if (id === 'normal') return done(drawDieCards(clear(), seat, false));
+    if (id === 'bonus') return useBadge(state, seat,
+      { type: 'use-badge', badgeType: 4, dieId: Number(options.dieId) });
+    return fail('invalid_choice', '请选择是否使用抽牌徽章');
+  }
+  if (pending.key === 'iguramel') {
+    const nominated = cardById(uid);
+    if (!nominated || uid === 73) return fail('invalid_choice', '请选择提名的魔法牌');
+    const discarded = state.players.flatMap((player) => player.seat === seat ? []
+      : player.hand.filter((card) => card.i === uid));
+    let next = { ...clear(), discard: [...state.discard, ...discarded],
+      players: state.players.map((player) => player.seat === seat ? player
+        : { ...player, hand: player.hand.filter((card) => card.i !== uid) }) };
+    for (const player of state.players.filter((player) => player.seat !== seat)) {
+      next = { ...next, log: pushLog(next.log, 'effect',
+        `${seatName(seat)}「放逐者伊古拉魔」提名「${nominated.nameZh}」；${seatName(player.seat)}展示手牌：${
+          player.hand.map((card) => `「${cardById(card.i)?.nameZh}」`).join('、') || '无'
+        }，弃掉 ${player.hand.filter((card) => card.i === uid).length} 张同名牌`) };
+    }
+    if (discarded.length) {
+      const cost = nominated.costFlexible
+        ? { water: 1, earth: 1, fire: 1, air: 1 } : resolveCost(nominated, state.players.length);
+      next = addReserveEnergy(next, seat, cost, '放逐者伊古拉魔');
+    }
+    return done(next);
+  }
+  if (pending.key === 'speedwall') {
+    if (!['steal', 'skip'].includes(id)) return fail('invalid_choice', '请选择是否发动叛逃者斯毕德威');
+    if (id === 'skip') return done(clear());
+    const drawerSeat = Number(options.drawerSeat);
+    const drawn = options.card as CardRef;
+    const speedwall = me.played.find((card) => card.u === sourceUid && card.i === 94);
+    const drawer = state.players[drawerSeat];
+    if (!speedwall || lockedOut(me, speedwall) || !drawer?.hand.some((card) => card.u === drawn.u)) {
+      return fail('invalid_choice', '该次抽牌已无法被夺取');
+    }
+    let next = patchPlayer(clear(), seat, (player) => ({
+      ...cardLeavingPlay(player, speedwall), hand: [...player.hand, drawn],
+    }));
+    next = patchPlayer(next, drawerSeat, (player) => ({
+      hand: [...player.hand.filter((card) => card.u !== drawn.u), { i: 94, u: speedwall.u }],
+    }));
+    return done({ ...next, log: pushLog(next.log, 'effect',
+      `${seatName(seat)}「叛逃者斯毕德威」夺取${seatName(drawerSeat)}刚抽取的牌，并将自身移入其手牌`) });
+  }
+  if (pending.key === 'crystal_titan') {
+    return continueTitan(clear(), { actor: seat, titanUid: sourceUid, targetSeat: Number(record.seat), targetUid: uid });
+  }
+  if (['crystal_titan_target', 'crystal_titan_self', 'crystal_titan_discard'].includes(pending.key)) {
+    const plan = options.plan as TitanPlan;
+    if (pending.key === 'crystal_titan_discard') {
+      if (!Array.isArray(choice) || choice.some((item) => !Number.isInteger(item))) return fail('invalid_choice', '请选择实际弃置的牌');
+      return continueTitan(clear(), { ...plan, discardUids: choice });
+    }
+    const selected = Number(id);
+    if (!(options.branches as { id: string }[]).some((branch) => branch.id === id)) return fail('invalid_choice', '无效的替代来源');
+    return continueTitan(clear(), { ...plan, ...(pending.key === 'crystal_titan_target'
+      ? { targetSacrifice: selected } : { selfSacrifice: selected }) });
+  }
   if (pending.key === 'draft_twist') {
     const selected = (state.pendingCards ?? []).find((card) => card.u === uid);
     if (!selected) return fail('invalid_choice', '请选择替换天命不凡的牌');
-    return done(patchPlayer(clear(), seat, (player) => ({
+    return done(patchPlayer({ ...clear(), discard: [...state.discard,
+      ...(state.pendingCards ?? []).filter((card) => card.u !== uid)] }, seat, (player) => ({
       drafted: [...player.drafted, selected],
     })));
   }
   if (pending.key === 'steadfast_die') {
     if (id === 'normal') return done(resolveDieRewards(clear(), seat, true));
     if (!['gauge', 'energy', 'transmute'].includes(id)) return fail('invalid_choice', '无效的骰子替代行动');
-    let next = clear();
+    let next = patchPlayer(clear(), seat, () => ({ crystalDieResolved: false }));
     if (id === 'energy') next = gain(next, 1);
     else next = patchPlayer(next, seat, (player) => id === 'gauge'
       ? { gauge: player.gauge + 1 } : { canTransmute: true });
     return done(next);
   }
   if (pending.key === 'selenias_codex') {
-    if (choice === 'skip' || choice === null) return done(clear());
+    if (choice === 'skip' || choice === null) return fail('invalid_choice', '必须取回一张符合条件的其他魔器');
     const card = me.played.find((item) => item.u === uid);
     const def = card && cardById(card.i);
     if (!card || !def || printedCardType(me, card) !== 'magic_item' || card.u === sourceUid ||
       (!def.costFlexible && !ELEMENTS.some((element) => def.cost[element] > 0))) {
       return fail('invalid_choice', '只能取回有能量费用的其他魔器');
     }
-    return done(patchPlayer(clear(), seat, (player) => cardLeavingPlay({
+    const next = patchPlayer(clear(), seat, (player) => cardLeavingPlay({
       ...player, played: player.played.filter((item) => item.u !== uid),
       hand: [...player.hand, { i: player.cardMarks?.[uid]?.ravenOriginalId ?? card.i, u: card.u }],
-    }, card)));
+    }, card));
+    return done({ ...next, log: pushLog(next.log, 'effect',
+      `${seatName(seat)}「赛琳娜的法典」：将场上「${cardById(printedCard(me, card).i)?.nameZh}」收回手牌`) });
   }
   if (pending.key === 'throne_of_renewal') {
-    const card = me.hand.find((item) => item.u === uid);
+    const card = discardCandidate(uid);
     if (!card) return fail('invalid_choice', '请选择手牌');
-    let next = discardCard(clear(), card, false);
-    next = drawToHand(next, seat, 1);
-    return done(patchPlayer(next, seat, (player) => ({ badgesUsed: Math.max(0, player.badgesUsed - 1) })));
+    let next = discardWithShield(clear(), card, '重生王座');
+    next = drawToHand(next, seat, 1, '重生王座');
+    next = patchPlayer(next, seat, (player) => ({ badgesUsed: Math.max(0, player.badgesUsed - 1) }));
+    return done({ ...next, log: pushLog(next.log, 'effect',
+      `${seatName(seat)}「重生王座」：徽章使用次数 ${me.badgesUsed} → ${next.players[seat]!.badgesUsed}`) });
+  }
+  if (pending.key === 'vampiric_crown_discard') {
+    const card = discardCandidate(uid);
+    if (!card) return fail('invalid_choice', '请选择一张手牌弃置');
+    return done(crownEnergy(discardWithShield(clear(), card, '吸血鬼王冠', true), seat, printedCard(me, card)));
   }
   if (pending.key === 'arcane_telescope') {
     // Handled by the ordered-card resolver.
@@ -2675,13 +2990,18 @@ function resolveExtensionChoice(
     let next = { ...clear(), discard: state.discard.filter((item) => !poolIds.has(item.u)) };
     if (pending.key === 'potion_of_resurrection') {
       next = { ...next, discard: [...rest.reverse(), ...next.discard] };
-      return done(activated(patchPlayer(next, seat, (player) => ({ hand: [...player.hand, card] }))));
+      next = logCardsKept(patchPlayer(next, seat, (player) => ({ hand: [...player.hand, card] })),
+        seat, [card], '复活药剂');
+      next = { ...next, log: pushLog(next.log, 'effect', `${seatName(seat)}「复活药剂」：其余 ${rest.length} 张按原顺序置于弃牌堆底`) };
+      return done(activated(next));
     }
     if (options.stage === 'top') {
       next = { ...next, deck: [...rest, ...next.deck, card] };
-      return done(next);
+      return done({ ...next, log: pushLog(next.log, 'effect',
+        `${seatName(seat)}「古墓护符」：1 张放到摸牌堆顶，${rest.length} 张放到摸牌堆底`) });
     }
-    next = patchPlayer(next, seat, (player) => ({ hand: [...player.hand, card] }));
+    next = logCardsKept(patchPlayer(next, seat, (player) => ({ hand: [...player.hand, card] })),
+      seat, [card], '古墓护符');
     if (rest.length) next = {
       ...next, pendingChoice: { ...pending, cards: rest,
         options: { ...options, stage: 'top', title: '选择放到摸牌堆顶的牌' } }, pendingCards: rest,
@@ -2691,27 +3011,31 @@ function resolveExtensionChoice(
   if (pending.key === 'amulet_of_time' && pending.kind === 'element_alloc') {
     const result = resolveElementAlloc(state, seat, pending, choice);
     if (!result.ok) return result;
-    const cards = result.state.players[seat]!.hand;
+    const owner = result.state.players[seat]!;
+    const cards = [...owner.hand, ...activeShields(owner)];
     return done(queueChoice(result.state, { kind: 'card_list', key: 'time_discard',
       choosingSeat: seat, cards, options: { title: '选择弃掉并重抽的手牌', keep: cards.length,
         variable: true, label: '换牌' } }));
   }
   if (pending.key === 'time_discard') {
     if (!Array.isArray(choice) || choice.some((u) => typeof u !== 'number') ||
-      new Set(choice).size !== choice.length || choice.some((u) => !me.hand.some((c) => c.u === u))) {
+      new Set(choice).size !== choice.length || choice.some((u) => !discardCandidate(u))) {
       return fail('invalid_choice', '请选择不重复的手牌');
     }
-    const selected = me.hand.filter((card) => choice.includes(card.u));
+    const selected = [...me.hand, ...activeShields(me)].filter((card) => choice.includes(card.u));
     let next = clear();
-    for (const card of selected) next = discardCard(next, card, false);
-    return done(drawToHand(next, seat, selected.length));
+    for (const card of selected) next = discardWithShield(next, card, '时光护符');
+    return done(selected.length ? drawToHand(next, seat, selected.length, '时光护符') :
+      { ...next, log: pushLog(next.log, 'effect', `${seatName(seat)}「时光护符」：不换牌`) });
   }
   if (['scroll_of_ishtar', 'familiar_catcher', 'scroll_of_ishtar_result', 'familiar_catcher_result'].includes(pending.key)) {
     const key = pending.key.replace('_result', '');
     const element = (options.element ?? id) as Element;
     const resultStep = pending.key.endsWith('_result');
+    const repeated = Number(options.repeat ?? 0);
     if (key === 'scroll_of_ishtar' && !ELEMENTS.includes(element)) return fail('invalid_choice', '请选择元素');
-    if (resultStep && id !== 'keep' && id !== 'discard') return fail('invalid_choice', '请选择保留或继续寻找');
+    if (resultStep && !['keep', 'discard', 'stop'].includes(id)) return fail('invalid_choice', '请选择保留、弃掉或继续寻找');
+    if (id === 'discard' && repeated >= 1) return fail('invalid_choice', '本效果只能重复一次');
     let next = clear();
     const current = state.pendingCards?.[0];
     if (resultStep && current) {
@@ -2721,8 +3045,16 @@ function resolveExtensionChoice(
           `${seatName(seat)} 保留「${cardById(current.i)?.nameZh ?? current.i}」`) });
       }
       next = { ...next, log: pushLog(next.log, 'effect',
-        `${seatName(seat)} 弃掉「${cardById(current.i)?.nameZh ?? current.i}」，继续寻找`) };
+        `${seatName(seat)}「${key === 'familiar_catcher' ? '神仆罗网' : '伊斯塔的卷轴'}」弃掉「${cardById(current.i)?.nameZh ?? current.i}」${id === 'stop' ? '，不再寻找' : '，继续寻找'}`) };
       next = { ...next, discard: [...next.discard, current] };
+      if (id === 'stop') return done(next);
+      if (key === 'scroll_of_ishtar') {
+        return done({ ...next, pendingChoice: {
+          kind: 'branch', key, choosingSeat: seat,
+          options: { title: '伊斯塔的卷轴：重新声明第二次寻找的元素', repeat: 1,
+            branches: ELEMENTS.map((element) => ({ id: element, label: element })) },
+        } });
+      }
     }
     const revealed: CardRef[] = [];
     const limit = next.deck.length + next.discard.length;
@@ -2741,50 +3073,45 @@ function resolveExtensionChoice(
     next = { ...next, discard: [...next.discard, ...revealed] };
     if (revealed.length > 0) {
       next = { ...next, log: pushLog(next.log, 'effect',
-        `${seatName(seat)} ${key === 'familiar_catcher' ? '精灵捕捉网' : '伊斯塔的卷轴'}：翻出「${revealed
+        `${seatName(seat)} ${key === 'familiar_catcher' ? '神仆罗网' : '伊斯塔的卷轴'}：翻出「${revealed
           .map((card) => cardById(card.i)?.nameZh ?? card.i).join('」「')}」`) };
     }
     if (!found) return done(next);
-    if (resultStep) {
-      // 第二次寻找是自动获得的：必须留一条带牌名的公开日志，否则玩家和对手
-      // 都只看到「弃掉…继续寻找」，不知道最终拿到了哪张（反馈 #29/#34/#38）。
-      const gained = patchPlayer(next, seat, (player) => ({ hand: [...player.hand, found!] }));
-      return done({ ...gained, log: pushLog(gained.log, 'effect',
-        `${seatName(seat)} ${key === 'familiar_catcher' ? '精灵捕捉网' : '伊斯塔的卷轴'}：获得「${cardById(found.i)?.nameZh ?? found.i}」`) });
+    next = { ...next, log: pushLog(next.log, 'effect',
+      `${seatName(seat)}「${key === 'familiar_catcher' ? '神仆罗网' : '伊斯塔的卷轴'}」展示符合条件的「${cardById(found.i)?.nameZh ?? found.i}」`) };
+    if (resultStep || repeated === 1) {
+      next = patchPlayer(next, seat, (player) => ({ hand: [...player.hand, found] }));
+      return done({ ...next, log: pushLog(next.log, 'effect',
+        `${seatName(seat)}「${key === 'familiar_catcher' ? '神仆罗网' : '伊斯塔的卷轴'}」第二次寻找：获得「${cardById(found.i)?.nameZh ?? found.i}」，加入手牌`) });
     }
     return done({ ...next, pendingCards: [found], pendingChoice: {
       kind: 'branch', key: `${key}_result`, choosingSeat: seat, cards: [found],
-      options: { title: '保留这张牌，或弃掉并再寻找一次', element,
-        branches: [{ id: 'keep', label: '保留' }, { id: 'discard', label: '弃掉并继续寻找' }] },
+      options: { title: resultStep ? '第二次寻找：保留或弃掉这张牌' : '保留这张牌，或弃掉并再寻找一次',
+        element, repeat: resultStep ? 1 : 0,
+        branches: [{ id: 'keep', label: '保留' }, ...(!resultStep ? [{ id: 'discard', label: '弃掉并继续寻找' }] : []),
+          { id: 'stop', label: '弃掉，不再寻找' }] },
     } });
   }
   if (pending.key === 'warden_of_argos') {
     if (!['energy', 'cards'].includes(id)) return fail('invalid_choice', '请选择狱犬效果');
     let next = clear();
     for (const player of state.players) {
-      const amount = id === 'energy' ? Math.min(4, energySum(player.energies)) : Math.min(1, player.hand.length);
+      const amount = id === 'energy' ? Math.min(4, energySum(player.energies))
+        : Math.min(1, player.hand.length + activeShields(player).length);
       if (!amount) continue;
       next = queueChoice(next, { kind: id === 'energy' ? 'energy_discard' : 'card_pick',
         key: 'warden_discard', choosingSeat: player.seat,
-        ...(id === 'cards' ? { cards: player.hand } : {}),
-        options: { title: id === 'energy' ? `冥界狱犬：弃掉 ${amount} 个储备能量` : '冥界狱犬：弃掉一张手牌',
+        ...(id === 'cards' ? { cards: [...player.hand, ...activeShields(player)] } : {}),
+        options: { title: id === 'energy' ? `阿尔戈斯的守望者：弃掉 ${amount} 个储备能量` : '阿尔戈斯的守望者：弃掉一张手牌',
           amount, available: player.energies, label: '弃掉' },
       });
     }
     return done(next);
   }
   if (pending.key === 'warden_discard' && pending.kind === 'card_pick') {
-    const card = me.hand.find((item) => item.u === uid);
+    const card = discardCandidate(uid);
     if (!card) return fail('invalid_choice', '请选择手牌');
-    // 弃牌在四季是背面朝下的隐藏信息：公开日志只写张数，牌名只回给弃牌者本人。
-    const nameZh = cardById(card.i)?.nameZh ?? card.i;
-    const next = discardCard(clear(), card, false);
-    return done({ ...next, log: pushLog(
-      pushLog(next.log, 'effect', `${playerLogName(seat)} 弃掉 1 张手牌`),
-      'effect',
-      `${playerLogName(seat)} 弃掉「${nameZh}」`,
-      [seat],
-    ) });
+    return done(discardWithShield(clear(), card, '阿尔戈斯的守望者'));
   }
   if (pending.key === 'ratty_nightshade' || pending.key === 'ratty_steal') {
     if (pending.key === 'ratty_nightshade') return fail('invalid_choice', '缺少偷取来源');
@@ -2800,10 +3127,23 @@ function resolveExtensionChoice(
     let next = patchPlayer(clear(), targetSeat, () => ({
       energies: Object.fromEntries(ELEMENTS.map((e) => [e, target.energies[e] - alloc[e]])) as Record<Element, number>,
     }));
-    return done(addReserveEnergy(next, seat, alloc, '贼头鼠'));
+    return done(addReserveEnergy(next, seat, alloc, '暗影小鼠'));
   }
-  if (pending.key === 'fairy_monolith_store' || pending.key === 'chalice_of_eternity_store' ||
-      pending.key === 'horn_of_plenty') {
+  if (pending.key === 'horn_of_plenty') {
+    const element = (typeof choice === 'string' ? choice : record.element) as Element;
+    if (!ELEMENTS.includes(element)) return fail('invalid_choice', '请选择可弃置的能量');
+    const payment = payElementSources(me,
+      { water: 0, air: 0, fire: 0, earth: 0, crystal: 0, [element]: 1 },
+      Array.isArray(record.paidSources) ? record.paidSources as SeasonsElementSource[] : undefined,
+      undefined, false);
+    if (!payment.ok) return fail(payment.code, payment.message);
+    let next = patchPlayer(clear(), seat, () => payment.player);
+    next = { ...next, log: pushLog(next.log, 'effect',
+      `${seatName(seat)}「丰饶羊角」：弃置 1{{${element}}}`) };
+    if (element === 'earth' || winterStaffActive(state, me)) next = gainCrystals(next, seat, 5, '丰饶羊角');
+    return done(next);
+  }
+  if (pending.key === 'fairy_monolith_store' || pending.key === 'chalice_of_eternity_store') {
     if ((choice === null || id === 'skip') && options.optional === true) return done(clear());
     const element = (typeof choice === 'string' ? choice : record.element) as Element;
     if (!ELEMENTS.includes(element) || me.energies[element] < 1) return fail('energy_low', '请选择储备中的能量');
@@ -2821,9 +3161,6 @@ function resolveExtensionChoice(
       played: player.played.map((card) => card.u === sourceUid
         ? { ...card, stored: { ...card.stored, [element]: (card.stored?.[element] ?? 0) + 1 } } : card),
     }));
-    if (pending.key === 'horn_of_plenty' && (element === 'earth' || winterStaffActive(state, me))) {
-      next = patchPlayer(next, seat, (player) => ({ crystals: player.crystals + 5 }));
-    }
     return done(next);
   }
   if (pending.key === 'fairy_monolith') {
@@ -2836,20 +3173,23 @@ function resolveExtensionChoice(
         stored: Object.fromEntries(ELEMENTS.map((e) => [e, (item.stored?.[e] ?? 0) - (alloc[e] ?? 0)])),
       } : item),
     }));
-    return done(addReserveEnergy(activated(next), seat, alloc as Record<Element, number>, '仙女巨石'));
+    return done(addReserveEnergy(activated(next), seat, alloc as Record<Element, number>, '妖精石碑'));
   }
   if (pending.key === 'staff_of_winter' || pending.key === 'arus_mimicry') {
     const inHand = me.hand.find((card) => card.u === uid);
     const inPlay = me.played.find((card) => card.u === uid);
-    const shield = inPlay?.i === 63;
+    const shield = Boolean(inPlay && activeShields(me).some((card) => card.u === uid));
     const card = inHand ?? (pending.key === 'arus_mimicry' || shield ? inPlay : undefined);
     if (!card || (pending.key === 'staff_of_winter' && !shield && cardById(card.i)?.type !== 'magic_item')) {
       return fail('invalid_choice', '请选择合法的弃牌或牺牲来源');
     }
     let next = discardCard(clear(), card, Boolean(inPlay));
-    if (shield) next = patchPlayer(next, seat, (player) => ({ crystals: player.crystals + 10 }));
+    const source = pending.key === 'staff_of_winter' ? '凛冬权杖' : '假冒的阿瑞斯';
+    if (inPlay) next = { ...next, log: pushLog(next.log, 'effect',
+      `${seatName(seat)}「${source}」：牺牲场上牌「${cardById(printedCard(me, card).i)?.nameZh ?? card.i}」`) };
+    else next = logCardDiscard(next, seat, [card], source, pending.key === 'staff_of_winter');
     return done(pending.key === 'staff_of_winter' ? gain(activated(next), 3)
-      : patchPlayer(next, seat, (player) => ({ crystals: player.crystals + 12 })));
+      : gainCrystals(next, seat, 12, source));
   }
   if (pending.key === 'potion_of_the_ancients') {
     const used = Array.isArray(options.selected) ? options.selected as string[] : [];
@@ -2861,6 +3201,8 @@ function resolveExtensionChoice(
       ...pending, options: { ...options, selected: [id],
         branches: (options.branches as { id: string; label: string }[]).filter((branch) => branch.id !== id) },
     }, ...next.pendingQueue] };
+    next = { ...next, log: pushLog(next.log, 'effect',
+      `${seatName(seat)}「远古药剂」：选择${id === 'draw' ? '摸牌' : id === 'energy' ? '获得元素' : id === 'gauge' ? '提升召唤等级' : '晶化全部储备元素'}效果`) };
     if (id === 'energy') return done({ ...gain({ ...next, pendingQueue: [] }, 4),
       pendingQueue: [...gain({ ...next, pendingQueue: [] }, 4).pendingQueue, ...next.pendingQueue] });
     if (id === 'gauge') return done(patchPlayer(next, seat, (player) => ({ gauge: player.gauge + 2 })));
@@ -2868,20 +3210,20 @@ function resolveExtensionChoice(
       kind: 'element_alloc', key: 'ancient_transmute', choosingSeat: seat,
       options: { title: '选择全部储备元素进行晶化', label: '晶化', mode: 'pay',
         amount: energySum(me.energies), maxPerElement: { ...me.energies }, reserveOnly: true,
-        then: 'pay_energy_reward', reward: { crystals: energySum(me.energies) * 4 } },
+        then: 'pay_energy_reward', reward: { crystals: energySum(me.energies) * (4 + transmutationBonus(me)) }, sourceCard: '远古药剂' },
     } });
     const drawn: CardRef[] = [];
     for (let i = 0; i < 2; i++) { const [s, card] = drawOne(next); next = s; if (card) drawn.push(card); }
     return done({ ...next, pendingCards: drawn, pendingChoice: drawn.length ? {
       kind: 'card_list', key: 'ancient_draw', choosingSeat: seat, cards: drawn,
-      options: { title: '保留一张牌', keep: 1, label: '保留' },
+      options: { title: '保留一张牌', keep: 1, label: '保留', sourceCard: '远古药剂' },
     } : null });
   }
   if (pending.key === 'lewis') {
     const opponent = state.players.find((player) => String(player.seat) === id && player.seat !== seat);
     if (!opponent) return fail('invalid_choice', '请选择一位对手');
     const copied = Object.fromEntries(ELEMENTS.map((element) =>
-      [element, reserveElementCount(opponent, element)])) as Record<Element, number>;
+      [element, actualReserveCount(opponent, element)])) as Record<Element, number>;
     return done(addReserveEnergy(clear(), seat, copied, '灰脸路易斯'));
   }
   if (pending.key === 'statue_of_eolis' || pending.key === 'chrono_ring') {
@@ -2890,17 +3232,11 @@ function resolveExtensionChoice(
     if (id === 'energy') {
       const gained = gain(next, 1);
       return done({ ...gained, log: pushLog(gained.log, 'effect',
-        `时光魔环：${seatName(seat)} 获得 1 个能量`) });
+        `${pending.key === 'chrono_ring' ? '时光魔环' : '伊欧莱斯的雕像'}：${seatName(seat)} 获得 1 个能量`) });
     }
     const printedGain = pending.key === 'chrono_ring' ? 4 : 2;
-    const keeper = next.players.find((player) => player.seat === seat)!;
-    const actualGain = crystalsAfterGain(keeper, printedGain) - keeper.crystals;
-    next = patchPlayer(next, seat, (player) => ({
-      crystals: crystalsAfterGain(player, printedGain),
-    }));
-    next = { ...next, log: pushLog(next.log, 'effect', pending.key === 'chrono_ring'
-      ? `时光魔环：${seatName(seat)} 获得 ${actualGain} 水晶`
-      : `埃欧利斯的雕像：${seatName(seat)} 获得 ${actualGain} 水晶`) };
+    next = gainCrystals(next, seat, printedGain,
+      pending.key === 'chrono_ring' ? '时光魔环' : '伊欧莱斯的雕像');
     const top = next.deck.at(-1);
     if (pending.key === 'statue_of_eolis' && top) next = queueChoice(next, {
       kind: 'branch', key: 'peek_close', choosingSeat: seat, cards: [top],
@@ -2913,7 +3249,7 @@ function resolveExtensionChoice(
     const shieldUid = id === 'sacrifice' ? -1 : Number(id.replace(/^shield:/, ''));
     if (id !== 'sacrifice' && (!id.startsWith('shield:') ||
       !me.played.some((card) => card.u === shieldUid && card.i === 63 && !lockedOut(me, card)))) {
-      return fail('invalid_choice', '请选择实际的席拉之盾');
+      return fail('invalid_choice', '请选择实际的泽拉神盾');
     }
     return activate(clear(), seat, sourceUid,
       typeof options.abilityKey === 'string' ? options.abilityKey : undefined, shieldUid);
@@ -2922,7 +3258,10 @@ function resolveExtensionChoice(
     const top = state.deck.at(-1);
     if (!top || !['deck', 'hand'].includes(id)) return fail('invalid_choice', '牌堆顶已变化');
     const clearState = clear();
-    if (id === 'deck') return done(clearState);
+    if (id === 'deck') return done({
+      ...clearState, log: pushLog(clearState.log, 'effect',
+        `${seatName(seat)}「食肉铁青树」：查看后将 1 张牌放回摸牌堆顶`),
+    });
     const me = state.players[seat]!;
     if (me.gauge <= me.played.length) return fail('invalid_choice', '没有多余的召唤等级可以降低');
     const next = patchPlayer(
@@ -2930,10 +3269,14 @@ function resolveExtensionChoice(
       seat,
       (player) => ({ hand: [...player.hand, top], gauge: player.gauge - 1 }),
     );
-    return done({ ...next, log: pushLog(next.log, 'effect', `${seatName(seat)} 保留「${cardById(top.i)?.nameZh ?? top.i}」，召唤等级 -1`) });
+    const kept = logCardsKept(next, seat, [top], '食肉铁青树');
+    return done({ ...kept, log: pushLog(kept.log, 'effect', `${seatName(seat)}「食肉铁青树」：召唤等级 -1`) });
   }
   if (pending.key === 'dial_of_colof') {
-    if (id === 'skip') return done(clear());
+    if (id === 'skip') {
+      const next = clear();
+      return done({ ...next, log: pushLog(next.log, 'effect', `${seatName(seat)}「科洛夫的表盘」：不重骰`) });
+    }
     if (id !== 'reroll') return fail('invalid_choice', '无效的重骰选择');
     let next = clear();
     const dice = next.season!.dice.map((die) => {
@@ -2943,7 +3286,10 @@ function resolveExtensionChoice(
       const face = def.faces[index]!;
       return { ...die, face: face.roll, pip: face.pip, rewards: { ...face.rewards } };
     });
-    return done({ ...next, season: { ...next.season!, dice } });
+    const changed = dice.filter((die) => die.pickedBy === null)
+      .map((die) => `骰子 ${die.id}：第 ${die.face} 面、推进 ${die.pip} 格`).join('；');
+    return done({ ...next, season: { ...next.season!, dice },
+      log: pushLog(next.log, 'effect', `${seatName(seat)}「科洛夫的表盘」：重骰；${changed}`) });
   }
   if (pending.key === 'raven_the_usurper' || pending.key === 'raven_payment') {
     const targetUid = pending.key === 'raven_payment' ? Number(options.targetUid) : uid;
@@ -2958,7 +3304,7 @@ function resolveExtensionChoice(
     const cost = resolveCost(def, state.players.length);
     if (pending.key === 'raven_the_usurper') return done({ ...clear(), pendingChoice: {
       kind: 'element_alloc', key: 'raven_payment', choosingSeat: seat, options: {
-        title: `篡夺渡鸦：支付「${def.nameZh}」的费用${cost.crystal ? `及 ${cost.crystal} 水晶` : ''}`,
+        title: `篡夺者乌鸦：支付「${def.nameZh}」的费用${cost.crystal ? `及 ${cost.crystal} 水晶` : ''}`,
         label: '复制', cardUid: sourceUid, targetUid, mode: 'pay',
         amount: def.costFlexible?.min ?? energySum(cost),
         maxAmount: def.costFlexible?.max ?? energySum(cost),
@@ -2981,9 +3327,14 @@ function resolveExtensionChoice(
       played: payment.player.played.map((card) => card.u === sourceUid ? { ...card, i: target.i, paid: payment.paid } : card),
       cardMarks: { ...me.cardMarks, [sourceUid]: { ravenTarget: targetUid, ravenOriginalId: 68 } },
     }));
+    const paid = payment.paid.map((element) => ELEMENT_NAME_ZH[element]).join('、') || '无元素';
+    next = { ...next, log: pushLog(next.log, 'effect',
+      `${seatName(seat)}「篡夺者乌鸦」：支付 ${paid}、${me.crystals - payment.player.crystals} 水晶，复制${seatName(targetOwner.seat)}的「${def.nameZh}」`) };
     const copied = next.players[seat]!.played.find((card) => card.u === sourceUid)!;
     next = runSummonEffect(next, seat, copied);
-    const request = summonChoiceFor(def, payment.paid, next, seat);
+    const request = summonChoiceFor(def, payment.paid, patchPlayer(next, seat, (player) => ({
+      played: player.played.filter((card) => card.u !== sourceUid),
+    })), seat);
     if (request && request !== 'unimplemented') next = openSummonChoice(next, seat, copied, request);
     return done(next);
   }
@@ -3012,7 +3363,7 @@ function resolveCardPick(
       return finishUrmianBranch(
         state,
         pending,
-        '心灵囚笼：召唤牌已离开场上，陷阱失效且不再结算',
+        '乌姆的灵魂牢笼：召唤牌已离开场上，陷阱失效且不再结算',
       );
     }
     if (id === 'discard_summoned') {
@@ -3032,13 +3383,13 @@ function resolveCardPick(
         log: pushLog(
           state.log,
           'effect',
-          `${seatName(summonerSeat)} 的「${cardById(summoned.i)?.nameZh ?? summoned.i}」被心灵囚笼弃掉，不结算效果`,
+          `${seatName(summonerSeat)} 的「${cardById(summoned.i)?.nameZh ?? summoned.i}」被乌姆的灵魂牢笼弃掉，不结算效果`,
         ),
       };
-      return finishUrmianBranch(discarded, pending, '心灵囚笼：召唤已被终止');
+      return finishUrmianBranch(discarded, pending, '乌姆的灵魂牢笼：召唤已被终止');
     }
     if (id !== 'sacrifice_other') {
-      return fail('invalid_choice', '无效的心灵囚笼选择');
+      return fail('invalid_choice', '无效的乌姆的灵魂牢笼选择');
     }
     const legal = summoner.played.filter((card) => card.u !== summonedUid);
     if (legal.length === 0) {
@@ -3053,7 +3404,7 @@ function resolveCardPick(
           kind: 'sacrifice_cards',
           options: {
             ...pending.options,
-            title: '心灵囚笼：选择一张其他场牌牺牲',
+            title: '乌姆的灵魂牢笼：选择一张其他场牌牺牲',
             label: '牺牲',
             remaining: 0,
             cageResolution: true,
@@ -3065,7 +3416,7 @@ function resolveCardPick(
           branches: undefined,
         },
         pendingCards: [...legal],
-        log: pushLog(state.log, 'choice', `心灵囚笼：${seatName(summonerSeat)} 必须牺牲另一张场牌`),
+        log: pushLog(state.log, 'choice', `乌姆的灵魂牢笼：${seatName(summonerSeat)} 必须牺牲另一张场牌`),
       },
       events: [],
     };
@@ -3073,16 +3424,7 @@ function resolveCardPick(
 
   if (pending.key === 'argosian_tangleweed') {
     if (choice === null || choice === undefined || choice === false || choice === 'skip') {
-      return {
-        ok: true,
-        state: {
-          ...state,
-          pendingChoice: null,
-          pendingCards: null,
-          log: pushLog(state.log, 'effect', '亚苟斯的纠缠：未选择神仆，锁结未放置'),
-        },
-        events: [],
-      };
+      return fail('invalid_choice', '存在合法目标时必须放置钢锁');
     }
     const choiceRecord =
       choice && typeof choice === 'object' ? (choice as Record<string, unknown>) : null;
@@ -3107,7 +3449,7 @@ function resolveCardPick(
       (cardById(sourceCard.i)?.effect?.typeKey ??
         cardById(sourceCard.i)?.effect?.type) !== 'argosian_tangleweed'
     ) {
-      return fail('card_not_in_play', '亚苟斯的纠缠已不在场上');
+      return fail('card_not_in_play', '阿尔戈斯的魔藤已不在场上');
     }
     const targetOwner = state.players[targetOwnerSeat];
     const targetCard = targetOwner?.played.find(
@@ -3118,25 +3460,6 @@ function resolveCardPick(
     );
     if (!targetOwner || !targetCard) {
       return fail('invalid_choice', '请选择一名对手场上的神仆');
-    }
-    if (
-      (cardById(targetCard.i)?.effect?.typeKey ??
-        cardById(targetCard.i)?.effect?.type) === 'argosian_tangleweed'
-    ) {
-      return {
-        ok: true,
-        state: {
-          ...clearArgosianLocks(state, [targetUid]),
-          pendingChoice: null,
-          pendingCards: null,
-          log: pushLog(
-            state.log,
-            'effect',
-            `${seatName(seat)} 的「亚苟斯的纠缠」解除目标纠缠原先放置的锁结`,
-          ),
-        },
-        events: [],
-      };
     }
     const marks = { ...(targetOwner.cardMarks ?? {}) };
     const lockSources = [...new Set([...(marks[targetCard.u]?.lockSources ??
@@ -3159,7 +3482,7 @@ function resolveCardPick(
       log: pushLog(
         state.log,
         'effect',
-        `${seatName(seat)} 的「亚苟斯的纠缠」锁住了${seatName(targetOwnerSeat)} 的「${
+        `${seatName(seat)} 的「阿尔戈斯的魔藤」锁住了${seatName(targetOwnerSeat)} 的「${
           cardById(targetCard.i)?.nameZh ?? targetCard.i
         }」`,
       ),
@@ -3249,6 +3572,9 @@ function resolveCardPick(
         : state.discard,
     log: pushLog(state.log, 'choice', `${seatName(seat)} 选择免费召唤一张手牌`),
   };
+  if (pending.options.discardRest === true) {
+    next = logCardDiscard(next, seat, rest, String(pending.options.sourceCard ?? '神圣金杯'), false, '候选牌');
+  }
   if (typeof pending.options.actId === 'string') {
     next = markActivated(next, seat, pending.options.actId);
   }
@@ -3302,57 +3628,36 @@ function resolveBranch(
       : String(pending.options.cardUid ?? '');
 
   if (pending.key === 'vampiric_crown') {
-    const top = pending.options.card as CardRef | undefined;
-    if (!top) return fail('invalid_choice', '缺少牌堆顶信息');
-    if (id !== 'draw' && id !== 'discard') return fail('invalid_choice', '无效的选项');
-    const points = typeof pending.options.points === 'number' ? pending.options.points : 0;
-    const toHand = id === 'draw';
-    let next: SeasonsState = {
-      ...state,
-      deck: state.deck.filter((card) => card.u !== top.u),
-      pendingChoice: null,
-      discard: toHand ? state.discard : [...state.discard, top],
-      players: toHand
-        ? state.players.map((player) =>
-            player.seat === seat ? { ...player, hand: [...player.hand, top] } : player,
-          )
-        : state.players,
-      log: pushLog(
-        state.log,
-        'effect',
-        `${seatName(seat)} 吸血鬼王冠：${toHand ? '抽入手牌' : '弃掉'}「${
-          cardById(top.i)?.nameZh ?? top.i
-        }」`,
-      ),
-    };
-    if (points > 0) {
-      next = queueChoice(next, {
-        kind: 'element_alloc',
-        key: 'vampiric_crown_energy',
-        choosingSeat: seat,
-        options: {
-          title: `吸血鬼王冠：选择获得 ${points} 个能量`,
-          amount: points,
-          target: 'reserve',
-          label: '获得',
-        },
-      });
+    const next = { ...state, pendingChoice: null, pendingCards: null };
+    if (id === 'discard') {
+      const owner = next.players[seat]!;
+      const cards = [...owner.hand, ...activeShields(owner)];
+      if (!cards.length) return fail('hand_empty', '没有可弃置的手牌');
+      return { ok: true, state: queueChoice(next, {
+        kind: 'card_pick', key: 'vampiric_crown_discard', choosingSeat: seat, cards,
+        options: { title: '吸血鬼王冠：选择一张手牌弃置', label: '弃置',
+          sourceCard: '吸血鬼王冠' },
+      }), events: [] };
     }
-    return { ok: true, state: next, events: [] };
+    if (id !== 'draw') return fail('invalid_choice', '无效的选项');
+    if (!state.deck.length && !state.discard.length) return fail('deck_empty', '没有可摸取的牌');
+    const drawn = drawToHand(next, seat, 1, '吸血鬼王冠');
+    const card = drawn.players[seat]!.hand.at(-1)!;
+    return { ok: true, state: crownEnergy(drawn, seat, card), events: [] };
   }
 
   if (pending.key === 'magma_core_shield') {
     if (id !== 'sacrifice' && id !== 'shield') {
-      return fail('invalid_choice', '请选择熔岩核的牺牲来源');
+      return fail('invalid_choice', '请选择熔岩之心的牺牲来源');
     }
     const coreUid = Number(pending.options.cardUid);
     const shieldUid = Number(pending.options.shieldUid);
     const me = state.players[seat];
     const core = me?.played.find((item) => item.u === coreUid);
     const shield = me?.played.find((item) => item.u === shieldUid);
-    if (!me || !core) return fail('card_not_in_play', '熔岩核已不在场上');
+    if (!me || !core) return fail('card_not_in_play', '熔岩之心已不在场上');
     if (id === 'shield' && !shield) {
-      return fail('invalid_choice', '席拉之盾已不在场上');
+      return fail('invalid_choice', '泽拉神盾已不在场上');
     }
     const sacrificed = id === 'shield' ? shield! : core;
     let next: SeasonsState = patchPlayer(
@@ -3370,7 +3675,7 @@ function resolveBranch(
         crystals: crystalsAfterGain(player, id === 'shield' ? 10 : 0),
       }),
     );
-    next = addReserveEnergy(next, seat, { fire: 3 }, '熔岩核');
+    next = addReserveEnergy(next, seat, { fire: 3 }, '熔岩之心');
     next = markActivated(next, seat, actId);
     return {
       ok: true,
@@ -3380,8 +3685,8 @@ function resolveBranch(
           next.log,
           'effect',
           id === 'shield'
-            ? '席拉之盾代替熔岩核牺牲：盾离场、水晶 +10，获得 3 火'
-            : '熔岩核：牺牲自身，获得 3 火',
+            ? `${seatName(seat)} 泽拉神盾代替熔岩之心牺牲：盾离场、${crystalGainText(me, 10)}，获得 3{{fire}}`
+            : '熔岩之心：牺牲自身，获得 3 火',
         ),
       },
       events: [],
@@ -3401,6 +3706,7 @@ function resolveBranch(
       (item) =>
         item.u === targetUid &&
         item.u !== Number(pending.options.cardUid) &&
+        item.i !== 71 && !lockedOut(meNow, item) &&
         usedKeys(meNow, item.u).length > 0,
     );
     if (!meNow || !target) {
@@ -3422,47 +3728,6 @@ function resolveBranch(
           next.log,
           'effect',
           `龙魂：支付 1 水晶，重置「${cardById(target.i)?.nameZh ?? target.i}」`,
-        ),
-      },
-      events: [],
-    };
-  }
-
-  if (pending.key === 'throne_of_renewal') {
-    const rawUid =
-      choice && typeof choice === 'object' && 'uid' in choice
-        ? (choice as { uid?: unknown }).uid
-        : Array.isArray(choice)
-          ? choice[0]
-          : choice;
-    const discardUid = typeof rawUid === 'number' ? rawUid : Number(rawUid);
-    const meNow = state.players[seat];
-    const discarded = meNow?.hand.find((item) => item.u === discardUid);
-    if (!meNow || !discarded) return fail('invalid_choice', '请选择一张手牌弃掉');
-    const [drawnState, drawn] = drawOne({
-      ...state,
-      players: state.players.map((player) =>
-        player.seat === seat
-          ? { ...player, hand: player.hand.filter((item) => item.u !== discardUid) }
-          : player,
-      ),
-      discard: [...state.discard, discarded],
-    });
-    let next = patchPlayer(drawnState, seat, (player) => ({
-      badgesUsed: Math.max(0, player.badgesUsed - 1),
-      hand: drawn ? [...player.hand, drawn] : player.hand,
-    }));
-    next = markActivated(next, seat, actId);
-    return {
-      ok: true,
-      state: {
-        ...next,
-        pendingChoice: null,
-        pendingCards: null,
-        log: pushLog(
-          next.log,
-          'effect',
-          `复生王座：弃掉「${cardById(discarded.i)?.nameZh ?? discarded.i}」，抽 1 张，徽章使用数 -1`,
         ),
       },
       events: [],
@@ -3502,6 +3767,8 @@ function resolveBranch(
     marks[cardUid] = {
       ...(marks[cardUid] ?? {}),
       jewels: (marks[cardUid]?.jewels ?? 0) + 1,
+      jewelElements: [...(marks[cardUid]?.jewelElements ?? ELEMENTS.flatMap((e) =>
+        Array.from({ length: Number(marks[cardUid]?.[`stored${e[0]!.toUpperCase()}${e.slice(1)}` as keyof SeasonsCardMarks] ?? 0) }, () => e))), element],
       [`stored${element[0]!.toUpperCase()}${element.slice(1)}`]: 1,
     } as SeasonsCardMarks;
     let next: SeasonsState = {
@@ -3514,7 +3781,7 @@ function resolveBranch(
       log: pushLog(
         state.log,
         'effect',
-        `远古珠宝：封存 1 个${ELEMENT_NAME_ZH[element]}能量，弃掉另外 2 个`,
+        `远古珍宝：封存 1 个${ELEMENT_NAME_ZH[element]}能量，弃掉另外 2 个`,
       ),
     };
     next = markActivated(next, seat, actId);
@@ -3584,14 +3851,10 @@ function resolveBranch(
       pendingCards: null,
       discard:
         id === 'discard' ? [...next.discard, drawn] : next.discard,
-      log: pushLog(
-        next.log,
-        'effect',
-        id === 'keep'
-          ? `拉格菲尔德的仆从：${seatName(seat)} 保留 1 张牌`
-          : `拉格菲尔德的仆从：${seatName(seat)} 弃掉「${cardById(drawn.i)?.nameZh ?? drawn.i}」`,
-      ),
     };
+    next = id === 'discard' ? logCardDiscard(next, seat, [drawn], '拉格菲尔德的仆从', false, '候选牌')
+      : { ...next, log: pushLog(next.log, 'effect',
+        `${seatName(seat)}「拉格菲尔德的仆从」：保留 1 张牌`) };
     return { ok: true, state: promoteQueued(next), events: [] };
   }
 
@@ -3624,7 +3887,7 @@ function resolveBranch(
               ...pending.options,
               stage: 'card',
               targetSeat,
-              title: '诈欺狼：选择一张手牌交给对手',
+              title: '暗影诡计：选择一张手牌交给对手',
               label: '交给对手',
               branches: undefined,
             },
@@ -3664,15 +3927,12 @@ function resolveBranch(
         }),
         pendingChoice: null,
         pendingCards: null,
-        log: pushLog(
-          next.log,
-          'effect',
-          `诈欺狼：将「${cardById(chosen.i)?.nameZh ?? chosen.i}」交给${seatName(targetSeat)}`,
-        ),
+        log: pushLog(next.log, 'effect',
+          `${seatName(seat)}「暗影诡计」：将 1 张手牌交给${seatName(targetSeat)}`),
       };
       return { ok: true, state: next, events: [] };
     }
-    return fail('invalid_choice', '诈欺狼选择阶段异常');
+    return fail('invalid_choice', '暗影诡计选择阶段异常');
   }
 
   if (pending.key === 'die_of_malice') {
@@ -3713,13 +3973,13 @@ function resolveBranch(
       season: { ...season, dice },
       pendingChoice: null,
     };
-    next = patchPlayer(next, seat, (item) => ({ crystals: item.crystals + crystals }));
+    next = gainCrystals(next, seat, crystals, '捣蛋魔骰');
     next = {
       ...next,
       log: pushLog(
         next.log,
         'effect',
-        `${seatName(seat)} 使用「恶意之骰」：重掷骰子（${face.pip} 点）+ 水晶 ${crystals}`,
+        `${seatName(seat)} 使用「捣蛋魔骰」：重掷骰子（${face.pip} 点）`,
       ),
     };
     if (remaining > 0 && reroll) {
@@ -3765,7 +4025,7 @@ function resolveBranch(
               source: element,
               amount,
               ...(selectedSources ? { paidSources: selectedSources } : {}),
-              title: '四季之镜 — 选择目标能量类型',
+              title: '四季秘镜 — 选择目标能量类型',
               branches: ELEMENTS.filter((item) => item !== element).map((item) => ({
                 id: item,
                 label: `转为${ELEMENT_NAME_ZH[item]}能量`,
@@ -3790,7 +4050,7 @@ function resolveBranch(
               step: 'amount',
               source: element,
               max: maxX,
-              title: '四季之镜 — 选择转换数量',
+              title: '四季秘镜 — 选择转换数量',
               branches: Array.from({ length: maxX }, (_, index) => ({
                 id: String(index + 1),
                 label: `转换 ${index + 1} 个（付 ${index + 1} 水晶）`,
@@ -3823,7 +4083,7 @@ function resolveBranch(
               amount,
               ...(choice && typeof choice === 'object' && Array.isArray((choice as { paidSources?: unknown }).paidSources)
                 ? { paidSources: (choice as { paidSources: SeasonsElementSource[] }).paidSources } : {}),
-              title: '四季之镜 — 选择目标能量类型',
+              title: '四季秘镜 — 选择目标能量类型',
               branches: ELEMENTS.filter((item) => item !== source).map((item) => ({
                 id: item,
                 label: `转为${ELEMENT_NAME_ZH[item]}能量`,
@@ -3863,13 +4123,13 @@ function resolveBranch(
         log: pushLog(
           state.log,
           'effect',
-          `四季之镜：${ELEMENT_NAME_ZH[source]}×${amount} → ${ELEMENT_NAME_ZH[target]}×${amount}`,
+          `四季秘镜：${ELEMENT_NAME_ZH[source]}×${amount} → ${ELEMENT_NAME_ZH[target]}×${amount}`,
         ),
       };
       next = markActivated(next, seat, actId);
       return { ok: true, state: next, events: [] };
     }
-    return fail('invalid_choice', '四季之镜状态异常');
+    return fail('invalid_choice', '四季秘镜状态异常');
   }
 
   if (pending.key === 'crystal_orb' && id === 'keep') {
@@ -3966,7 +4226,7 @@ function resolveEnergyDiscard(
     ...state,
     players: state.players.map((item) => (item.seat === seat ? player : item)),
     pendingChoice: null,
-    log: pushLog(state.log, 'effect', `${seatName(seat)} 弃掉 ${discarded}`),
+    log: pushLog(state.log, 'effect', `${seatName(seat)}${pending.options.sourceCard ? `「${pending.options.sourceCard}」` : ''} 弃掉 ${discarded}`),
   };
   return { ok: true, state: next, events: [] };
 }
@@ -4018,10 +4278,9 @@ function resolveEnergySwap(
     const cap = (current?.[element] ?? me.energies[element]) + (incoming?.[element] ?? 0);
     if (alloc[element] > cap) return fail('choice_over_limit', '不能保留未获得的能量');
   }
-  const beforeText =
-    ELEMENTS.filter((element) => me.energies[element] > 0)
-      .map((element) => `${me.energies[element]}${ELEMENT_NAME_ZH[element]}`)
-      .join(' ') || '无';
+  const droppedText = ELEMENTS.map((element) => ({
+    element, amount: (current?.[element] ?? me.energies[element]) + (incoming?.[element] ?? 0) - alloc[element],
+  })).filter((item) => item.amount > 0).map((item) => `${item.amount}{{${item.element}}}`).join('、') || '无';
   const afterText =
     ELEMENTS.filter((element) => alloc[element] > 0)
       .map((element) => `${alloc[element]}${ELEMENT_NAME_ZH[element]}`)
@@ -4029,7 +4288,7 @@ function resolveEnergySwap(
   const swapped: SeasonsState = {
     ...patchPlayer(state, seat, (player) => ({ energies: { ...alloc } })),
     pendingChoice: null,
-    log: pushLog(state.log, 'effect', `${seatName(seat)} 储备区将超上限，重新分配能量：${beforeText} → ${afterText}`),
+    log: pushLog(state.log, 'effect', `${seatName(seat)}${pending.options.sourceCard ? `「${pending.options.sourceCard}」` : ''} 储备区溢出，弃置 ${droppedText}；储存区剩余 ${afterText}`),
   };
   const after = pending.options.after as { kind?: string } | undefined;
   if (after?.kind === 'discard_pending') {
@@ -4038,12 +4297,11 @@ function resolveEnergySwap(
       : (state.pendingCards ?? []);
     return {
       ok: true,
-      state: {
+      state: logCardDiscard({
         ...swapped,
         pendingCards: null,
         discard: [...swapped.discard, ...dropped],
-        log: pushLog(swapped.log, 'effect', `弃掉 ${dropped.length} 张牌`),
-      },
+      }, seat, dropped, String(pending.options.sourceCard ?? '卡牌效果'), false, '候选牌'),
       events: [],
     };
   }
@@ -4110,11 +4368,10 @@ function transmute(
   if (state.turnOwner !== seat) return fail('not_your_turn', '还没轮到你行动');
   const me = state.players[seat];
   if (!me) return fail('bad_seat', '座位不存在');
-  const pickedDie = state.season?.dice.find((item) => item.pickedBy === seat);
   const hasTransmuter = me.played.some(
     (item) => !lockedOut(me, item) && cardById(item.i)?.effect?.typeKey === 'transmute_on_crystal_die',
   );
-  if (!me.canTransmute && !(hasTransmuter && (pickedDie?.rewards.crystals ?? 0) > 0)) {
+  if (!me.canTransmute && !(hasTransmuter && me.crystalDieResolved)) {
     return fail('no_transmute', '本回合没有转换能力');
   }
 
@@ -4146,7 +4403,9 @@ function transmute(
           played,
           crystals: crystalsAfterGain(player, value),
           transmuteBonus: player.transmuteBonus,
-          transmutedThisTurn: true,
+          transmutedThisTurn: me.transmutedThisTurn || Boolean(hasTransmuter && me.crystalDieResolved),
+          transmutersUsed: [...new Set([...(me.transmutersUsed ?? []), ...(
+            me.crystalDieResolved ? me.played.filter((card) => card.i === 59 && !lockedOut(me, card)).map((card) => card.u) : [])])],
         }
       : player,
   );
@@ -4158,7 +4417,7 @@ function transmute(
       log: pushLog(
         state.log,
         'transmute',
-        `${seatName(seat)} 转换 1${ELEMENT_NAME_ZH[element]} → ${value} 水晶${bonus > 0 ? `（加成 +${bonus}）` : ''}`,
+        `${seatName(seat)} 转换 1{{${element}}} → ${crystalGainText(me, value)}${bonus > 0 ? `（每个元素加成 +${bonus}）` : ''}`,
       ),
     },
     events: [],
@@ -4169,16 +4428,16 @@ function transmuteBatch(
   state: SeasonsState,
   seat: number,
   elements: { element: Element; count: number }[],
+  paidSources?: SeasonsElementSource[],
 ): ReduceResult<SeasonsState> {
   if (state.phase !== 'play') return fail('wrong_phase', '当前不是行动阶段');
   if (state.turnOwner !== seat) return fail('not_your_turn', '还没轮到你行动');
   const me = state.players[seat];
   if (!me) return fail('bad_seat', '座位不存在');
-  const pickedDie = state.season?.dice.find((item) => item.pickedBy === seat);
   const hasTransmuter = me.played.some(
     (item) => !lockedOut(me, item) && cardById(item.i)?.effect?.typeKey === 'transmute_on_crystal_die',
   );
-  if (!me.canTransmute && !(hasTransmuter && (pickedDie?.rewards.crystals ?? 0) > 0)) {
+  if (!me.canTransmute && !(hasTransmuter && me.crystalDieResolved)) {
     return fail('no_transmute', '本回合没有转换能力');
   }
   if (elements.length === 0) return fail('invalid_choice', '至少选择 1 个能量');
@@ -4187,7 +4446,7 @@ function transmuteBatch(
     if (seen.has(entry.element)) return fail('invalid_choice', '同一种元素只能选择一次');
     seen.add(entry.element);
     if (!Number.isInteger(entry.count) || entry.count < 1) return fail('invalid_choice', '数量必须是正整数');
-    if (reserveElementCount(me, entry.element) < entry.count) {
+    if (!paidSources && reserveElementCount(me, entry.element) < entry.count) {
       return fail('energy_low', `可用的${ELEMENT_NAME_ZH[entry.element]}能量不足`);
     }
   }
@@ -4197,15 +4456,22 @@ function transmuteBatch(
     const def = cardById(card.i);
     if (def) bonus += abilityAmount(def, 'transmute_bonus');
   }
-  let player: SeasonsPlayerState = me;
+  const cost = { water: 0, air: 0, fire: 0, earth: 0, crystal: 0 };
+  for (const entry of elements) cost[entry.element] = entry.count;
+  const payment = paidSources ? payElementSources(me, cost, paidSources, undefined, false,
+    winterStaffActive(state, me)) : null;
+  if (payment && !payment.ok) return fail(payment.code, payment.message);
+  let player: SeasonsPlayerState = payment?.ok ? payment.player : me;
   let crystals = 0;
   const parts: string[] = [];
   for (const entry of elements) {
     const value = (TRANSMUTE_VALUE[entry.element][seasonIndexForMonth(state.month)] ?? 0) + bonus + me.transmuteBonus;
     crystals += value * entry.count;
-    const nextPlayer = takeElementEnergy(player, entry.element, entry.count);
-    if (!nextPlayer) return fail('energy_low', `没有可用的${ELEMENT_NAME_ZH[entry.element]}能量`);
-    player = nextPlayer;
+    if (!payment) {
+      const nextPlayer = takeElementEnergy(player, entry.element, entry.count);
+      if (!nextPlayer) return fail('energy_low', `没有可用的${ELEMENT_NAME_ZH[entry.element]}能量`);
+      player = nextPlayer;
+    }
     parts.push(`${entry.count}${ELEMENT_NAME_ZH[entry.element]}`);
   }
   const players = state.players.map((item) =>
@@ -4215,7 +4481,9 @@ function transmuteBatch(
           energies: player.energies,
           played: player.played,
           crystals: crystalsAfterGain(item, crystals),
-          transmutedThisTurn: true,
+          transmutedThisTurn: me.transmutedThisTurn || Boolean(hasTransmuter && me.crystalDieResolved),
+          transmutersUsed: [...new Set([...(me.transmutersUsed ?? []), ...(
+            me.crystalDieResolved ? me.played.filter((card) => card.i === 59 && !lockedOut(me, card)).map((card) => card.u) : [])])],
         }
       : item,
   );
@@ -4225,7 +4493,7 @@ function transmuteBatch(
       ...state,
       players,
       log: pushLog(state.log, 'transmute',
-        `${seatName(seat)} 晶化 ${parts.join('、')} → ${crystals} 水晶${bonus > 0 ? `（加成 +${bonus}）` : ''}`),
+        `${seatName(seat)} 晶化 ${parts.join('、')} → ${crystalGainText(me, crystals)}${bonus > 0 ? `（每个元素加成 +${bonus}）` : ''}`),
     },
     events: [],
   };
@@ -4244,13 +4512,24 @@ function scoreEffectCrystals(player: SeasonsPlayerState, players: readonly Seaso
     const effect = def?.effect;
     if (!effect) continue;
     const handler = SCORE_HANDLERS[handlerKey(def)];
-    if (handler) extra += handler({ player, players, reserveTotal }, def, card);
+    if (handler) extra += crystalsAfterGain(player, handler({ player, players, reserveTotal: actualReserveTotal }, def, card)) - player.crystals;
   }
   return extra;
 }
 
 /** 终局计分（水晶 + 卡面分 + 特殊计分 - 手牌与徽章惩罚）。 */
 function finishGame(state: SeasonsState): SeasonsState {
+  let log = state.log;
+  for (const player of state.players) {
+    for (const card of player.played) {
+      if (lockedOut(player, card)) continue;
+      const def = cardById(card.i);
+      const handler = def && SCORE_HANDLERS[handlerKey(def)];
+      if (!handler || !def) continue;
+      const amount = handler({ player, players: state.players, reserveTotal: actualReserveTotal }, def, card);
+      log = pushLog(log, 'score', `${seatName(player.seat)}「${def.nameZh}」终局效果：${crystalGainText(player, amount)}`);
+    }
+  }
   const players: SeasonsPlayerScore[] = state.players.map((player) => {
     const cardPoints = player.played.reduce(
       (total, card) => total + (cardById(player.cardMarks?.[card.u]?.ravenOriginalId ?? card.i)?.points ?? 0),
@@ -4273,7 +4552,9 @@ function finishGame(state: SeasonsState): SeasonsState {
       score: player.crystals + cardPoints + effectPoints - handPenalty - badgePenalty,
     };
   });
-  // 官方规则：同分时场上能力卡数量多者胜（cunlema.cn 规则速览「平局处理」）。
+  for (const player of players) log = pushLog(log, 'score',
+    `${seatName(player.seat)}结算：水晶分 ${player.crystals + player.effectPoints}，牌面分 ${player.cardPoints}，手牌扣 ${player.handPenalty}，徽章扣 ${player.badgePenalty}，总分 ${player.score}`);
+  // Preserve the accepted tie-break: more cards in play wins an equal score.
   players.sort((a, b) => b.score - a.score || b.cardsInPlay - a.cardsInPlay);
   const best = players[0];
   const second = players[1];
@@ -4283,9 +4564,11 @@ function finishGame(state: SeasonsState): SeasonsState {
   return {
     ...state,
     phase: 'ended',
+    discard: [...state.discard, ...(state.otusPool ?? [])],
+    otusPool: [],
     result: { players, winner, draw },
     log: pushLog(
-      state.log,
+      log,
       'score',
       draw
         ? '终局：平局'
@@ -4334,74 +4617,85 @@ function applyRoundEndCard(state: SeasonsState, seat: number, uid: number): Seas
     ...next, roundEndResolved: [...(next.roundEndResolved ?? []), uid],
   });
   if (key === 'beggars_horn') {
-    if (reserveTotal(me) > 1) return state;
+    if (actualReserveTotal(me) > 1) return state;
     return queueChoice(markDone(state), { kind: 'element_alloc', key, choosingSeat: seat,
-      options: { amount: 1, target: 'reserve', title: '乞丐之角：获得 1 个能量', label: '获得' } });
+      options: { amount: 1, target: 'reserve', title: '乞灵犄角：获得 1 个能量', label: '获得' } });
   }
   if (key === 'heart_of_argos') {
     if (!card.stored?.earth) return state;
     return addReserveEnergy(patchPlayer(markDone(state), seat, (player) => ({
       played: player.played.map((item) => item.u === uid ? { ...item, stored: {} } : item),
-    })), seat, { earth: card.stored.earth }, '邪神之心');
+    })), seat, { earth: card.stored.earth }, '阿尔戈斯之心');
   }
   if (key === 'transmute_on_crystal_die') {
-    if (!me.transmutedThisTurn) return state;
+    if (!me.transmutersUsed?.includes(uid)) return state;
     const next = patchPlayer(markDone(state), seat, (player) => ({
       crystals: crystalsAfterGain(player, 2),
     }));
-    return { ...next, log: pushLog(next.log, 'effect', '伊欧的晶化魔盘：本行动轮使用晶化，水晶 +2') };
+    return { ...next, log: pushLog(next.log, 'effect', `${seatName(seat)}「伊欧的转化魔盘」：本行动轮使用晶化，${crystalGainText(me, 2)}`) };
   }
   if (!def.effect.triggers.some((trigger) => trigger === 'turn_end' || trigger === 'round_end')) return state;
   const handler = ROUND_END_HANDLERS[key] ?? TURN_END_HANDLERS[key];
   if (!handler) return state;
-  const result = handler({ state, seat, me, reserveTotal }, card);
+  const result = handler({ state, seat, me, reserveTotal: actualReserveTotal }, card);
   if (!result.pending && !result.log && !result.crystals && !result.energy && !result.sacrifice) return state;
-  let next = markDone({
+  let next = markDone(logPlayerChanges(state, {
     ...state, players: result.players ?? state.players,
-  });
+  }, def.nameZh));
   if (result.crystals) {
     next = patchPlayer(next, seat, (player) => ({
       crystals: Math.max(0, crystalsAfterGain(player, result.crystals!)),
     }));
   }
-  if (result.sacrifice) {
-    next = patchPlayer({
-      ...next, discard: [...next.discard, printedCard(me, card)],
-    }, seat, (player) => cardSacrificed({
-      ...player, played: player.played.filter((item) => item.u !== uid),
-    }, card));
+  if (result.sacrifice && canPaySacrificeTax(state, seat)) {
+    next = queueForcedSacrifice(next, seat, card, def.nameZh);
   }
-  if (result.log) next = { ...next, log: pushLog(next.log, 'effect', result.log) };
-  if (result.pending) next = queueChoice(next, { ...result.pending, choosingSeat: seat });
+  if (result.log) {
+    const description = result.sacrifice && !canPaySacrificeTax(state, seat)
+      ? '无力支付水晶泰坦费用，禁止牺牲'
+      : result.sacrifice ? '无法满足效果，结算牺牲（可由泽拉神盾替代）'
+      : result.log + (result.crystals ? `；${crystalGainText(me, result.crystals)}` : '');
+    next = { ...next, log: pushLog(next.log, 'effect', `${seatName(seat)}「${def.nameZh}」回合结束：${description}`) };
+  }
+  if (result.pending) next = queueChoice(next, { ...result.pending, choosingSeat: seat,
+    options: { ...result.pending.options, sourceCard: def.nameZh, sourceSeat: seat } });
   if ((result.energy ?? 0) > 0) {
     next = queueChoice(next, {
       kind: 'element_alloc', key: 'turn_end_energy', choosingSeat: seat,
       options: { title: `回合结束：选择获得 ${result.energy} 个能量`,
-        amount: result.energy, target: 'reserve', label: '获得' },
+        amount: result.energy, target: 'reserve', label: '获得', sourceCard: def.nameZh },
     });
   }
   return next;
 }
 
+function roundEndCandidates(state: SeasonsState, seat: number): CardInstance[] {
+  return (state.players[seat]?.played ?? []).filter((card) =>
+    applyRoundEndCard(state, seat, card.u) !== state);
+}
+
+/** Children (payments, overflow, peeks) finish before the next ordering choice. */
+function settleRoundEndCard(state: SeasonsState, seat: number, uid: number): SeasonsState {
+  const rest = state.pendingQueue;
+  const card = state.players[seat]?.played.find((item) => item.u === uid);
+  const base = { ...state, pendingQueue: [] };
+  let next = applyRoundEndCard(base, seat, uid);
+  if (card && next !== base && next.log.length === state.log.length) {
+    next = { ...next, log: pushLog(next.log, 'effect',
+      `${seatName(seat)}「${cardById(card.i)?.nameZh ?? card.i}」：结算回合结束效果`) };
+  }
+  next = reconcileArgosianLocks(state, reconcileRavens(next));
+  next = normalizeReserve(state, next);
+  return { ...next, pendingQueue: [...next.pendingQueue, ...rest] };
+}
+
 function queueRoundEndEffects(state: SeasonsState, lastSeat: number): SeasonsState {
-  const order = [76, 50, 75, 84, 14, 51, 39, 13, 56, 59, 53, 77, 52];
   const steps: SeasonsPendingChoiceState[] = [];
   for (let offset = 0; offset < state.players.length; offset++) {
     const seat = (state.startPlayer + offset) % state.players.length;
-    const player = state.players[seat]!;
-    const sorted = [...player.played].sort((a, b) =>
-      (order.indexOf(a.i) < 0 ? 99 : order.indexOf(a.i)) -
-      (order.indexOf(b.i) < 0 ? 99 : order.indexOf(b.i)));
-    const append = (card: CardInstance) => steps.push({
-      kind: 'round_end_card', key: 'round_end_card', choosingSeat: seat, options: { cardUid: card.u },
+    steps.push({
+      kind: 'round_end_player', key: 'round_end_player', choosingSeat: seat, options: {},
     });
-    for (const card of sorted) {
-      append(card);
-      // A later payment/storage can make a previously ineligible empty-reserve card eligible.
-      if ([51, 53, 77, 52].includes(card.i)) {
-        for (const candidate of sorted.filter((item) => [84, 14].includes(item.i))) append(candidate);
-      }
-    }
   }
   steps.push({ kind: 'finish_round', key: 'finish_round', choosingSeat: lastSeat, options: {} });
   return promoteQueued({
@@ -4428,45 +4722,41 @@ function applySeasonChangeEffects(state: SeasonsState): SeasonsState {
       const handler = SEASON_CHANGE_HANDLERS[handlerKey(def)];
       if (!handler) continue;
       const result = handler(
-        { state: { ...state, players }, seat: player.seat, me: player, reserveTotal },
+        { state: { ...state, players }, seat: player.seat, me: player, reserveTotal: actualReserveTotal },
         card,
       );
+      const income = crystalGainText(player, result.selfCrystals ?? 0);
       player.crystals = crystalsAfterGain(player, result.selfCrystals ?? 0);
       if (result.opponentCrystals) {
         for (const other of players) {
           if (other.seat === player.seat) continue;
-          other.crystals = Math.max(0, other.crystals - result.opponentCrystals);
+          const paid = Math.min(other.crystals, result.opponentCrystals);
+          other.crystals -= paid;
+          logs.push(`${seatName(other.seat)}向${seatName(player.seat)}「${def.nameZh}」支付 ${paid} 水晶`);
         }
       }
-      if (result.log) logs.push(result.log);
-      if (result.pending) choices.push({ ...result.pending, choosingSeat: player.seat });
+      if (result.log) logs.push(`${seatName(player.seat)}「${def.nameZh}」换季效果：${result.log}；${income}`);
+      if (result.pending) choices.push({ ...result.pending, choosingSeat: player.seat,
+        options: { ...result.pending.options, sourceCard: def.nameZh } });
     }
   }
   let next: SeasonsState = { ...state, players, pendingQueue: [...state.pendingQueue, ...choices] };
   for (const msg of logs) next = { ...next, log: pushLog(next.log, 'effect', msg) };
   // 「命运小径」：换季时抽 N 张牌（按座位顺序）。
   for (const player of players) {
-    let drawCount = 0;
+    let amount = 0;
+    const sources: string[] = [];
     for (const card of player.played) {
       if (lockedOut(player, card)) continue;
       const def = cardById(card.i);
       if (def?.effect?.type !== 'season_draw') continue;
-      drawCount += typeof def.effect.amount === 'number' ? def.effect.amount : 1;
+      const drawCount = typeof def.effect.amount === 'number' ? def.effect.amount : 1;
+      if (drawCount > 0) {
+        amount += drawCount;
+        sources.push(def.nameZh);
+      }
     }
-    if (drawCount <= 0) continue;
-    let hand: CardRef[] = next.players[player.seat]?.hand ?? [];
-    for (let index = 0; index < drawCount; index += 1) {
-      const [drawnState, drawn] = drawOne(next);
-      next = drawnState;
-      if (drawn) hand = [...hand, drawn];
-    }
-    next = {
-      ...next,
-      players: next.players.map((item) =>
-        item.seat === player.seat ? { ...item, hand } : item,
-      ),
-    };
-    next = { ...next, log: pushLog(next.log, 'effect', `「命运小径」：抽 ${drawCount} 张牌`) };
+    if (amount > 0) next = drawToHand(next, player.seat, amount, sources.join('、'));
   }
   // 「时光沙漏」：换季时获得 1 个任意能量（每位持有者各自选择，按座位顺序排队）。
   for (const player of players) {
@@ -4496,30 +4786,42 @@ function applySeasonChangeEffects(state: SeasonsState): SeasonsState {
 }
 
 function advanceMonth(state: SeasonsState, months: number, reroll = true): SeasonsState {
-  const oldSeasonIdx = seasonIndexForMonth(state.month);
-  let month = state.month + months;
-  if (month < 0) month = 0;
-  if (month >= TOTAL_MONTHS) {
-    // 回合中的季节指示物越界（时光之靴/沙漏）：压到第三年 12 月，
-    // 让本轮剩余玩家继续行动，等本轮结束时再由 finishRound 收尾（反馈 #19）。
-    if (!reroll) {
-      return promoteQueued({
-        ...state,
-        month: TOTAL_MONTHS - 1,
-        log: pushLog(state.log, 'season', '季节指示物越过第三年 12 月：本轮结束后结算'),
-      });
+  const rest = state.pendingQueue;
+  state = { ...state, pendingQueue: [] };
+  if (months >= 3) {
+    for (const player of state.players) {
+      for (const card of player.played.filter((item) => item.i === 82 && !lockedOut(player, item))) {
+        state = queueChoice(state, { kind: 'branch', key: 'chrono_ring',
+          choosingSeat: player.seat, options: { title: '时光魔环：单次前进至少 3 格，选择奖励', cardUid: card.u,
+            branches: [{ id: 'crystals', label: '获得 4 水晶' }, { id: 'energy', label: '获得 1 个能量' }] } });
+      }
     }
-    return state.pendingChoice || state.pendingQueue.length
-      ? queueChoice(state, { kind: 'finish_game', key: 'finish_game', choosingSeat: 0, options: {} })
-      : finishGame({ ...state, month: TOTAL_MONTHS });
   }
+  const steps = Math.abs(Math.max(0, state.month + months) - state.month);
+  const movement: SeasonsPendingChoiceState[] = Array.from({ length: steps }, () => ({
+    kind: 'month_step', key: 'month_step', choosingSeat: 0,
+    options: { direction: Math.sign(months) },
+  }));
+  return promoteQueued({ ...state, pendingQueue: [...movement, ...state.pendingQueue, {
+    kind: 'complete_month_move', key: 'complete_month_move', choosingSeat: 0, options: { reroll },
+  }, ...rest] });
+}
 
-  let next: SeasonsState = { ...state, month,
+/** A continuation per square lets each crossed season finish before the next one. */
+function stepMonth(state: SeasonsState, direction: number): SeasonsState {
+  const oldSeasonIdx = seasonIndexForMonth(state.month);
+  const month = Math.max(0, state.month + direction);
+  let next: SeasonsState = { ...state, month, year: Math.min(3, Math.floor(month / MONTHS_PER_YEAR) + 1),
+    gameEndPending: state.gameEndPending || month >= TOTAL_MONTHS,
     monthStepsThisRound: state.players.map((_, index) =>
-      (state.monthStepsThisRound?.[index] ?? 0) + Math.max(0, months)),
+      (state.monthStepsThisRound?.[index] ?? 0) + Math.max(0, direction)),
   };
-  const newYear = Math.floor(month / MONTHS_PER_YEAR) + 1;
-  if (newYear > state.year) {
+  if (!state.gameEndPending && month >= TOTAL_MONTHS) {
+    next = { ...next, log: pushLog(next.log, 'season',
+      '季节指示物越过第三年 12 月：所有玩家完成本轮、末骰推进及相关效果后终局结算') };
+  }
+  const newYear = Math.min(3, Math.floor(month / MONTHS_PER_YEAR) + 1);
+  if (direction > 0 && month < TOTAL_MONTHS && month % MONTHS_PER_YEAR === 0) {
     next = {
       ...next,
       year: newYear,
@@ -4565,13 +4867,8 @@ function advanceMonth(state: SeasonsState, months: number, reroll = true): Seaso
       };
     }
   }
-  next = {
-    ...(reroll ? startMonth(next) : { ...next, seasonIdx: newSeasonIdx }),
-    pendingChoice: next.pendingChoice,
-    pendingQueue: next.pendingQueue,
-    pendingCards: next.pendingCards,
-  };
-  return promoteQueued(next);
+  next = { ...next, seasonIdx: newSeasonIdx };
+  return next;
 }
 
 function useBadge(
@@ -4641,7 +4938,7 @@ function useBadge(
     if (!die.rewards.card) {
       return fail('die_has_no_draw', '所选骰面没有抽牌图标');
     }
-    if (state.pendingChoice?.key !== 'die_draw' || state.pendingChoice.choosingSeat !== seat) {
+    if (state.pendingChoice?.key !== 'die_draw_bonus' || state.pendingChoice.choosingSeat !== seat) {
       return fail('draw_already_resolved', '本次骰面抽牌已处理，不能再升级');
     }
     if (player.badgeDrawDieId !== null) {
@@ -4656,12 +4953,7 @@ function useBadge(
     badgesUsed: player.badgesUsed + 1,
   }));
   if (action.badgeType === 4) {
-    const [drawnState, extra] = drawOne(next);
-    const cards = [...(next.pendingCards ?? []), ...(extra ? [extra] : [])];
-    next = { ...drawnState, pendingCards: cards, pendingChoice: {
-      ...next.pendingChoice!, cards, options: { ...next.pendingChoice!.options, keep: 1,
-        title: '抽牌徽章：摸 2 张，选择保留 1 张' },
-    } };
+    next = drawDieCards({ ...next, pendingChoice: null, pendingCards: null }, seat, true);
   }
   return {
     ok: true,
@@ -4682,22 +4974,20 @@ function keepBadge(
   const keep = pending.find((card) => card.u === cardUid);
   if (!keep) return fail('card_not_in_hand', '所选牌不在待选中');
   const discard = pending.filter((card) => card.u !== cardUid);
+  let next = {
+    ...state,
+    discard: [...state.discard, ...discard],
+    players: state.players.map((player) =>
+      player.seat === seat
+        ? { ...player, hand: [...player.hand, keep], badgeDraw: null }
+        : player,
+    ),
+  };
+  next = logCardsKept(next, seat, [keep], '抽牌徽章');
+  next = logCardDiscard(next, seat, discard, '抽牌徽章', false, '候选牌');
   return {
     ok: true,
-    state: {
-      ...state,
-      discard: [...state.discard, ...discard],
-      players: state.players.map((player) =>
-        player.seat === seat
-          ? { ...player, hand: [...player.hand, keep], badgeDraw: null }
-          : player,
-      ),
-      log: pushLog(
-        state.log,
-        'badge',
-        `${seatName(seat)} 保留 1 张牌，弃掉 1 张牌`,
-      ),
-    },
+    state: next,
     events: [{ type: 'badge-keep', seat }],
   };
 }
@@ -4733,12 +5023,13 @@ function finishEndTurn(state: SeasonsState, seat: number): ReduceResult<SeasonsS
     return beginTurn(next, nextSeat);
   }
 
-  return { ok: true, state: queueRoundEndEffects({ ...state, pickedThisSeason }, seat), events: [] };
+  return { ok: true, state: queueRoundEndEffects({ ...state, pickedThisSeason,
+    log: pushLog(state.log, 'effect', `${seatName(seat)} 结束回合`) }, seat), events: [] };
 }
 
 function finishRound(state: SeasonsState, seat: number): SeasonsState {
   let completedRound: SeasonsState = { ...state, roundEndResolved: undefined, players: state.players.map((player) => ({
-    ...player, transmutedThisTurn: false,
+    ...player, transmutedThisTurn: false, crystalDieResolved: false, transmutersUsed: [],
     cardMarks: Object.fromEntries(Object.entries(player.cardMarks ?? {}).map(([uid, mark]) =>
       [uid, { ...mark, heartChargedThisTurn: false }])),
   })) };
@@ -4746,24 +5037,13 @@ function finishRound(state: SeasonsState, seat: number): SeasonsState {
   const nextStart = (completedRound.startPlayer + 1) % completedRound.players.length;
   const leftover = completedRound.season?.dice.find((die) => die.pickedBy === null);
   const steps = leftover?.pip ?? 1;
-  if ((completedRound.monthStepsThisRound?.[0] ?? 0) + steps >= 3) {
-    for (const player of completedRound.players) {
-      for (const card of player.played.filter((item) => item.i === 82 && !lockedOut(player, item))) {
-        completedRound = queueChoice(completedRound, { kind: 'branch', key: 'chrono_ring',
-          choosingSeat: player.seat, options: { title: '时光魔环：选择本回合奖励', cardUid: card.u,
-            branches: [{ id: 'crystals', label: '获得 4 水晶' }, { id: 'energy', label: '获得 1 个能量' }] } });
-      }
-    }
-  }
   const advancedMonth = advanceMonth(
-    { ...completedRound, startPlayer: nextStart, monthStepsThisRound: state.players.map(() => 0) },
+    { ...completedRound, startPlayer: nextStart, monthStepsThisRound: state.players.map(() => 0),
+      log: pushLog(completedRound.log, 'month', `月份前进 ${steps} 格`) },
     steps,
   );
   const advanced = { ...advancedMonth, monthStepsThisRound: state.players.map(() => 0) };
-  return {
-      ...advanced,
-      log: pushLog(advanced.log, 'effect', `${seatName(seat)} 结束回合，月份前进 ${steps}`),
-  };
+  return advanced;
 }
 
 /* ------------------------------------------------------------------ */
@@ -4781,6 +5061,8 @@ function resign(state: SeasonsState, seat: number): ReduceResult<SeasonsState> {
       ...state,
       phase: 'ended',
       resignedSeat: seat,
+      otusPool: [],
+      discard: [...state.discard, ...(state.otusPool ?? [])],
       // 分数明细由 T2.5 的计分器补齐；认输时只需要胜者。
       result: { players: [], winner, draw: false },
       log,
@@ -4848,6 +5130,7 @@ function cardLeavingPlay(
   if (card.u) delete marks[card.u];
   return {
     ...player,
+    played: after.played,
     maxEnergy: Math.max(0, player.maxEnergy - bonus),
     cardMarks: marks,
     activatedThisTurn: player.activatedThisTurn.filter((key) =>
@@ -4862,18 +5145,52 @@ function cardSacrificed(
 ): SeasonsPlayerState {
   const def = cardById(card.i);
   const key = def?.effect ? def.effect.typeKey ?? def.effect.type : '';
-  const next = cardLeavingPlay(player, card);
+  const next = { ...cardLeavingPlay(player, card), sacrificeCount: (player.sacrificeCount ?? 0) + 1 };
   if (key === 'cursed_treatise' && !(card.u && player.cardMarks?.[card.u]?.lockSource)) {
     return { ...next, energies: { water: 0, air: 0, fire: 0, earth: 0 } };
   }
   return next;
 }
 
+function sacrificeTaxOwners(state: SeasonsState, seat: number): number[] {
+  return state.players.flatMap((player) => player.seat === seat ? [] :
+    player.played.filter((card) => card.i === 92 && !lockedOut(player, card)).map(() => player.seat));
+}
+
+function canPaySacrificeTax(state: SeasonsState, seat: number): boolean {
+  return !!state.prepaidSacrificeTaxes ||
+    (state.players[seat]?.crystals ?? 0) >= sacrificeTaxOwners(state, seat).length * 3;
+}
+
 /** 从储备区优先扣能量，不足时再从场上卡牌的 stored 里扣。 */
+function sacrificeWithLog(
+  state: SeasonsState, seat: number, card: CardInstance, source: string, insteadOf?: CardRef,
+): SeasonsState {
+  const owner = state.players[seat]!;
+  let next = patchPlayer({ ...state, discard: [...state.discard, printedCard(owner, card)] },
+    seat, (player) => cardSacrificed({ ...player, played: player.played.filter((item) => item.u !== card.u) }, card));
+  if (activeShields(owner).some((shield) => shield.u === card.u)) {
+    next = gainCrystals(next, seat, 10, '泽拉神盾：代替弃置或牺牲');
+  }
+  return { ...next, log: pushLog(next.log, 'effect',
+    `${seatName(seat)}「${source}」：牺牲「${cardById(printedCard(owner, card).i)?.nameZh}」${
+      insteadOf ? `，代替「${cardById(insteadOf.i)?.nameZh}」` : ''}`) };
+}
+
+function queueForcedSacrifice(state: SeasonsState, seat: number, card: CardInstance, source: string): SeasonsState {
+  const shields = activeShields(state.players[seat]!).filter((shield) => shield.u !== card.u);
+  if (!shields.length) return sacrificeWithLog(state, seat, card, source);
+  return queueChoice(state, { kind: 'branch', key: 'forced_sacrifice', choosingSeat: seat,
+    options: { title: `${source}：选择牺牲来源`, cardUid: card.u, sourceCard: source,
+      branches: [{ id: 'original', label: `牺牲「${cardById(card.i)?.nameZh}」` },
+        ...shields.map((shield) => ({ id: `shield:${shield.u}`, label: '牺牲泽拉神盾，获得 10 水晶' }))] } });
+}
+
 function takeElementEnergy(
   player: SeasonsPlayerState,
   element: Element,
   amount: number,
+  reserveOnly = false,
 ): SeasonsPlayerState | null {
   let left = amount;
   const energies = { ...player.energies };
@@ -4884,7 +5201,7 @@ function takeElementEnergy(
   const played = player.played.map((card) => {
     if (left === 0) return card;
     const cardDef = cardById(card.i);
-    if (!cardDef || lockedOut(player, card) ||
+    if (!cardDef || (reserveOnly && card.i === 4) || lockedOut(player, card) ||
       abilitiesOf(cardDef, 'reserve_slot').length === 0 ||
       abilitiesOf(cardDef, 'sealed_energy').length > 0) return card;
     const have = card.stored?.[element] ?? 0;
@@ -5141,11 +5458,6 @@ function settlePendingSummon(
   let next = clearCardMark(state, seat, cardUid, ['summonEffectPending', 'summonOrigin']);
   if (card.generated) return next;
   next = settleSummonedCard(next, seat, card, mark.summonOrigin ?? 'normal');
-  const def = cardById(card.i);
-  const summonChoice = def ? summonChoiceFor(def, card.paid ?? [], next, seat) : null;
-  if (summonChoice && summonChoice !== 'unimplemented') {
-    next = openSummonChoice(next, seat, card, summonChoice);
-  }
   return next;
 }
 
@@ -5190,60 +5502,27 @@ function markActivated(
 
 /** 扩展包「对手激活时」奖励（小仙灵 / 命运守望者）：给持有者水晶或抽牌。 */
 function applyOpponentActivateEffects(state: SeasonsState, seat: number): SeasonsState {
-  const draws: number[] = [];
-  let stolenTotal = 0;
-  const players = state.players.map((player) => {
-    if (player.seat === seat) return player;
-    let crystals = player.crystals;
+  let next = state;
+  for (const player of state.players) {
+    if (player.seat === seat) continue;
     for (const card of player.played) {
       if (lockedOut(player, card)) continue;
-      const effect = cardById(card.i)?.effect;
+      const def = cardById(card.i);
+      const effect = def?.effect;
       if (!effect) continue;
       const key = effect.typeKey ?? effect.type;
       if (key === 'thieving_fairies') {
-        // 偷窃妖精：对手激活时前进 2 格（1 来自其水晶，1 额外）；对方没水晶时只拿额外 1。
-        const have = (state.players[seat]?.crystals ?? 0) - stolenTotal;
-        if (have > 0) {
-          stolenTotal += 1;
-          crystals += 2;
-        } else {
-          crystals += 1;
-        }
+        const paid = Math.min(1, next.players[seat]!.crystals);
+        if (paid) next = patchPlayer(next, seat, (owner) => ({ crystals: owner.crystals - paid }));
+        next = gainCrystals(next, player.seat, paid + 1,
+          `${def!.nameZh}：${seatName(seat)}激活，支付 ${paid} 水晶，额外收益 1 水晶`);
         continue;
       }
       if (key !== 'opponent_action_reward') continue;
       if (effect.triggerKind && effect.triggerKind !== 'opponent_activate') continue;
-      if (effect.crystals) crystals += effect.crystals;
-      if (effect.draw) draws.push(player.seat);
-    }
-    return crystals === player.crystals ? player : {
-      ...player, crystals: crystalsAfterGain(player, crystals - player.crystals),
-    };
-  });
-  if (stolenTotal > 0) {
-    const activator = players.find((player) => player.seat === seat);
-    if (activator) {
-      players[players.indexOf(activator)] = {
-        ...activator,
-        crystals: activator.crystals - stolenTotal,
-      };
-    }
-  }
-  let next: SeasonsState = { ...state, players };
-  if (stolenTotal > 0) {
-    next = {
-      ...next,
-      log: pushLog(next.log, 'effect', `偷窃妖精：对手激活，水晶 +${stolenTotal + 1}`),
-    };
-  }
-  if (draws.length > 0) {
-    next = { ...next, log: pushLog(next.log, 'effect', '对手激活奖励：结算') };
-  }
-  for (const ownerSeat of draws) {
-    const [drawnState, drawn] = drawOne(next);
-    next = drawnState;
-    if (drawn) {
-      next = patchPlayer(next, ownerSeat, (player) => ({ hand: [...player.hand, drawn] }));
+      const source = `${def!.nameZh}：${seatName(seat)}激活`;
+      if (effect.crystals) next = gainCrystals(next, player.seat, effect.crystals, source);
+      if (effect.draw) next = drawToHand(next, player.seat, effect.draw, source);
     }
   }
   return next;
@@ -5269,24 +5548,38 @@ function activate(
 
   const actId = abilityKey ? `${cardUid}:${abilityKey}` : String(cardUid);
   const used = me.activatedThisTurn.some(
-    (key) => key === actId || key === String(cardUid),
+    (key) => key === String(cardUid) || key.startsWith(`${cardUid}:`),
   );
   if (used) return fail('already_activated', '这张牌本回合已激活过');
-  if (card.i === 53 && Object.values(card.stored ?? {}).reduce((sum, n) => sum + (n ?? 0), 0) === 0) return fail('energy_low', '仙女巨石上没有能量');
+  if (card.i === 92) {
+    if (!canPaySacrificeTax(state, seat)) return fail('cant_afford', '牺牲前必须支付对手水晶泰坦的费用');
+    const targets = state.players.flatMap((player) =>
+      player.seat === seat || !canPaySacrificeTax(state, player.seat) ? []
+        : player.played.map((target) => ({ ...target, seat: player.seat })));
+    if (!targets.length) return fail('invalid_choice', '没有能够合法牺牲场上牌的对手');
+    return { ok: true, events: [], state: { ...state, pendingCards: targets,
+      pendingChoice: { kind: 'card_pick', key: 'crystal_titan', choosingSeat: seat,
+        options: { title: '水晶泰坦：选择对手要牺牲的场上魔法牌', cardUid, cards: targets } } } };
+  }
+  if (card.i === 53 && Object.values(card.stored ?? {}).reduce((sum, n) => sum + (n ?? 0), 0) === 0) return fail('energy_low', '妖精石碑上没有能量');
   if (card.i === 61 && state.discard.length === 0) return fail('discard_empty', '弃牌堆为空');
   if (card.i === 66 && (me.crystals < 2 || state.deck.length === 0)) return fail('cant_afford', '需要 2 水晶及非空摸牌堆');
-  if (card.i === 71 && !me.played.some((item) => item.u !== cardUid && usedKeys(me, item.u).length > 0)) {
+  if (card.i === 71 && !me.played.some((item) => item.u !== cardUid && item.i !== 71 &&
+    !lockedOut(me, item) && usedKeys(me, item.u).length > 0)) {
     return fail('invalid_choice', '没有可重置的其他场牌');
   }
   if (card.i === 77 && Object.values(card.stored ?? {}).reduce((sum, n) => sum + (n ?? 0), 0) < 4) return fail('energy_low', '永恒圣杯需要 4 个封存能量');
   const selfSacrifice = ACTIVATION_HANDLERS[activationKeyOf(def)]?.sacrifice && activationKeyOf(def) !== 'magma_core';
+  if ((selfSacrifice || card.i === 72 || card.i === 37) && !canPaySacrificeTax(state, seat)) {
+    return fail('cant_afford', '牺牲前必须支付对手水晶泰坦的费用');
+  }
   const shields = me.played.filter((item) => item.i === 63 && item.u !== cardUid && !lockedOut(me, item));
   if (selfSacrifice && sacrificeUid === undefined && shields.length) return {
     ok: true, state: { ...state, pendingChoice: {
       kind: 'branch', key: 'shield_substitute', choosingSeat: seat, options: {
         title: `选择「${def.nameZh}」的牺牲来源`, cardUid, abilityKey,
         branches: [{ id: 'sacrifice', label: '牺牲本牌' },
-          ...shields.map((shield) => ({ id: `shield:${shield.u}`, label: '牺牲席拉之盾，获得 10 水晶' }))],
+          ...shields.map((shield) => ({ id: `shield:${shield.u}`, label: '牺牲泽拉神盾，获得 10 水晶' }))],
       },
     } }, events: [],
   };
@@ -5330,7 +5623,7 @@ function activate(
   ) {
     const payer2 = costed.players[seat];
     if (!payer2 || payer2.crystals < 3) {
-      return fail('cant_afford', '水晶不足 3，无法激活光之树');
+      return fail('cant_afford', '水晶不足 3，无法激活光明之树');
     }
     costed = patchPlayer(costed, seat, (player) => ({
       crystals: player.crystals - 3,
@@ -5349,7 +5642,7 @@ function activate(
     const removedUid = sacrificeUid !== undefined && sacrificeUid >= 0 ? sacrificeUid : cardUid;
     const removed = meNow?.played.find((item) => item.u === removedUid);
     if (removedUid !== cardUid && !shields.some((shield) => shield.u === removedUid)) {
-      return fail('invalid_choice', '席拉之盾已不在场上');
+      return fail('invalid_choice', '泽拉神盾已不在场上');
     }
     if (removed) {
       costed = patchPlayer(
@@ -5361,14 +5654,13 @@ function activate(
         (player) => ({
           ...cardSacrificed(player, removed),
           played: player.played.filter((item) => item.u !== removedUid),
-          crystals: player.crystals + (removedUid !== cardUid ? 10 : 0),
         }),
       );
+      if (removedUid !== cardUid) costed = gainCrystals(costed, seat, 10, '泽拉神盾：代替牺牲');
+      costed = { ...costed, log: pushLog(costed.log, 'activate',
+        `${seatName(seat)} 牺牲「${cardById(printedCard(meNow!, removed).i)?.nameZh ?? removed.i}」${
+          removedUid !== cardUid ? `，代替「${def.nameZh}」的牺牲` : ''}`) };
     }
-    costed = {
-      ...costed,
-      log: pushLog(costed.log, 'activate', `${seatName(seat)} 牺牲「${def.nameZh}」`),
-    };
   }
 
   // 梦境药水：先在储备槽确认全部费用，再免费召唤一张手牌。
@@ -5398,15 +5690,10 @@ function activate(
       return {
         ok: true,
         state: markActivated(
-          {
+          logCardDiscard({
             ...drawnState,
             discard: [...drawnState.discard, drawn],
-            log: pushLog(
-              drawnState.log,
-              'effect',
-              `水晶球：弃掉牌堆顶「${cardById(drawn.i)?.nameZh ?? drawn.i}」`,
-            ),
-          },
+          }, seat, [drawn], '水晶球', false, '牌堆顶牌'),
           seat,
           abilityKey ? `${cardUid}:${abilityKey}` : String(cardUid),
         ),
@@ -5424,8 +5711,9 @@ function activate(
     const canSummon =
       !!meNow &&
       meNow.gauge > meNow.played.length &&
-      energySum(meNow.energies) >= 4 &&
-      summonReq === null;
+      reserveTotal(meNow) >= 4 &&
+      summonReq !== 'unimplemented' && peekDef?.id !== 73 &&
+      !abilitiesOf(peekDef!, 'no_free_summon').length;
     return {
       ok: true,
       state: {
@@ -5455,7 +5743,7 @@ function activate(
   if (activationKeyOf(def) === 'mirror_of_seasons') {
     const meNow = costed.players[seat];
     if (!meNow || meNow.crystals < 1) {
-      return fail('cant_afford', '水晶不足，无法激活四季之镜');
+      return fail('cant_afford', '水晶不足，无法激活四季秘镜');
     }
     const available = ELEMENTS.filter(
       (element) =>
@@ -5474,7 +5762,7 @@ function activate(
           choosingSeat: seat,
           options: {
             step: 'source',
-            title: '四季之镜 — 选择要转换的能量类型',
+            title: '四季秘镜 — 选择要转换的能量类型',
             branches: available.map((element) => ({
               id: element,
               label: `${ELEMENT_NAME_ZH[element]}能量`,
@@ -5494,7 +5782,7 @@ function activate(
     const hasFamiliar = [...(actor?.hand ?? []), ...(actor?.played ?? [])].some(
       (card) => actor && printedCardType(actor, card) === 'familiar',
     );
-    if (!hasFamiliar) return fail('invalid_choice', '没有可弃置或牺牲的随从');
+    if (!hasFamiliar && !activeShields(actor!).length) return fail('invalid_choice', '没有可弃置或牺牲的随从或替代神盾');
   }
 
   if (activationKeyOf(def) === 'eolis_replicator') {
@@ -5542,7 +5830,7 @@ function activate(
           : player,
       ),
       replicaDeck,
-      log: pushLog(costed.log, 'effect', '伊欧的复制仪：弃 1 水，生成一张复制魔法牌'),
+      log: pushLog(costed.log, 'effect', '艾欧里斯复制器：弃 1 水，生成一张复制魔法牌'),
     };
     next = markActivated(next, seat, actId);
     next = patchPlayer(next, seat, (player) => ({
@@ -5569,7 +5857,7 @@ function activate(
           key: 'jewel_of_the_ancients',
           choosingSeat: seat,
           options: {
-            title: '远古珠宝：选择 3 个相同能量封存在牌上',
+            title: '远古珍宝：选择 3 个相同能量封存在牌上',
             amount: 3,
             label: '封存',
             cardUid,
@@ -5606,7 +5894,7 @@ function activate(
       pendingCards: [
         ...meNow.played.filter(
           (item) =>
-            item.u !== cardUid && usedKeys(meNow, item.u).length > 0,
+            item.u !== cardUid && item.i !== 71 && !lockedOut(meNow, item) && usedKeys(meNow, item.u).length > 0,
         ),
       ],
       log: pushLog(costed.log, 'activate', `${seatName(seat)} 激活「${def.nameZh}」`),
@@ -5647,7 +5935,7 @@ function activate(
     const meNow = costed.players[seat];
     if (!meNow) return fail('bad_seat', '座位不存在');
     const shield = meNow.played.find(
-      (item) => cardById(item.i)?.effect?.typeKey === 'shield_of_zira',
+      (item) => !lockedOut(costed.players[seat]!, item) && cardById(item.i)?.effect?.typeKey === 'shield_of_zira',
     );
     return {
       ok: true,
@@ -5658,12 +5946,12 @@ function activate(
           key: 'magma_core_shield',
           choosingSeat: seat,
           options: {
-            title: '熔岩核：牺牲自身获得 3 个火元素；或由席拉之盾代替牺牲',
+            title: '熔岩之心：牺牲自身获得 3 个火元素；或由泽拉神盾代替牺牲',
             label: '确认',
             branches: [
-              { id: 'sacrifice', label: '牺牲熔岩核，获得 3 个火元素' },
+              { id: 'sacrifice', label: '牺牲熔岩之心，获得 3 个火元素' },
               ...(shield
-                ? [{ id: 'shield', label: '席拉之盾代替：盾离场，水晶 +10，仍获得 3 火' }]
+                ? [{ id: 'shield', label: '泽拉神盾代替：盾离场，水晶 +10，仍获得 3 火' }]
                 : []),
             ],
             cardUid,
@@ -5705,10 +5993,11 @@ function activate(
       const cards = request.cards ?? [];
       return { ok: true, state: { ...costed, pendingCards: cards.length ? cards : null,
         pendingChoice: { kind: request.kind, key: activationKeyOf(def), choosingSeat: seat, cards,
-          options: { ...request, keep: request.orderOnly ? cards.length : 1, cardUid, actId,
-            ...(card.i === 53 ? { allowPartial: true, maxPerElement: card.stored } : {}),
+          options: { ...request, keep: request.orderOnly ? cards.length : 1, cardUid, actId, sourceCard: def.nameZh,
+            ...(card.i === 53 ? { allowPartial: true, minAmount: 1, maxPerElement: card.stored } : {}),
             ...(card.i === 77 ? { discardRest: true } : {}),
-          } },
+           } },
+        log: pushLog(costed.log, 'activate', `${seatName(seat)} 激活「${def.nameZh}」`),
       }, events: [] };
     }
     if (request.kind === 'card_pick') {
@@ -5728,6 +6017,7 @@ function activate(
             options: {
               title: request.title,
               label: request.label,
+              sourceCard: def.nameZh,
               actId: abilityKey ? `${cardUid}:${abilityKey}` : String(cardUid),
             },
           },
@@ -5750,6 +6040,7 @@ function activate(
               : { amount: request.amount }),
             title: request.title,
             label: request.label,
+            sourceCard: def.nameZh,
             cardUid,
             actId,
             ...('pay' in request && request.pay
@@ -5827,6 +6118,10 @@ function resolveElementMulti(
     const cost = Object.fromEntries(ELEMENTS.map((element) =>
       [element, selected.includes(element) ? available.get(element) ?? 0 : 0])) as Record<Element, number>;
     if (record.paidSources.length !== energySum(cost)) return fail('choice_amount_mismatch', '必须选择所选类型的全部元素');
+    if (record.paidSources.some((source) => source.source !== 'reserve' &&
+      me.played.find((card) => card.u === source.cardUid)?.i === 4)) {
+      return fail('invalid_source', '生命药剂只能晶化实际储备能量');
+    }
     const payment = payElementSources(me, { ...cost, crystal: 0 }, record.paidSources, undefined, false);
     if (!payment.ok) return fail(payment.code, payment.message);
     payer = payment.player;
@@ -5835,13 +6130,13 @@ function resolveElementMulti(
   for (const element of selected) {
     const amount = available.get(element) ?? 0;
     if (amount <= 0) continue;
-    const taken = takeElementEnergy(payer, element, amount);
+    const taken = takeElementEnergy(payer, element, amount, true);
     if (!taken) continue;
     payer = taken;
     count += amount;
   }
   }
-  const crystals = count * 4;
+  const crystals = count * (4 + transmutationBonus(me));
   const actId =
     typeof pending.options.actId === 'string'
       ? pending.options.actId
@@ -5862,7 +6157,7 @@ function resolveElementMulti(
       log: pushLog(
         next.log,
         'effect',
-        `生命药水：${names} 共 ${count} 个能量 → 水晶 +${crystals}`,
+        `${seatName(seat)}「生命药剂」：${names} 共 ${count} 个元素 → ${crystalGainText(payer, crystals)}`,
       ),
     },
     events: [],
@@ -5928,6 +6223,17 @@ function resolveElementPick(
     if (storedTotal >= 7) {
       const stored = updated?.stored ?? {};
       returned = stored;
+      if (activeShields(player).length) {
+        const base = patchPlayer({ ...state, pendingChoice: null, pendingCards: null }, seat, () => player);
+        const queued = queueForcedSacrifice(base, seat, updated!, '贪吃锅');
+        const queuedChoice = queued.pendingQueue.find((item) =>
+          item.key === 'forced_sacrifice' && item.options.cardUid === jarUid);
+        if (queuedChoice) {
+          return { ok: true, events: [], state: { ...queued, pendingQueue: queued.pendingQueue.map((item) =>
+            item === queuedChoice ? { ...item, options: { ...item.options, cauldronReturn: stored,
+              actId: pending.options.actId ?? String(jarUid) } } : item) } };
+        }
+      }
       player = cardSacrificed(
         {
           ...player,
@@ -5950,8 +6256,8 @@ function resolveElementPick(
         next.log,
         'effect',
         sacrificed
-          ? `贪吃锅：${ELEMENT_NAME_ZH[element]}能量 +1，满 7 触发牺牲，水晶 +15`
-          : `贪吃锅：${ELEMENT_NAME_ZH[element]}能量 +1`,
+          ? `${seatName(seat)}「贪吃锅」：存入 1{{${element}}}，满 7 触发牺牲，${crystalGainText(paid, 15)}`
+          : `${seatName(seat)}「贪吃锅」：存入 1{{${element}}}`,
       ),
     };
     const actId =
@@ -6001,27 +6307,19 @@ function resolveElementPick(
 /* 引擎                                                                */
 /* ------------------------------------------------------------------ */
 
-export const seasons: GameEngine<
-  SeasonsState,
-  SeasonsGameView,
-  SeasonsAction,
-  SeasonsOptions
-> = {
-  setup,
-
-    reduce(state, seat, action, _ctx): ReduceResult<SeasonsState> {
+function reduceAction(state: SeasonsState, seat: number, action: SeasonsAction,
+  _ctx: Parameters<GameEngine<SeasonsState, SeasonsGameView, SeasonsAction, SeasonsOptions>['reduce']>[3]): ReduceResult<SeasonsState> {
     if (state.phase === 'ended') return fail('game_over', '这局已经结束了');
     if (!state.players[seat]) return fail('bad_seat', '座位不存在');
-    state = clearStaleDiscard(state);
+    state = removeRuntimeTwists(clearStaleDiscard(state));
     if (
       state.pendingChoice &&
       action.type !== 'resolve-choice' &&
       action.type !== 'resign' &&
       action.type !== 'badge-keep' &&
       !(
-        state.pendingChoice.key === 'die_draw' &&
-        (action.type === 'end-turn' ||
-          (action.type === 'use-badge' && action.badgeType === 4))
+        state.pendingChoice.key === 'die_draw_bonus' &&
+          action.type === 'use-badge' && action.badgeType === 4
       )
     ) {
       return fail('pending_choice', '请先完成当前选择');
@@ -6065,17 +6363,17 @@ export const seasons: GameEngine<
       case 'transmute':
         return finish(state, transmute(state, seat, action.element, action.paidSources));
       case 'transmute-batch':
-        return finish(state, transmuteBatch(state, seat, action.elements));
+        return finish(state, transmuteBatch(state, seat, action.elements, action.paidSources));
       case 'end-turn':
         if (state.pendingChoice?.key === 'die_draw') {
           const dropped = state.pendingCards ?? [];
-          const resumed = promoteQueued({
+          const resumed = promoteQueued(logCardDiscard({
             ...state,
             pendingChoice: null,
             pendingCards: null,
             discard: [...state.discard, ...dropped],
             log: pushLog(state.log, 'effect', `${seatName(seat)} 放弃了骰面抽牌`),
-          });
+          }, seat, dropped, '抽牌骰', false, '候选牌'));
           if (resumed.pendingChoice) {
             return finish(resumed, { ok: true, state: resumed, events: [] });
           }
@@ -6093,10 +6391,65 @@ export const seasons: GameEngine<
       }
     })();
     if (!result.ok) return result;
+    if (!state.prepaidSacrificeTaxes) {
+      const sacrifices = result.state.players.map((player, index) =>
+        Math.max(0, (player.sacrificeCount ?? 0) - (state.players[index]?.sacrificeCount ?? 0)));
+      let paid = state;
+      let charged = false;
+      for (const player of state.players) {
+        const owners = sacrificeTaxOwners(state, player.seat);
+        const count = sacrifices[player.seat] ?? 0;
+        const cost = count * owners.length * 3;
+        if (!cost) continue;
+        if (player.crystals < cost) return fail('cant_afford', '牺牲前必须付得起水晶泰坦的 3 水晶费用');
+        paid = patchPlayer(paid, player.seat, (payer) => ({ crystals: payer.crystals - cost }));
+        for (const owner of owners) {
+          paid = gainCrystals(paid, owner, count * 3, `水晶泰坦：${seatName(player.seat)}牺牲 ${count} 张牌的费用`);
+          paid = { ...paid, log: pushLog(paid.log, 'effect',
+            `${seatName(player.seat)}牺牲前向${seatName(owner)}「水晶泰坦」支付 ${count * 3} 水晶`) };
+        }
+        charged = true;
+      }
+      if (charged) return reduceAction({ ...paid, prepaidSacrificeTaxes: true }, seat, action, _ctx);
+    }
+    let next = result.state;
+    // Preserve draw-event order, rather than regrouping simultaneous effects by seat.
+    const drawEvents = (next.singleDraws ?? []).slice(state.singleDraws?.length ?? 0)
+      .filter((event) => next.players[event.seat]!.hand.some((card) => card.u === event.card.u));
+    for (const drawer of next.players) {
+      const old = state.players[drawer.seat]!;
+      const oldHand = new Set(old.hand.map((card) => card.u));
+      const candidates = ['die_draw', 'servant_draw'].includes(state.pendingChoice?.key ?? '') &&
+        state.pendingCards?.length === 1 ? state.pendingCards : [];
+      const eligible = new Set([...state.deck, ...state.discard, ...candidates].map((card) => card.u));
+      const drawn = drawer.hand.filter((card) => !oldHand.has(card.u) && eligible.has(card.u));
+      const draws = (next.drawCount ?? 0) - (state.drawCount ?? 0);
+      if (!drawEvents.some((event) => event.seat === drawer.seat) && drawn.length === 1 &&
+        (draws === 1 || (draws === 0 && candidates.length))) drawEvents.push({ seat: drawer.seat, card: drawn[0]! });
+    }
+    for (const event of drawEvents) {
+      for (let offset = 1; offset < next.players.length; offset++) {
+        const owner = next.players[(event.seat + offset) % next.players.length]!;
+        for (const card of owner.played.filter((item) => item.i === 94 && !lockedOut(owner, item))) {
+          next = queueChoice(next, { kind: 'branch', key: 'speedwall', choosingSeat: owner.seat,
+            options: { title: `${seatName(event.seat)}抽取一张牌：是否发动叛逃者斯毕德威？`,
+              drawerSeat: event.seat, cardUid: card.u, card: event.card,
+              branches: [{ id: 'steal', label: '夺取刚抽的牌并交出斯毕德威' }, { id: 'skip', label: '不发动' }] } });
+        }
+      }
+    }
+    next = promoteQueued(next);
+    const { prepaidSacrificeTaxes: _prepaid, ...persisted } = next;
     return {
       ...result,
-      state: { ...result.state, actionSeq: state.actionSeq + 1 },
+      state: { ...persisted, actionSeq: state.actionSeq + 1 },
     };
+}
+
+export const seasons: GameEngine<SeasonsState, SeasonsGameView, SeasonsAction, SeasonsOptions> = {
+  setup,
+  reduce(state, seat, action, ctx) {
+    return reduceWithUndo(state, seat, action, () => reduceAction(state, seat, action, ctx));
   },
 
   resignable(state, seat) {
@@ -6127,6 +6480,7 @@ export const seasons: GameEngine<
       }
     }
     return {
+      canUndo: canUndo(state, viewerSeat),
       rulesVersion: state.rulesVersion,
       phase: state.phase,
       month: state.month,
@@ -6156,7 +6510,9 @@ export const seasons: GameEngine<
               kind: state.pendingChoice.kind,
               key: state.pendingChoice.key,
               choosingSeat: state.pendingChoice.choosingSeat,
-              options: state.pendingCards
+              options: state.pendingChoice.key === 'speedwall'
+                ? { ...state.pendingChoice.options, card: undefined }
+                : state.pendingCards
                 ? { ...state.pendingChoice.options, cards: state.pendingCards }
                 : state.pendingChoice.options,
             }
@@ -6187,12 +6543,13 @@ export const seasons: GameEngine<
                       : { title: '等待玩家完成选择' },
             }
         : null,
-      pendingQueueCount: state.pendingQueue.length,
+      pendingQueueCount: state.pendingQueue.filter((pending) =>
+        !['start_month', 'finish_game', 'finish_round', 'finish_turn', 'round_end_player', 'round_end_card',
+          'summon_entry', 'month_step', 'complete_month_move'].includes(pending.kind)).length,
       myTurn,
       result: state.result,
       log: state.log
-        .filter((entry) => !entry.seats || (viewerSeat !== null && entry.seats.includes(viewerSeat)))
-        .slice(-80),
+        .filter((entry) => !entry.seats),
       otusPool: state.otusPool ?? [],
       otusUsedThisRound: state.otusUsedThisRound ?? state.players.map(() => 0),
     };

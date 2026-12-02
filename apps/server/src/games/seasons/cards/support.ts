@@ -29,6 +29,10 @@ export const STATIC_ABILITY_HANDLERS = {
     reserve_slot: true,
     sealed_energy: true,
   transmute_bonus: true,
+  iguramel: true,
+  crystal_titan: true,
+  ragfields_orb: true,
+  speedwall: true,
 } as const;
 
 /** Activation entries that live in engine.ts because they inspect or rewrite table state. */
@@ -41,11 +45,14 @@ export const ENGINE_ACTIVATION_KEYS = new Set([
   'magma_core',
   'mirror_of_seasons',
   'tree_of_light',
+  'crystal_titan',
 ]);
 
 /** Engine-owned continuations of a declared trigger. */
 export const ENGINE_TRIGGER_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
   activation: ENGINE_ACTIVATION_KEYS,
+  opponent_sacrifice: new Set(['crystal_titan']),
+  opponent_draw: new Set(['speedwall']),
   draft_end: new Set(['draft_twist']),
     month_advance: new Set(['chrono_ring']),
     opponent_activate: new Set(['opponent_action_reward', 'thieving_fairies']),

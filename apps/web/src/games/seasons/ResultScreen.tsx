@@ -2,9 +2,10 @@ import type { SeasonsGameView, SeasonsPlayerScore } from '@bgx/protocol/games/se
 
 const SEAT_TINTS = ['#e8c26a', '#5fb0e6', '#7fd6a8', '#e08a6a'] as const;
 
-/** 同分并列：名次 = 比他高的人数 + 1（与引擎 rankings 的 competition ranking 一致）。 */
+/** Equal scores are first broken by the number of cards in play. */
 function rankOf(all: SeasonsPlayerScore[], score: SeasonsPlayerScore): number {
-  return 1 + all.filter((other) => other.score > score.score).length;
+  return 1 + all.filter((other) => other.score > score.score ||
+    (other.score === score.score && other.cardsInPlay > score.cardsInPlay)).length;
 }
 
 function signed(value: number): string {
@@ -27,7 +28,8 @@ export function ResultScreen({
   const result = game.result;
   if (!result) return null;
 
-  const sorted = [...result.players].sort((a, b) => b.score - a.score || a.seat - b.seat);
+  const sorted = [...result.players].sort((a, b) => b.score - a.score ||
+    b.cardsInPlay - a.cardsInPlay || a.seat - b.seat);
   const positives = (score: SeasonsPlayerScore) => [
     { key: 'crystal', label: '水晶', value: score.crystals, cls: 'ss-seg-crystal' },
     { key: 'cards', label: '卡牌', value: score.cardPoints, cls: 'ss-seg-card' },

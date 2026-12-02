@@ -2,7 +2,8 @@ import type { SeasonsCardDef } from '@bgx/protocol/games/seasons';
 import type { CardInstance, SeasonsPlayerState, SeasonsState } from '../engine.js';
 import { cardById } from './registry.js';
 import { energySum } from '../rules/play.js';
-import { printedCardType } from '../rules/state.js';
+import { printedCardType, spendableEnergyCount } from '../rules/state.js';
+import { ELEMENTS } from '@bgx/protocol/games/seasons';
 
 export type TurnEndHandler = (
   context: EventContext,
@@ -77,7 +78,7 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
   cursed_relic: (context) => {
     const lost = Math.min(3, context.me.crystals);
     return lost > 0
-      ? { crystals: -lost, log: '「奥尼斯的受诅咒灵魂」：水晶 -3' }
+      ? { crystals: -lost, log: '回合结束扣除水晶' }
       : {};
   },
 
@@ -86,7 +87,7 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
     return gain > 0
       ? {
           crystals: gain,
-          log: `「${cardById(card.i)?.nameZh ?? '?'}」：水晶 +${gain}`,
+          log: '固定回合末收益',
         }
       : {};
   },
@@ -110,11 +111,7 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
     return {
       crystals,
       energy,
-      log: `「${def.nameZh}」：${
-        [crystals > 0 ? `水晶 +${crystals}` : '', energy > 0 ? `能量 +${energy}` : '']
-          .filter(Boolean)
-          .join('，')
-      }`,
+      log: `条件满足${energy > 0 ? `，待选择获得 ${energy} 个元素` : ''}`,
     };
   },
 
@@ -123,7 +120,7 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
     if (opponents.some((player) => player.crystals <= 0)) {
       return {
         sacrifice: true,
-        log: '深凝视的提图斯：对手无法支付，被牺牲',
+        log: '凝望者提图斯：对手无法支付，被牺牲',
       };
     }
     let crystals = 0;
@@ -135,7 +132,7 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
     return {
       crystals,
       players,
-      log: '深凝视的提图斯：每位对手给 1 水晶',
+      log: '凝望者提图斯：每位对手给 1 水晶',
     };
   },
 
@@ -146,15 +143,15 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
 
   /** 52 丰沛号角：必须弃 1 能量；土元素（或凛冬权杖生效时）给 5 水晶。 */
   horn_of_plenty: (context) => {
-    if (energySum(context.me.energies) === 0) {
-      return { log: '丰沛号角：没有能量可弃，未获得水晶' };
+    if (ELEMENTS.every((element) => spendableEnergyCount(context.me, element) === 0)) {
+      return { log: '丰饶羊角：没有能量可弃，未获得水晶' };
     }
     return {
       pending: {
         kind: 'element_pick',
         key: 'horn_of_plenty',
         options: {
-          title: '丰沛号角：选择弃掉 1 个能量',
+          title: '丰饶羊角：选择弃掉 1 个能量',
           amount: 1,
           label: '弃掉',
         },
@@ -163,12 +160,12 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
   },
 
   /** 56 麦瑟迪的魔灯：固定 3 水晶，储备上限已由卡牌能力声明。 */
-  mesodaes_lantern: () => ({ crystals: 3, log: '麦瑟迪的魔灯：水晶 +3' }),
+  mesodaes_lantern: () => ({ crystals: 3, log: '固定回合末收益' }),
 
-  /** 75 艾塞尔的喷泉：本地第六次修订牌表 D12 的最新值为 3 水晶。 */
+  /** 75: the approved workbook grants 3 crystals with an empty hand. */
   ethiels_fountain: (context) =>
     context.me.hand.length === 0
-      ? { crystals: 3, log: '艾塞尔的喷泉：没有手牌，水晶 +3' }
+      ? { crystals: 3, log: '没有手牌' }
       : {},
 
   /** 53 仙女巨石：回合末可选把储备区 1 个能量放到牌上。 */
@@ -179,7 +176,7 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
         kind: 'element_pick',
         key: 'fairy_monolith_store',
         options: {
-          title: '仙女巨石：选择 1 个能量放到牌上（可放弃）',
+          title: '妖精石碑：选择 1 个能量放到牌上（可放弃）',
           amount: 1,
           label: '放上',
           cardUid: card.u,
@@ -221,7 +218,7 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
         kind: 'branch',
         key: 'dial_of_colof',
         options: {
-          title: '科洛夫的日晷：重骰本回合尚未被选取的季节骰',
+          title: '科洛夫的表盘：重骰本回合尚未被选取的季节骰',
           cardUid: card.u,
           branches: [
             { id: 'reroll', label: `重骰剩余的 ${unpicked.length} 颗骰子` },
@@ -235,16 +232,8 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
     /** 84 食肉树：储备完全为空（水之护符上的能量不计）时查看牌堆顶，可放回或保留（召唤等级 -1）。 */
   carnivora_strombosea: (context) => {
     const me = context.me;
-    const ignoredWaterAmulet = 4; // 流水护符 / Amulet of Water
-    const reserveBlocking = (['water', 'air', 'fire', 'earth'] as const).reduce((sum, element) => {
-      const stored = me.played.reduce((total, card) => {
-        if (card.i === ignoredWaterAmulet) return total;
-        const def = cardById(card.i);
-        const sealed = def?.effect?.abilities?.some((ability) => ability.kind === 'sealed_energy');
-        return total + (sealed ? 0 : (card.stored?.[element] ?? 0));
-      }, 0);
-      return sum + me.energies[element] + stored;
-    }, 0);
+    const reserveBlocking = (['water', 'air', 'fire', 'earth'] as const)
+      .reduce((sum, element) => sum + me.energies[element], 0);
     if (reserveBlocking !== 0) return {};
     const top = context.state.deck[context.state.deck.length - 1];
     if (!top) return {};
@@ -254,7 +243,7 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
         kind: 'branch',
         key: 'carnivora_strombosea',
         options: {
-          title: `食肉树：牌堆顶是「${cardById(top.i)?.nameZh ?? top.i}」`,
+          title: `食肉铁青树：牌堆顶是「${cardById(top.i)?.nameZh ?? top.i}」`,
           card: top,
           branches: [
             { id: 'deck', label: '放回摸牌堆顶' },
@@ -274,7 +263,7 @@ export const TURN_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
 export const ROUND_END_HANDLERS: Readonly<Record<string, TurnEndHandler>> = {
   wondrous_chest: (context) =>
     context.reserveTotal(context.me) >= 4
-      ? { crystals: 3, log: '奇迹宝箱：水晶 +3' }
+      ? { crystals: 3, log: '储备至少有 4 个元素' }
       : {},
 };
 
@@ -285,7 +274,7 @@ export const SEASON_CHANGE_HANDLERS: Readonly<Record<string, SeasonChangeHandler
       kind: 'branch',
       key: 'statue_of_eolis',
       options: {
-        title: '女神雕像：选择获得 1 个能量，或 2 水晶',
+        title: '伊欧莱斯的雕像：选择获得 1 个能量，或 2 水晶',
         branches: [
           { id: 'energy', label: '获得 1 个任意能量' },
           { id: 'crystals', label: '获得 2 水晶' },
@@ -321,7 +310,7 @@ export const SEASON_CHANGE_HANDLERS: Readonly<Record<string, SeasonChangeHandler
     return {
       selfCrystals: gained,
       opponentCrystals: 1,
-      log: gained > 0 ? `贪婪的菲格里姆：水晶 +${gained}` : undefined,
+      log: '从各对手收取水晶',
     };
   },
 
@@ -335,7 +324,7 @@ export const SEASON_CHANGE_HANDLERS: Readonly<Record<string, SeasonChangeHandler
     return {
       selfCrystals: gained,
       opponentCrystals: amount,
-      log: gained > 0 ? `「${def?.nameZh ?? '?'}」：每位对手给 ${amount} 水晶` : undefined,
+      log: '从各对手收取水晶',
     };
   },
 };

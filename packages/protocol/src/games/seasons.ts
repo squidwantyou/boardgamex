@@ -16,7 +16,6 @@ import type { GameCatalog } from '../index.js';
 export const seasonsCatalog: GameCatalog = {
   id: 'seasons',
   name: '四季物语',
-  // 主推游戏排在大厅第一位（见 docs/bgx-framework-plan.md B2）。
   order: 0,
   tagline: '轮抽组牌、掷骰取能、召唤魔法牌，三年后水晶最多者胜',
   description:
@@ -67,6 +66,11 @@ export const seasonsCatalog: GameCatalog = {
           label: '命运之路（+20 张）',
           description: '追加 20 种“命运之路”卡牌及其效果。',
         },
+        {
+          value: 'promo',
+          label: 'Promo（+4 种）',
+          description: '放逐者伊古拉魔、水晶泰坦、拉格菲尔德法球、叛逃者斯毕德威。',
+        },
       ],
     },
   ],
@@ -79,7 +83,7 @@ export type SeasonsPool = 'standard' | 'five_fortunes' | 'dice_season';
 export const seasonsOptionsSchema = z
   .object({
     pool: z.enum(['standard', 'five_fortunes', 'dice_season']).optional(),
-    extensions: z.array(z.enum(['base', 'ext1', 'ext2'])).optional(),
+    extensions: z.array(z.enum(['base', 'ext1', 'ext2', 'promo'])).optional(),
     /**
      * 自定义卡池：逗号分隔的卡牌 id（每种仍按 2 张入池）。
      * 不暴露在房间创建界面（仅供脚本/压力测试直接调用引擎时使用）；
@@ -204,7 +208,7 @@ export interface SeasonsCardDef {
   effect?: SeasonsCardEffect | null;
   desc: string;
   descEn?: string;
-  extension?: 'base' | 'ext1' | 'ext2';
+  extension?: 'base' | 'ext1' | 'ext2' | 'promo';
 }
 
 /* ------------------------------------------------------------------ */
@@ -267,8 +271,9 @@ export type SeasonsAction =
   | { type: 'activate'; cardUid: number; abilityKey?: string; paidSources?: SeasonsElementSource[] }
   /** 转换 1 个能量为水晶 */
   | { type: 'transmute'; element: Element; paidSources?: SeasonsElementSource[] }
-  | { type: 'transmute-batch'; elements: { element: Element; count: number }[] }
+  | { type: 'transmute-batch'; elements: { element: Element; count: number }[]; paidSources?: SeasonsElementSource[] }
   | { type: 'end-turn' }
+  | { type: 'undo' }
   /**
    * 回应选择弹窗。形状由 pendingChoice.kind 决定；协议层只校验外壳，
    * 具体形状与合法性由引擎按 kind 校验（所以这里是 unknown 而非 ChoiceValue）。
@@ -346,10 +351,12 @@ export const seasonsActionSchema: z.ZodType<SeasonsAction> = z.union([
     paidSources: z.array(elementSourceSchema).max(20).optional(),
   }),
   z.object({ type: z.literal('transmute-batch'),
-    elements: z.array(z.object({ element: elementSchema, count: z.number().int().min(1).max(9) })).min(1).max(4) }),
+    elements: z.array(z.object({ element: elementSchema, count: z.number().int().min(1).max(40) })).min(1).max(4),
+    paidSources: z.array(elementSourceSchema).max(80).optional() }),
   z.object({ type: z.literal('transmute'), element: elementSchema,
     paidSources: z.array(elementSourceSchema).length(1).optional() }),
   z.object({ type: z.literal('end-turn') }),
+  z.object({ type: z.literal('undo') }),
   z.object({ type: z.literal('resolve-choice'), choice: z.unknown() }),
   z.object({ type: z.literal('resign') }),
 ]);
@@ -375,6 +382,9 @@ export interface SeasonsCardView extends CardRef {
   usedAbilityKeys?: string[];
   /** Extension card's banked jewel tokens. */
   jewels?: number;
+  jewelElements?: Element[];
+  /** Number of Raven tokens placed on this source magic item. */
+  ravenTokens?: number;
   /** Urmian Psychic Cage's one-shot trap is still armed. */
   trapArmed?: boolean;
   /** Source UID of an Argosian Tangleweed lock. */
@@ -457,6 +467,7 @@ export interface SeasonsDieView {
   /** 点数 1–3 */
   pip: number;
   rewards: SeasonsDieRewards;
+  faces?: { face: number; pip: number; rewards: SeasonsDieRewards }[];
   picked: boolean;
   /** 被哪位玩家选走；未选为 null */
   pickedBy: number | null;
@@ -487,7 +498,7 @@ export interface SeasonsLogEntry {
   seq?: number;
   t: 'draft' | 'organize' | 'month' | 'summon' | 'activate' | 'transmute' | 'effect' | 'badge' | 'season' | 'choice' | 'score';
   msg: string;
-  /** 只对这些座位可见；省略表示公开。观战者（viewerSeat=null）看不到私密条目。 */
+  /** Legacy private entries are suppressed for everyone; new logs are public and uniform. */
   seats?: number[];
 }
 
@@ -513,6 +524,7 @@ export interface SeasonsResultView {
 }
 
 export interface SeasonsGameView {
+  canUndo?: boolean;
   rulesVersion?: string;
   otusPool?: SeasonsCardView[];
   otusUsedThisRound?: number[];

@@ -31,8 +31,7 @@
 .ss-year-preview .ss-card-wrap { width: 54px; }
 .ss-draw-candidates .ss-card-wrap { min-width: 0; flex: 1; }
 .ss-card { width: 100%; height: 100%; padding: 0; border-radius: 5px; border: 0; background: transparent; box-shadow: 0 2px 4px #0004; overflow: hidden; }
-/* H08：原始卡图右侧/底部各有一条黑色留白（内容约占 267×386），放大到略超出容器后裁掉。 */
-.ss-card > img { display: block; width: 109.8%; height: 106.3%; max-width: none; object-fit: fill; border-radius: 5px; }
+.ss-card > img { display: block; width: 100%; height: 100%; max-width: 100%; object-fit: contain; border-radius: 5px; }
 .ss-card[aria-disabled="false"] { cursor: pointer; }
 .ss-card[aria-disabled="true"] { cursor: default; }
 .ss-card:focus-visible { outline: 3px solid #255a99; outline-offset: 2px; }
@@ -69,11 +68,11 @@
 .ss-identity-stats span:first-child { display: inline-flex; align-items: center; font-size: 18px; }
 .ss-identity-stats img { width: 25px; height: 25px; object-fit: contain; }
 .ss-badge-grid { position: static; display: grid; grid-template-columns: repeat(4, 30px); grid-template-rows: auto; gap: 3px; width: auto; margin: 0; }
-.ss-badge { width: 30px; height: 38px; background: none !important; border: 0; box-shadow: none; padding: 0; border-radius: 3px; opacity: .62; transition: opacity .15s, filter .15s; }
+.ss-badge { width: 30px; height: 38px; background: none !important; border: 0; box-shadow: none; padding: 0; border-radius: 3px; opacity: 1; transition: opacity .15s, filter .15s; }
 .ss-badge.ss-badge-ready { opacity: 1; filter: drop-shadow(0 0 3px #f0c75e); }
-.ss-badge:disabled { opacity: .32; filter: grayscale(.5); }
+.ss-badge:disabled { opacity: .85; filter: grayscale(.2); }
 .ss-badge img { width: 100%; height: 100%; object-fit: contain; }
-.ss-badge:disabled { opacity: .45; }
+.ss-badge:disabled { opacity: .85; }
 .ss-year-pips { position: absolute; bottom: 15px; right: 10px; display: flex; gap: 4px; }
 .ss-year-pips button { width: 42px; height: 42px; border: 0; background: none; padding: 0; }
 .ss-year-pips img { width: 100%; height: 100%; object-fit: contain; }
@@ -106,6 +105,10 @@
 .ss-inline-choice h3 { font-size: 12px; margin: 0; flex-basis: 100%; }
 .ss-choice-cards, .ss-choice-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .ss-choice-cards > .ss-card-wrap, .ss-choice-preview > .ss-card-wrap { width: 75px; }
+.ss-choice-card-group { flex: 1 1 180px; min-width: 0; align-self: stretch; }
+.ss-choice-card-group h4 { margin: 0 0 7px; font-size: 12px; }
+.ss-choice-card-group-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.ss-choice-card-group-list > .ss-card-wrap { width: 75px; flex: 0 0 75px; }
 .ss-choice-preview { display: flex; gap: 5px; }
 .ss-alloc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .ss-alloc-row { display: inline-flex; align-items: center; gap: 4px; padding: 0; }

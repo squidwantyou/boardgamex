@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { cardArt } from '../art';
+import { cardFullArt } from '../art';
 import { CARD_COPY } from '../card-copy';
 import { useDialog } from '../../../hooks/useDialog';
 
@@ -26,7 +26,7 @@ export function InspectionDetail({ cardId, onClose, anchor }: {
       aria-label={`${copy?.nameZh ?? cardId} 卡牌详情`}
       style={{ left: position.x, top: position.y }} onPointerDown={(event) => event.stopPropagation()}>
       <button type="button" onClick={onClose} aria-label="关闭卡牌详情">×</button>
-      <img src={cardArt(cardId)} alt={copy?.nameZh} />
+      <img src={cardFullArt(cardId)} alt={copy?.nameZh} />
       <div><h3>{copy?.nameZh}</h3><p>{copy?.desc?.replace(/\\n/g, '\n')}</p></div>
     </div>
   </div>, document.body);

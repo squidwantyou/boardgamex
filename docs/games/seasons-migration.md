@@ -10,11 +10,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | Phase 7：**已迁到腾讯云新机并在线上跑通**（2026-12-02 12:45 部署，`bgx.service` active；974→976 tests）。50 张基础卡 + 新牌桌 UI 在线上。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 台账已补到 #52；本轮修 #46/#50「特殊召唤不再触发水蛭/春之杖等召唤时被动」并部署。下一班：`#45` 组牌完成后的撤回/提示、`#52` 水晶日志按实收数（都只动插件）；`#47` 跨季终局的换季效果需先定规则（§12 待确认）；`#21` 聊天与 `#37` 认输已记 T8.1/T8.2 交框架班 |
+| 当前阶段 | Phase 7：**94 卡正式牌已整合上线**（2026-12-02 23:25 部署，`bgx.service` active；**1291 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
+| 当前任务 | `7bb2333` 已合并、部署（入口 `index-DWIk0Uzf.js`）。下一班按 `TO_DS.md` 剩余：#6/#8/#9/#10/#11/#28（部分）、#21/#36/#37/#45（未处理）、H01/H04/H05 验证优化；`#13/#30/#62/#64/#66` 按用户要求关闭、保留现实现，不重开；`#47` 跨季终局已按用户裁定实现。反馈管线切换与镜像脚本缺口已记 T8.3 交框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-02 12:50 |
+| 最后更新 | 2026-12-02 23:35 |
 
 ## 1. 目标与边界
 
@@ -205,8 +205,10 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
       · #27 时光魔环/埃欧利斯雕像改用 `crystalsAfterGain()` 实收数写日志（伊欧的爪牙抑制时写「获得 0 水晶」）
       · 974 tests（新增 3 条日志/隐私用例）；部署健康检查 OK
 - [x] T7.9 回归反馈 #46/#50（2026-12-02 12:45 部署）：特殊召唤（`freeEffect`，如神圣圣杯/梦境药水/永恒金杯/复制仪的效果进场）不再触发「召唤时」被动（奥术水蛭/春之杖/对手召唤奖励），改为仅普通召唤与 otus 召唤触发；`apps/server/src/games/seasons/engine.ts` 的 `settleSummonedCard` 加 origin 守卫，新增 1 条测试；976 tests
+- [x] T7.10 整合 GPT 交付 `7bb2333`（94 卡，2026-12-02 23:25 部署）：插件 server/web、协议 6 文件、`cards-approved`/`cards-approved-full` 94×2 素材、新增 5 个测试文件；`@bgx/web` 加 `lucide-react@0.468.0`（交付 UI 依赖；框架文件一律保留宿主版，未整仓覆盖）。验证：protocol build → **15 文件 / 1291 tests**、web build（入口 `index-DWIk0Uzf.js` / `index-DBkai6yx.css`）、smoke 1889 次（均值 3.865ms）、截图 `apps/web/shots/202612022325/`（8 张，peak 533MB）；`deploy-local.sh` 23:25:54 完成、healthz OK、`/api/games` seasons order 0
 - [ ] T8.1 **需框架班**：四季 `fullBleed` 牌桌没有聊天入口（反馈 #21）。`apps/web/src/pages/MatchPage.tsx:590` 只在 `!fullBleed` 时渲染 `<Chat/>`；建议右下角聊天气泡/抽屉，复用现有 socket chat，不动四季 Panel
 - [ ] T8.2 **需框架班**：四季顶栏缺「认输」入口（反馈 #37）。引擎 2 人局已支持 `resign`（`resignable` 仅 2 人局为真），建议 MatchPage 顶栏按钮 + 二次确认，复用现有 resign 动作
+- [ ] T8.3 **需框架班**：反馈管线切到唯一 Seasons main（按 `TO_DS.md` 2026-12-02 22:50）：暂停旧 `scripts/sync-feedback.sh` 的 seasons 导出（当前每 10 分钟仍重生成宿主 `docs/games/seasons-feedback.md`，并报 `fatal: pathspec 'docs/games/seasons-feedback-triage.md' did not match any files`），改用 Angel-develop 的 `scripts/{feedback-paths.mjs,export-seasons-feedback.mjs,sync-feedback.sh,sync-seasons-mirror.sh}` 并配置 `SEASONS_REPO`；新镜像跳过反馈/台账的复制与漂移检查。**另**：现有 `sync-seasons-mirror.sh` 的 GLOBS 缺 `packages/protocol/src/games/seasons-cards-promo.ts`、`seasons-workbook.ts`、`apps/web/scripts/seasons-ui-check.mjs`、`docs/games/SEASONS-FEEDBACK-OWNERSHIP.md`，本次已手动补进快照，脚本需补清单，否则下轮 `--check` 报多余、`--write` 后快照缺文件
 
 ### Phase 6 交付整合（GPT `f47aa07`）
 - [x] T6.1 在本地分支 `integrate-f47aa07` 演练整合：955 tests、三包构建、smoke 改写、素材哈希校验
@@ -258,7 +260,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
   - [x] T4.1a 徽章系统（use-badge / badge-keep / 徽章 4 抽卡升级 / 终局 BADGE_PENALTY 计分已有；11-23 03:20 徽章 1/2/3/4 + badge-keep 已纳入 L1 与旧引擎逐点对照）
   - [x] T4.1b 服务端「选择队列」`pendingQueue`：同一时机多个选择按序结算（花瓶召唤后、沙漏换季、恶意之骰重掷）
   - [x] T4.1c 其余 choice kind：`energy_swap` 已实现（骰面能量奖励 + 所有储备能量获取，含 `discard_pending`/`amulet_air` 后续链路；装不下时弹窗由玩家决定保留组合，旧引擎语义）；旧引擎的 `card_list_grouped`/`card_multi`/`player_list`/`card_distribute`/`energy_multi`/`card_energy` 在新引擎里由 `multi_player_pick`/`card_pick`/`branch`/`card_list` 等价覆盖（西拉斯/阿姆苏格/龙之头骨/娜莉亚/四季之镜/贪吃锅）
-- [ ] T4.2 扩展包 —— ❌ 已撤销（用户 2026-11-24 裁定：51–90 全部是 AI 幻觉卡牌，整体删除，`ext1`/`ext2` 选项一并移除；卡池永久只保留基础 50 张）
+- [ ] T4.2 扩展包 —— ❌ 已撤销（用户 2026-11-24 裁定：51–90 全部是 AI 幻觉卡牌，整体删除，`ext1`/`ext2` 选项一并移除；卡池永久只保留基础 50 张）。**2026-12-02 更新**：该裁定只针对旧 51–90 幻觉卡；新 Excel 审核的 94 张正式牌重新包含两个 20 张扩展 + 4 Promo，见 T7.10，以 T7.10 为准
   - [x] ~~原接线：卡表 `seasons-cards-ext.ts`（id 51–90）+ 合并表~~（文件与选项已删除）
   - [x] ~~原扩展效果（`summon_condition`/`pay_energy_reward`/`turn_*`/`season_*` 等）~~（数据删除后不再可达；`support.ts` 的白名单已收缩到基础 key）
   - 历史上的扩展实现细节保留在下方 §12 日志中，仅作记录`summon_condition`（魔法骑士/魔法巨龙/命运冠军）、`pay_energy_reward`（9 张激活卡：弃能量换水晶/能量/抽牌/扣对手水晶）、`turn_condition_reward`/`turn_flat_reward`/`season_opponent_tax`/`season_draw`/`opponent_action_reward`（召唤与激活两侧）/`fates_spire`（储备上限 +2）/`on_season_change_energy`；`on_summon` 的 gain_crystals/draw_cards/gain_energy/per_magic_item_crystal/per_magic_item_energy/summon_gauge 复用既有实现。逐类单测：命运主宰（回合结束 +2 水晶）、魔法皇冠（3 张魔法物品 +5）、命运之路（储备 ≤1 排队选 2 能量）、魔法法师（换季偷对手 1 水晶）、命运小径（换季抽 1）、小仙灵（对手激活 +1 水晶）、命运尖塔（上限 +2）
@@ -307,6 +309,14 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 6. 不要跨阶段抢跑；不要在没有更新文档的情况下结束运行。
 
 ## 12. 变更日志
+
+- **2026-12-02 23:00–23:40** 整合用户已验收的 GPT 交付 `bgx_seasons/Angel-develop 7bb2333`（94 卡）并上线。
+  - 取回：SSH fetch 只有 ~18KB/s，改走 GitHub API 清单 + jsDelivr（大文件 139KB/s）+ GitHub Blobs API 补漏；550 个非 PDF blob 全部按 git blob sha 校验，59MB；PDF 参考书未取。
+  - 整合：按归属 rsync 插件 server/web 与 `apps/web/src/assets/seasons`（删旧 `cards-bga`/`cards-labelled`/`cards`，换成 94 张 `cards-approved` + 94 张 `cards-approved-full`）；协议 6 文件（含新 `seasons-cards-promo.ts` 91–94、`seasons-workbook.ts`）；`lucide-react@0.468.0` 只加到 `apps/web`。框架文件（MatchPage/styles/scripts/根 package.json 的 sharp/jszip/xml-js）保留宿主版，未整仓覆盖；B2/#42 宿主已有。
+  - 规则/内容：94 张正式牌按 `docs/reference/卡牌基本数据与效果内容.xlsx`「建议修改为」；#47 跨季终局按用户裁定、公开日志统一（所有玩家/观战同一条，无隐藏牌名）、食肉树只看玩家储存区、R01–R16 修复等由交付带入。
+  - 验证：protocol build → **15 文件 / 1291 tests**（engine 167、rework 554、card-workbook 377、feedback-log 60、rules-audit 49、undo 19、privacy 7 等）；web build 入口 `index-DWIk0Uzf.js` / `index-DBkai6yx.css`；smoke **1889 次**（均值 3.865ms，p95 12.164ms）；截图 `apps/web/shots/202612022325/`（8 张，peak 533MB，无 console error），目视牌堆 82 + 手牌 3、扩展牌 5/6 号、公开日志、手机布局、大厅四个卡池开关（官方必选 + 魔法王国 +20 + 命运之路 +20 + Promo +4）。
+  - 部署：`deploy-local.sh` **23:25:54**，`/healthz` ok，`/api/games` seasons order 0；**入口哈希 `index-DWIk0Uzf.js`**。
+  - 遗留：反馈管线切换/镜像 GLOBS 缺口记 T8.3 交框架班；旧 cron 仍每 10 分钟重生成宿主 `docs/games/seasons-feedback.md`（镜像前已删，下次开工先删再同步）；#6/#8/#9/#10/#11/#28/#21/#36/#37/#45 与 H01/H04/H05 按 `TO_DS.md` 排后续。
 
 - **2026-11-28 20:00–20:15** 整合 GPT 交付 `f47aa07`（用户已验收）并上线。
   - 交付内容：90 卡引擎（50 基础 + 20 + 20 扩展，按用户 Excel 修正 33 张费用/分数）、重写牌桌 UI（`ss-table`/`ss-inline-choice`/`TableCard`/`ReserveBank`/`table.css`）、宿主改动（auth/http/matches/protocol index/MatchPage/GameOptions/lib/api/socket/vite 源码直连）、201 张美术素材、`scripts/verify-seasons-assets.mjs` 等。

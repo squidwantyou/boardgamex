@@ -5,9 +5,11 @@
  */
 import { BASE_CARDS, BASE_CARD_BY_ID } from './seasons-cards.js';
 import { EXT_CARDS, EXT_CARD_BY_ID } from './seasons-cards-ext.js';
+import { PROMO_CARDS } from './seasons-cards-promo.js';
 import type { SeasonsCardDef } from './seasons.js';
 
 export { BASE_CARDS, BASE_CARD_BY_ID };
+export { PROMO_CARDS };
 export { EXT1_CARDS, EXT2_CARDS, EXT_CARDS, EXT_CARD_BY_ID } from './seasons-cards-ext.js';
 
 /**
@@ -31,11 +33,12 @@ export const REPLICA_CARD: SeasonsCardDef = {
   },
 };
 
-export const SEASONS_CARDS: readonly SeasonsCardDef[] = [...BASE_CARDS, ...EXT_CARDS];
+export const SEASONS_CARDS: readonly SeasonsCardDef[] = [...BASE_CARDS, ...EXT_CARDS, ...PROMO_CARDS];
 
 export const SEASONS_CARD_BY_ID: ReadonlyMap<number, SeasonsCardDef> = new Map([
   ...BASE_CARD_BY_ID,
   ...EXT_CARD_BY_ID,
+  ...PROMO_CARDS.map((card) => [card.id, card] as const),
   [REPLICA_CARD.id, REPLICA_CARD],
 ]);
 

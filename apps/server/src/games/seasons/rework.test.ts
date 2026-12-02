@@ -41,7 +41,7 @@ function ready(played: CardInstance[] = [], hand: CardRef[] = []): SeasonsState 
     players: state.players.map((player, seat) => ({
       ...player, hand: seat === 0 ? hand : [ref(1, 9001)], played: seat === 0 ? played : [],
       energies: { water: 10, air: 10, fire: 10, earth: 10 }, maxEnergy: 100,
-      gauge: 40, crystals: 100, activatedThisTurn: [], cardMarks: {},
+      gauge: 12, crystals: 100, activatedThisTurn: [], cardMarks: {},
     })),
   };
 }
@@ -50,6 +50,538 @@ function summon(id: number, state = ready([], [ref(id), ref(1, 9991)])) {
   return act(state, { type: 'summon', cardUid: ref(id).u,
     ...(def.costFlexible ? { paidElements: ['water'] } : {}) });
 }
+
+describe('summon timing and final-round continuation', () => {
+  for (const fromOtus of [false, true]) for (const canceled of [false, true]) {
+    it(`prepayment survives the cage; only accepted entry gets summon hooks (Otus=${fromOtus}, canceled=${canceled})`, () => {
+      let state = ready([ref(6), ref(30), ref(8)], fromOtus ? [] : [ref(22)]);
+      if (fromOtus) state.otusPool = [ref(22)];
+      state.players[1]!.played = [ref(85, 9085), ref(33, 9033), ref(72, 9072)];
+      state.players[1]!.cardMarks = { 9085: { trapArmed: true } };
+      state = act(state, { type: fromOtus ? 'summon-otus' : 'summon', cardUid: ref(22).u });
+      expect(state.pendingChoice?.key).toBe('urmian_psychic_cage');
+      expect(state.players[0]!.crystals).toBe(79);
+      expect(state.players[1]!.crystals).toBe(101);
+      expect(state.players[1]!.energies.fire).toBe(10);
+      state = choose(state, canceled ? 'discard_summoned' : 'sacrifice_other');
+      if (!canceled) {
+        state = choose(state, { uid: ref(8).u });
+        expect(state.pendingChoice?.key).toBe('on_summon_energy');
+        expect(state.players[0]!.crystals).toBe(82);
+        state = choose(state, { water: 1 });
+      }
+      expect(state.pendingChoice).toBeNull();
+      expect(state.players[0]!.crystals).toBe(canceled ? 79 : 82);
+      expect(state.players[1]!.energies.fire).toBe(canceled ? 10 : 11);
+    });
+  }
+  it('Vase and its overflow resolve before the summoned card grants crystals or opens its entry choice', () => {
+    let state = ready([ref(6), ref(30)], [ref(7)]);
+    state.players[0]!.energies = { water: 1, air: 0, fire: 0, earth: 0 };
+    state.players[0]!.maxEnergy = 1;
+    state = summon(7, state);
+    expect(state.pendingChoice?.key).toBe('on_summon_energy');
+    expect(state.month).toBe(0);
+    state = choose(state, { fire: 1 });
+    expect(state.pendingChoice?.kind).toBe('energy_swap');
+    expect(state.month).toBe(0);
+    state = choose(state, { water: 1 });
+    expect(state.pendingChoice?.key).toBe('temporal_boots');
+    const spring = state.log.findIndex((entry) => entry.msg.includes('春意权杖') && entry.msg.includes('水晶 +3'));
+    const vase = state.log.findIndex((entry) => entry.msg.includes('元青花瓷') && entry.msg.includes('获得'));
+    expect(spring).toBeGreaterThanOrEqual(0);
+    expect(vase).toBeGreaterThan(spring);
+    state = choose(state, { direction: 'forward', steps: 1 });
+    expect(state.month).toBe(1);
+  });
+  it('a newly summoned Spring Wand does not reward its own summon', () => {
+    const state = summon(6);
+    expect(state.players[0]!.crystals).toBe(100);
+  });
+  for (const crystals of [20, 21]) it(`Leech payment must be affordable without future entry rewards (${crystals} crystals)`, () => {
+    const state = ready([ref(6)], [ref(22)]);
+    state.players[0]!.crystals = crystals;
+    state.players[1]!.played = [ref(33, 9033)];
+    const result = seasons.reduce(state, 0, { type: 'summon', cardUid: ref(22).u }, ctx);
+    expect(result.ok).toBe(crystals === 21);
+    expect(state.players[0]!.crystals).toBe(crystals);
+    expect(state.players[1]!.crystals).toBe(100);
+    if (result.ok) expect(result.state.players[0]!.crystals).toBe(3);
+  });
+  for (const count of [2, 3, 4]) for (const lastSummoner of [false, true]) {
+    it(`${count} seats: final-year Boots by ${lastSummoner ? 'last' : 'first'} actor wait for all turns and the leftover die's season choices`, () => {
+      const initial = ready([ref(27), ref(11)], [ref(7)]);
+      let state: SeasonsState = {
+        ...initial, month: 35, year: 3, seasonIdx: 3,
+        players: Array.from({ length: count }, (_, seat) => ({
+          ...structuredClone(initial.players[seat ? 1 : 0]!), seat,
+          hand: seat === (lastSummoner ? count - 1 : 0) ? [ref(7)] : [],
+          played: seat === 0 ? [ref(27), ref(11), ref(75)] : [],
+          library2: [], library3: [],
+        })),
+        dicePicked: Array.from({ length: count }, (_, seat) => seat),
+        season: { index: 3, dice: Array.from({ length: count + 1 }, (_, i) => ({
+          id: i, face: 0, letter: 'R', pip: 3, rewards: {}, pickedBy: i < count ? i : null,
+        })) },
+      };
+      const actor = lastSummoner ? count - 1 : 0;
+      for (let seat = 0; seat < actor; seat++) state = act(state, { type: 'end-turn' }, seat);
+      state = act(state, { type: 'summon', cardUid: ref(7).u }, actor);
+      state = choose(state, { direction: 'forward', steps: 3 }, actor);
+      expect(state.phase).toBe('play');
+      expect(state.gameEndPending).toBe(true);
+      expect(state.month).toBe(36);
+      expect(state.pendingChoice?.key).toBe('on_season_change_energy');
+      expect(state.players[1]!.crystals).toBe(99);
+      state = choose(state, { water: 1 });
+      expect(state.month).toBe(38);
+      expect(state.turnOwner).toBe(actor);
+      for (let seat = actor; seat < count; seat++) {
+        expect(state.phase).toBe('play');
+        expect(state.turnOwner).toBe(seat);
+        state = act(state, { type: 'end-turn' }, seat);
+      }
+      expect(state.month).toBe(39);
+      expect(state.phase).toBe('play');
+      expect(state.pendingChoice?.key).toBe('on_season_change_energy');
+      expect(state.players[1]!.crystals).toBe(98);
+      expect(state.pickedThisSeason).toHaveLength(count);
+      state = choose(state, { air: 1 });
+      expect(state.phase).toBe('ended');
+      expect(state.month).toBe(41);
+      expect(state.year).toBe(3);
+      expect(state.players[0]!.energies.water).toBe(11);
+      expect(state.players[0]!.energies.air).toBe(11);
+      expect(state.log.filter((entry) => entry.msg.includes('结束回合'))).toHaveLength(count);
+      const lastEnd = state.log.findLastIndex((entry) => entry.msg.includes('结束回合'));
+      const roundEffect = state.log.findIndex((entry) => entry.msg.includes('喷泉') && entry.msg.includes('回合结束'));
+      const dieMove = state.log.findIndex((entry) => entry.msg === '月份前进 3 格');
+      const final = state.log.findIndex((entry) => entry.msg.startsWith('终局：'));
+      expect(roundEffect).toBeGreaterThan(lastEnd);
+      expect(dieMove).toBeGreaterThan(roundEffect);
+      expect(final).toBeGreaterThan(dieMove);
+      expect(state.pendingQueue).toEqual([]);
+      expect(seasons.view(state, 0).pendingQueueCount).toBe(0);
+    });
+  }
+  it('Chrono Ring from the final leftover die finishes before scoring and never starts a fourth-year round', () => {
+    let state = ready([ref(82)]);
+    const initialMonths = state.log.filter((entry) => entry.t === 'month' && entry.msg.includes('起始')).length;
+    state.month = 35; state.year = 3;
+    state.season!.dice = state.season!.dice.map((die) => ({ ...die, pip: 3 }));
+    state = endRound(state);
+    expect(state.phase).toBe('play');
+    expect(state.pendingChoice?.key).toBe('chrono_ring');
+    expect(state.month).toBe(38);
+    state = choose(state, 'crystals');
+    expect(state.phase).toBe('ended');
+    expect(state.players[0]!.crystals).toBe(104);
+    expect(state.result?.players.find((row) => row.seat === 0)?.crystals).toBe(104);
+    expect(state.log.filter((entry) => entry.t === 'month' && entry.msg.includes('起始'))).toHaveLength(initialMonths);
+  });
+  for (const storedCard of [4, 51, 53, 77]) it(`Carnivora ignores energy stored on card #${storedCard}`, () => {
+    let state = ready([ref(84), { ...ref(storedCard), stored: { fire: 1 } }]);
+    state.players[0]!.energies = { water: 0, air: 0, fire: 0, earth: 0 };
+    state = endRound(state);
+    expect(state.pendingChoice?.key).toBe('carnivora_strombosea');
+    state = choose(state, 'deck');
+    expect(state.pendingChoice).toBeNull();
+  });
+  it('storing the last reserve token enables Carnivora immediately within the same round end', () => {
+    let state = ready([ref(84), ref(53)]);
+    state.players[0]!.energies = { water: 1, air: 0, fire: 0, earth: 0 };
+    state = endRound(state);
+    expect(state.pendingChoice?.key).toBe('fairy_monolith_store');
+    state = choose(state, { element: 'water' });
+    expect(state.pendingChoice?.key).toBe('carnivora_strombosea');
+    state = choose(state, 'deck');
+    expect(state.pendingChoice).toBeNull();
+  });
+  it('the player can resolve Beggar Horn before Heart returns its earth token', () => {
+    let state = ready([ref(14), { ...ref(51), stored: { earth: 1 } }]);
+    state.players[0]!.energies = { water: 1, air: 0, fire: 0, earth: 0 };
+    state = endRound(state);
+    expect(state.pendingChoice?.key).toBe('round_end_order');
+    state = choose(state, { uid: ref(14).u });
+    state = choose(state, { air: 1 });
+    expect(state.players[0]!.energies).toEqual({ water: 1, air: 1, earth: 1, fire: 0 });
+    expect(state.pendingChoice).toBeNull();
+  });
+  it('a blocked Leech owner receives zero but still requires the pre-summon payment', () => {
+    let state = ready([], [ref(7)]);
+    state.players[1]!.played = [ref(33, 9033), ref(88, 9088)];
+    state = summon(7, state);
+    expect(state.players[0]!.crystals).toBe(99);
+    expect(state.players[1]!.crystals).toBe(100);
+    expect(state.log.some((entry) => entry.msg.includes('召唤前支付 1 水晶') && entry.msg.includes('水晶 +0') && entry.msg.includes('伊欧的爪牙'))).toBe(true);
+  });
+  it('Chalice waits for Vase before drawing, then its free entry cannot trigger Vase again', () => {
+    let state = ready([ref(30)], [ref(9)]);
+    state.players[0]!.gauge = 3;
+    state.deck = [ref(8, 7801), ref(8, 7802), ref(8, 7803), ref(8, 7804)];
+    state = summon(9, state);
+    expect(state.pendingChoice?.key).toBe('on_summon_energy');
+    expect(state.deck).toHaveLength(4);
+    expect(seasons.view(state, 1).pendingQueueCount).toBe(0);
+    state = choose(state, { air: 1 });
+    const afterVase = state.players[0]!.energies.air;
+    expect(afterVase).toBe(10 - SEASONS_CARDS.find((card) => card.id === 9)!.cost.air + 1);
+    expect(state.pendingChoice?.key).toBe('divine_chalice');
+    expect(state.pendingCards).toHaveLength(4);
+    state = choose(state, { uid: 7804 });
+    expect(state.pendingChoice).toBeNull();
+    expect(state.players[0]!.energies.air).toBe(afterVase);
+    expect(state.players[0]!.played.map((card) => card.i)).toEqual([30, 9, 8]);
+  });
+  it('two Boots and the leftover die settle three distinct season crossings before the same final score', () => {
+    let state = ready([ref(27), ref(11)], [ref(7)]);
+    state.month = 35; state.year = 3; state.seasonIdx = 3;
+    state.players[1]!.hand = [ref(7, 9007)];
+    state.players.forEach((player) => { player.library2 = []; player.library3 = []; });
+    state.season!.dice = state.season!.dice.map((die) => ({ ...die, pip: 3 }));
+    state = summon(7, state);
+    state = choose(state, { direction: 'forward', steps: 3 });
+    expect(state.month).toBe(36);
+    state = choose(state, { water: 1 });
+    expect(state.month).toBe(38);
+    state = act(state, { type: 'end-turn' });
+    state = act(state, { type: 'summon', cardUid: 9007 }, 1);
+    state = choose(state, { direction: 'forward', steps: 3 });
+    expect(state.month).toBe(39);
+    state = choose(state, { earth: 1 });
+    expect(state.month).toBe(41);
+    state = act(state, { type: 'end-turn' }, 1);
+    expect(state.phase).toBe('play');
+    expect(state.month).toBe(42);
+    state = choose(state, { air: 1 });
+    expect(state.phase).toBe('ended');
+    expect(state.month).toBe(44);
+    expect(state.players[1]!.crystals).toBe(97);
+    expect(state.log.filter((entry) => entry.msg.startsWith('换季：'))).toHaveLength(3);
+    expect(state.log.filter((entry) => entry.msg.includes('结束回合'))).toHaveLength(2);
+  });
+  for (const viaBadge of [false, true]) it(`summon gauge cannot exceed fifteen (badge=${viaBadge})`, () => {
+    const initial = ready([], [ref(1)]);
+    initial.players[0]!.gauge = 14;
+    const state = viaBadge
+      ? act(act(initial, { type: 'use-badge', badgeType: 3 }), { type: 'use-badge', badgeType: 3 })
+      : summon(1, initial);
+    expect(state.players[0]!.gauge).toBe(15);
+  });
+});
+
+describe('approved workbook and Promo rules', () => {
+  for (const count of [2, 3, 4]) it(`${count} players: Promo is independently opt-in`, () => {
+    const pool = (promo: boolean) => {
+      const state = seasons.setup(count, { extensions: promo ? ['base', 'promo'] : ['base'] }, createRng('promo-pool'));
+      return [...state.deck, ...state.players.flatMap((player) => player.draftHand)];
+    };
+    expect(pool(false).some((card) => card.i >= 91)).toBe(false);
+    const included = pool(true).filter((card) => card.i >= 91);
+    expect(included).toHaveLength(8);
+    for (const id of [91, 92, 93, 94]) expect(included.filter((card) => card.i === id)).toHaveLength(2);
+    expect(pool(true).some((card) => card.i > 94)).toBe(false);
+  });
+  it('Iguramel reveals every rival hand, discards all copies and grants the nominated cost only once', () => {
+    let state = ready([], [ref(91)]);
+    state.players[1]!.hand = [ref(9, 9998), ref(9, 9999), ref(1, 9997)];
+    state = summon(91, state);
+    expect(state.pendingChoice?.key).toBe('iguramel');
+    const before = { ...state.players[0]!.energies };
+    state = choose(state, { uid: 9 });
+    expect(state.players[1]!.hand.map((card) => card.i)).toEqual([1]);
+    for (const element of ELEMENTS) expect(state.players[0]!.energies[element]).toBe(before[element] + 1);
+    expect(state.discard.filter((card) => card.i === 9)).toHaveLength(2);
+    expect(state.log.some((entry) => entry.msg.includes('展示手牌'))).toBe(true);
+  });
+  it('Iguramel grants no energy when no nominated card was discarded', () => {
+    let state = summon(91);
+    const before = { ...state.players[0]!.energies };
+    state = choose(state, { uid: 9 });
+    expect(state.players[0]!.energies).toEqual(before);
+  });
+  for (const crystals of [2, 3]) it(`Raven's automatic sacrifice honors Titan prepayment with ${crystals} crystals`, () => {
+    const state = ready([ref(6, ref(68).u)]);
+    state.players[0]!.crystals = crystals;
+    state.players[0]!.cardMarks = { [ref(68).u]: { ravenOriginalId: 68, ravenTarget: 9006 } };
+    state.players[1]!.played = [ref(92)];
+    const after = act(state, { type: 'use-badge', badgeType: 3 });
+    expect(after.players[0]!.played.some((card) => card.u === ref(68).u)).toBe(crystals < 3);
+    expect(after.players[0]!.crystals).toBe(crystals < 3 ? crystals : 0);
+    expect(after.players[1]!.crystals).toBe(crystals < 3 ? 100 : 103);
+  });
+  it('Iguramel discarding Element Amulet gains exactly one of each element', () => {
+    let state = ready([], [ref(91)]);
+    state.players[1]!.hand = [ref(31)];
+    state = summon(91, state);
+    const before = { ...state.players[0]!.energies };
+    state = choose(state, { uid: 31 });
+    expect(state.players[1]!.hand).toEqual([]);
+    expect(state.discard).toContainEqual(ref(31));
+    for (const element of ELEMENTS) expect(state.players[0]!.energies[element]).toBe(before[element] + 1);
+  });
+  it('Speedwall treats each rival single-card draw as a separate event in multiplayer games', () => {
+    const initial = ready([ref(94)], [ref(38)]);
+    let state = { ...initial, players: Array.from({ length: 3 }, (_, seat) => ({
+      ...structuredClone(initial.players[seat ? 1 : 0]!), seat,
+    })) };
+    state = summon(38, state);
+    expect(state.pendingChoice?.key).toBe('speedwall');
+    expect(seasons.view(state, 0).pendingChoice?.options.card).toBeUndefined();
+    const firstDrawer = state.pendingChoice?.options.drawerSeat;
+    state = choose(state, 'skip');
+    expect(state.pendingChoice?.key).toBe('speedwall');
+    expect(state.pendingChoice?.options.drawerSeat).not.toBe(firstDrawer);
+  });
+  for (const id of [1, 23, 31]) it(`Orb replaces all costs of hand card #${id} with exactly five crystals`, () => {
+    const state = ready([ref(93)], [ref(id)]);
+    const after = act(state, { type: 'summon', cardUid: ref(id).u });
+    expect(after.players[0]!.crystals).toBe(95);
+    expect(after.players[0]!.energies).toEqual(state.players[0]!.energies);
+  });
+  it('Orb does not replace the printed cost at exactly twelve points', () => {
+    const state = ready([ref(93)], [ref(32)]);
+    const after = act(state, { type: 'summon', cardUid: ref(32).u });
+    expect(after.players[0]!.crystals).toBe(100);
+    expect(after.players[0]!.energies.earth).toBe(8);
+  });
+  it('Speedwall costs the current gauge, not a fixed workbook X value', () => {
+    const state = ready([], [ref(94)]);
+    state.players[0]!.gauge = 7;
+    const after = summon(94, state);
+    expect(after.players[0]!.crystals).toBe(93);
+    expect(after.players[0]!.played.some((card) => card.i === 94)).toBe(true);
+  });
+  for (const steal of [false, true]) it(`Speedwall optionally steals only the just-drawn card: ${steal}`, () => {
+    let state = ready([ref(23)], [ref(1)]);
+    state.players[1]!.played = [ref(94, 9994)];
+    state.deck = [...state.deck, ref(3, 9993)];
+    state = act(state, { type: 'activate', cardUid: ref(23).u });
+    expect(state.pendingChoice?.key).toBe('speedwall');
+    expect(seasons.reduce(state, 0, { type: 'resolve-choice', choice: 'steal' }, ctx).ok).toBe(false);
+    state = choose(state, steal ? 'steal' : 'skip');
+    expect(state.players[1]!.hand.some((card) => card.u === 9993)).toBe(steal);
+    expect(state.players[0]!.hand.some((card) => card.u === 9993)).toBe(!steal);
+    expect(state.players[0]!.hand.some((card) => card.u === 9994)).toBe(steal);
+    expect(state.players[0]!.hand.some((card) => card.u === ref(1).u)).toBe(true);
+  });
+  it('Speedwall does not trigger for drawing four then keeping one', () => {
+    let state = ready([], [ref(2)]);
+    state.players[1]!.played = [ref(94)];
+    state = summon(2, state);
+    expect(state.pendingChoice?.key).not.toBe('speedwall');
+    state = choose(state, [state.pendingCards![0]!.u]);
+    expect(state.pendingChoice?.key).not.toBe('speedwall');
+  });
+  it('Titan prevents sacrifice when the three-crystal payment cannot be afforded, without mutations', () => {
+    const state = ready([ref(23)]);
+    state.players[1]!.played = [ref(92)];
+    state.players[0]!.crystals = 2;
+    const before = structuredClone(state);
+    expect(seasons.reduce(state, 0, { type: 'activate', cardUid: ref(23).u }, ctx).ok).toBe(false);
+    expect(state).toEqual(before);
+  });
+  it('Titan tax is paid before the sacrificed card reward and stacks for multiple Titans', () => {
+    const state = ready([ref(23)]);
+    state.players[1]!.played = [ref(92, 9092), ref(92, 9192)];
+    state.players[0]!.crystals = 6;
+    const after = act(state, { type: 'activate', cardUid: ref(23).u });
+    expect(after.players[0]!.crystals).toBe(0);
+    expect(after.players[1]!.crystals).toBe(106);
+    expect(after.prepaidSacrificeTaxes).toBeUndefined();
+  });
+  it('Titan activation discards only its owner hand, preserves other own battlefield cards, and forces a legal rival sacrifice', () => {
+    let state = ready([ref(92), ref(22)], [ref(1), ref(2)]);
+    state.players[1]!.played = [ref(29, 9929)];
+    state = act(state, { type: 'activate', cardUid: ref(92).u });
+    state = choose(state, { seat: 1, uid: 9929 });
+    expect(state.players[0]!.played.map((card) => card.i)).toEqual([22]);
+    expect(state.players[0]!.hand).toEqual([]);
+    expect(state.players[0]!.crystals).toBe(0);
+    expect(state.players[1]!.played).toEqual([]);
+    expect(state.players[1]!.crystals).toBe(97);
+  });
+  it('Titan activation cannot select a rival who cannot pay the sacrifice tax', () => {
+    const state = ready([ref(92)]);
+    state.players[1]!.played = [ref(29)];
+    state.players[1]!.crystals = 2;
+    expect(seasons.reduce(state, 0, { type: 'activate', cardUid: ref(92).u }, ctx).ok).toBe(false);
+  });
+  it('batch crystallization deducts the exact selected reserve and card slots', () => {
+    const state = ready([{ ...ref(4), stored: { water: 2 } }]);
+    state.players[0]!.canTransmute = true;
+    const after = act(state, { type: 'transmute-batch', elements: [{ element: 'water', count: 2 }],
+      paidSources: [{ source: 'reserve', element: 'water', slot: 5 },
+        { source: 'card', cardUid: ref(4).u, element: 'water', slot: 1 }] });
+    expect(after.players[0]!.energies.water).toBe(9);
+    expect(after.players[0]!.played[0]!.stored?.water).toBe(1);
+  });
+  it('single three-space card movement triggers Chrono Ring immediately', () => {
+    let state = ready([ref(82)], [ref(7)]);
+    state = summon(7, state);
+    state = choose(state, { direction: 'forward', steps: 3 });
+    expect(state.pendingChoice?.key).toBe('chrono_ring');
+    state = choose(state, 'crystals');
+    expect(state.players[0]!.crystals).toBe(104);
+  });
+  it('last turn end is logged before owner-labelled round effects, movement and the new starting player', () => {
+    const state = ready([ref(50)]);
+    const after = endRound(state);
+    const messages = after.log.map((entry) => entry.msg);
+    const ended = messages.findIndex((message) => message === '座位 2 结束回合');
+    const effect = messages.findIndex((message, i) => i > ended && message.includes('被诅咒的奥尼斯之魂'));
+    const move = messages.findIndex((message, i) => i > effect && message.includes('月份前进'));
+    const start = messages.findIndex((message, i) => i > move && message.includes('起始玩家'));
+    expect(ended).toBeGreaterThan(-1);
+    expect(effect).toBeGreaterThan(ended);
+    expect(move).toBeGreaterThan(effect);
+    expect(start).toBeGreaterThan(move);
+  });
+});
+
+describe('confirmed continuation and ordering rules', () => {
+  it('Scroll redeclares a different element and automatically keeps the second match', () => {
+    const second = SEASONS_CARDS.find((def) =>
+      def.type === 'magic_item' && def.cost.water > 0 && def.cost.earth === 0)!;
+    let state = summon(55, { ...ready([], [ref(55)]),
+      deck: [ref(second.id, 7701), ref(6, 7702)], discard: [] });
+    state = choose(state, 'earth');
+    expect(state.pendingCards).toEqual([ref(6, 7702)]);
+    state = choose(state, 'discard');
+    expect(state.pendingChoice?.key).toBe('scroll_of_ishtar');
+    expect(state.pendingCards).toBeNull();
+    expect(seasons.reduce(state, 0, { type: 'resolve-choice', choice: 'keep' }, ctx).ok).toBe(false);
+    state = choose(state, 'water');
+    expect(state.players[0]!.hand).toEqual([ref(second.id, 7701)]);
+    expect(state.pendingChoice).toBeNull();
+    expect(state.log.at(-1)?.msg).toContain(`「${second.nameZh}」，加入手牌`);
+  });
+
+  for (const fortune of [false, true]) it(`Otus matches paid hand summoning including all passives (reduction=${fortune})`, () => {
+    const base = ready([ref(6), ref(30), ...(fortune ? [ref(20)] : [])], [ref(22)]);
+    base.players[1]!.played = [ref(33, 9033), ref(72, 9072)];
+    let normal = act(structuredClone(base), { type: 'summon', cardUid: ref(22).u });
+    const publicState = structuredClone(base);
+    publicState.otusPool = [ref(22)];
+    publicState.players[0]!.hand = [];
+    let otus = act(publicState, { type: 'summon-otus', cardUid: ref(22).u });
+    normal = drain(normal);
+    otus = drain(otus);
+    expect(otus.players).toEqual(normal.players);
+    expect(otus.players[0]!.crystals).toBe(82);
+    expect(otus.players[1]!.crystals).toBe(101);
+    expect(otus.players[1]!.energies.fire).toBe(11);
+    expect(otus.otusPool).toEqual([]);
+    expect(otus.otusUsedThisRound?.[0]).toBe(1);
+    expect(otus.log.filter((entry) => entry.msg.includes('熔岩之心') && entry.msg.includes('UID'))).toHaveLength(1);
+  });
+
+  it('Otus applies Ragfield Orb replacement cost like a hand summon', () => {
+    const state = ready([ref(93)]);
+    state.otusPool = [ref(8)];
+    const before = { ...state.players[0]!.energies };
+    const next = act(state, { type: 'summon-otus', cardUid: ref(8).u });
+    expect(next.players[0]!.crystals).toBe(95);
+    expect(next.players[0]!.energies).toEqual(before);
+  });
+
+  for (const discard of [false, true]) it(`Otus cage continuation runs ordinary summon passives exactly once (discard=${discard})`, () => {
+    let state = ready([ref(6), ref(30), ref(8)]);
+    state.otusPool = [ref(22)];
+    state.players[1]!.played = [ref(85, 9085), ref(33, 9033), ref(72, 9072)];
+    state.players[1]!.cardMarks = { 9085: { trapArmed: true } };
+    state = act(state, { type: 'summon-otus', cardUid: ref(22).u });
+    expect(state.pendingChoice?.key).toBe('urmian_psychic_cage');
+    state = choose(state, { id: discard ? 'discard_summoned' : 'sacrifice_other' });
+    if (!discard) {
+      state = choose(state, { uid: ref(8).u });
+      expect(state.pendingChoice?.key).toBe('on_summon_energy');
+      state = choose(state, { fire: 1 });
+    }
+    expect(state.players[0]!.crystals).toBe(discard ? 79 : 82);
+    expect(state.players[1]!.energies.fire).toBe(discard ? 10 : 11);
+    expect(state.pendingChoice).toBeNull();
+    expect(state.players[0]!.energies.fire).toBe(discard ? 10 : 11);
+  });
+
+  it('remote #46/#50: free effect entry triggers neither Spring, Leech, Vase nor Magma', () => {
+    let state = ready([ref(24), ref(6), ref(30)], [ref(8)]);
+    state.players[1]!.played = [ref(33, 9033), ref(72, 9072)];
+    state = act(state, { type: 'activate', cardUid: ref(24).u });
+    state = choose(state, state.players[0]!.energies);
+    state = choose(state, { uid: ref(8).u });
+    expect(state.players[0]!.played.some((card) => card.i === 8)).toBe(true);
+    expect(state.players[0]!.crystals).toBe(100);
+    expect(state.players[1]!.crystals).toBe(100);
+    expect(state.players[1]!.energies.fire).toBe(10);
+    expect(state.pendingChoice).toBeNull();
+    expect(state.log.some((entry) => /春意权杖|邪术魔蛭|熔岩之心/.test(entry.msg))).toBe(false);
+  });
+
+  for (const count of [2, 3, 4]) it(`${count} players choose their own round-end order, starting at first player`, () => {
+    const base = ready();
+    let state: SeasonsState = { ...base, startPlayer: count - 1, turnOwner: count - 1,
+      dicePicked: Array.from({ length: count }, (_, offset) => (count - 1 + offset) % count),
+      pickedThisSeason: [],
+      players: Array.from({ length: count }, (_, seat) => ({
+        ...structuredClone(base.players[0]!), seat, hand: [],
+        played: [ref(50, 10000 + seat * 2), ref(56, 10001 + seat * 2)],
+      })),
+    };
+    for (let offset = 0; offset < count; offset++) state = act(state, { type: 'end-turn' }, (count - 1 + offset) % count);
+    const month = state.month;
+    for (let offset = 0; offset < count; offset++) {
+      const seat = (count - 1 + offset) % count;
+      expect(state.pendingChoice?.key).toBe('round_end_order');
+      expect(state.pendingChoice?.choosingSeat).toBe(seat);
+      expect(state.month).toBe(month);
+      expect(seasons.reduce(state, (seat + 1) % count,
+        { type: 'resolve-choice', choice: { uid: 10001 + seat * 2 } }, ctx).ok).toBe(false);
+      state = choose(state, { uid: 10001 + seat * 2 });
+      expect(state.players[seat]!.crystals).toBe(100);
+      const effects = state.log.filter((entry) => entry.msg.includes(`座位 ${seat + 1}`) && entry.msg.includes('回合结束：'));
+      expect(effects.at(-2)?.msg).toContain('麦瑟迪的魔灯');
+      expect(effects.at(-1)?.msg).toContain('被诅咒的奥尼斯之魂');
+    }
+    expect(state.pendingChoice).toBeNull();
+    expect(state.month).toBeGreaterThan(month);
+    expect(state.roundEndResolved).toBeUndefined();
+  });
+
+  it('round-end child choices finish before rechecking other effects and never trigger a card twice', () => {
+    let state = ready([ref(51), ref(53), ref(14)]);
+    state.players[0]!.energies = { water: 1, air: 0, fire: 0, earth: 0 };
+    state.players[0]!.played[0]!.stored = { earth: 1 };
+    state = endRound(state);
+    expect(state.pendingChoice?.key).toBe('round_end_order');
+    state = choose(state, { uid: ref(53).u });
+    expect(state.pendingChoice?.key).toBe('fairy_monolith_store');
+    state = choose(state, { element: 'water' });
+    expect(state.pendingChoice?.key).toBe('round_end_order');
+    expect(state.pendingCards?.map((card) => card.i).sort()).toEqual([14, 51]);
+    state = choose(state, { uid: ref(14).u });
+    expect(state.pendingChoice?.key).toBe('beggars_horn');
+    state = choose(state, { fire: 1 });
+    expect(state.pendingChoice).toBeNull();
+    expect(state.players[0]!.energies).toEqual({ water: 0, fire: 1, air: 0, earth: 1 });
+    expect(state.players[0]!.played.find((card) => card.i === 53)?.stored).toEqual({ water: 1 });
+  });
+
+  it('legacy round-end queues resume without inventing an effect for a non-trigger card', () => {
+    let state = ready([ref(8)]);
+    const month = state.month;
+    state.pendingChoice = { kind: 'element_alloc', key: 'turn_end_energy', choosingSeat: 0,
+      options: { amount: 1, target: 'reserve' } };
+    state.pendingQueue = [
+      { kind: 'round_end_card', key: 'round_end_card', choosingSeat: 0, options: { cardUid: ref(8).u } },
+      { kind: 'finish_round', key: 'finish_round', choosingSeat: 1, options: {} },
+    ];
+    state = choose(state, { water: 1 });
+    expect(state.pendingChoice).toBeNull();
+    expect(state.month).toBeGreaterThan(month);
+    expect(state.log.some((entry) => entry.msg.includes('藏宝袋') && entry.msg.includes('回合结束效果'))).toBe(false);
+  });
+});
 
 describe('payment regression matrix', () => {
   for (const count of [2, 3, 4]) for (const def of SEASONS_CARDS) {
@@ -64,6 +596,10 @@ describe('payment regression matrix', () => {
         : ELEMENTS.flatMap((element) => Array.from({ length: cost[element] },
           (_, slot) => ({ source: 'reserve' as const, element, slot })));
       const explicit = seasons.reduce(state, 0, { type: 'summon', cardUid: ref(def.id).u, paidSources }, ctx);
+      if (def.id === 73 || def.id === 222) {
+        expect(explicit.ok).toBe(false);
+        return;
+      }
       expect(explicit.ok, explicit.ok ? '' : `${explicit.code}: ${explicit.message}`).toBe(true);
       const automatic = seasons.reduce(state, 0, { type: 'summon', cardUid: ref(def.id).u,
         ...(def.costFlexible ? { paidSources } : {}) }, ctx);
@@ -122,7 +658,7 @@ describe('payment regression matrix', () => {
     expect(state.players[0]!.played.find((card) => card.i === 4)?.stored?.water).toBe(1);
     expect(state.players[0]!.crystals).toBe(98);
   });
-  it('Life potion requires every spendable reserve token and rejects partial or duplicate sources', () => {
+  it('Life potion converts the actual reserve, not Water Amulet, and rejects partial or duplicate sources', () => {
     let state = ready([ref(26), { ...ref(4), stored: { water: 1 } }]);
     state.players[0]!.energies = { water: 1, air: 1, fire: 0, earth: 0 };
     state = act(state, { type: 'activate', cardUid: ref(26).u });
@@ -135,10 +671,12 @@ describe('payment regression matrix', () => {
       choice: { elements: ['water'], paidSources: sources.slice(0, 1) } }, ctx).ok).toBe(false);
     expect(seasons.reduce(state, 0, { type: 'resolve-choice',
       choice: { elements: ['water', 'air'], paidSources: [sources[0], sources[0], sources[2]] } }, ctx).ok).toBe(false);
-    state = choose(state, { elements: ['water', 'air'], paidSources: sources });
+    expect(seasons.reduce(state, 0, { type: 'resolve-choice',
+      choice: { elements: ['water', 'air'], paidSources: [sources[1], sources[2]] } }, ctx).ok).toBe(false);
+    state = choose(state, { elements: ['water', 'air'], paidSources: [sources[0], sources[2]] });
     expect(state.players[0]!.energies).toEqual({ water: 0, air: 0, fire: 0, earth: 0 });
-    expect(state.players[0]!.played.find((card) => card.i === 4)?.stored?.water).toBe(0);
-    expect(state.players[0]!.crystals).toBe(112);
+    expect(state.players[0]!.played.find((card) => card.i === 4)?.stored?.water).toBe(1);
+    expect(state.players[0]!.crystals).toBe(108);
   });
   it('Life potion can finish with an empty reserve without inventing a payment', () => {
     let state = ready([ref(26)]);
@@ -259,6 +797,9 @@ function drain(state: SeasonsState): SeasonsState {
     for (const card of [...(state.pendingCards ?? []), ...player.played, ...player.hand]) {
       choices.push({ uid: card.u }, card.u, [card.u]);
     }
+    for (const card of (options.cards ?? []) as (CardRef & { seat?: number })[]) {
+      choices.push({ uid: card.u, seat: card.seat });
+    }
     for (let seat = 0; seat < state.players.length; seat++) choices.push({ seat }, { targetSeat: seat }, String(seat));
     if (options.optional) choices.push('skip', null);
     let accepted: SeasonsState | null = null;
@@ -329,7 +870,7 @@ describe('all activatable cards', () => {
       expect(JSON.stringify(state)).toBe(before);
     });
   }
-  for (const def of SEASONS_CARDS.filter((card) => card.effect?.triggers.includes('activation'))) {
+  for (const def of SEASONS_CARDS.filter((card) => card.id !== 92 && card.effect?.triggers.includes('activation'))) {
     const abilities = def.effect?.abilities?.filter((ability) => ability.kind === 'activation_ability') ?? [];
     for (const ability of abilities.length ? abilities : [undefined]) {
       it(`#${def.id} ${ability?.key ?? 'default'}: resolves, rejects wrong actor and repeated activation`, () => {
@@ -435,7 +976,7 @@ describe('multi-player complete games', () => {
       expect(new Set(refs.map((card) => card.u)).size).toBe(refs.length);
     }
     expect(state.phase).toBe('ended');
-    expect(state.month).toBe(36);
+    expect(state.month).toBeGreaterThanOrEqual(36);
     expect(state.result?.players).toHaveLength(count);
     expect(state.players.every((p) => p.library2.length === 0 && p.library3.length === 0)).toBe(true);
     expect(seasons.view(state, null, false).players.every((p) => p.hand === null)).toBe(true);
@@ -520,6 +1061,8 @@ describe('cross-card accounting', () => {
     state.players[0]!.energies = { water: 1, air: 0, fire: 0, earth: 0 };
     state = endRound(state);
     const month = state.month;
+    expect(state.pendingChoice?.key).toBe('round_end_order');
+    state = choose(state, { uid: 8152 });
     expect(state.pendingChoice?.key).toBe('horn_of_plenty');
     state = choose(state, { element: 'water' });
     expect(state.pendingChoice?.key).not.toBe('horn_of_plenty');
@@ -562,12 +1105,15 @@ describe('cross-card accounting', () => {
     state = act(state, { type: 'summon', cardUid: ref(47).u });
     expect(state.players[0]!.crystals).toBe(97);
     state = endRound(state);
+    while (state.pendingChoice?.key === 'round_end_order') {
+      state = choose(state, { uid: state.pendingChoice.cards![0]!.u });
+    }
     expect(state.players[0]!.crystals).toBe(94);
   });
   it('Minion suppresses Harp crystals, but not its gauge reward', () => {
     let state = ready([ref(88), ref(81)]);
     state = choose(act(state, { type: 'activate', cardUid: ref(81).u }), { element: 'water' });
-    expect(state.players[0]!.gauge).toBe(41);
+    expect(state.players[0]!.gauge).toBe(13);
     expect(state.players[0]!.crystals).toBe(100);
   });
   it('a newly gained fixed energy at full capacity is chosen, never silently dropped', () => {
@@ -699,7 +1245,7 @@ describe('extension continuations and source boundaries', () => {
     expect(state.players[0]!.played.some((card) => card.i === 23)).toBe(true);
     expect(state.players[0]!.played.some((card) => card.i === 63)).toBe(false);
     expect(state.players[0]!.crystals).toBe(110);
-    expect(state.players[0]!.gauge).toBe(42);
+    expect(state.players[0]!.gauge).toBe(14);
     expect(state.players[0]!.activatedThisTurn).toContain(String(ref(23).u));
   });
   it('Steadfast die replaces the entire die reward, not just its energy', () => {
@@ -713,7 +1259,7 @@ describe('extension continuations and source boundaries', () => {
     state = act(state, { type: 'draft-dice', dieIndex: 1 }, 1);
     expect(state.pendingChoice?.key).toBe('steadfast_die');
     state = choose(state, 'gauge');
-    expect(state.players[0]!.gauge).toBe(41);
+    expect(state.players[0]!.gauge).toBe(13);
     expect(state.players[0]!.crystals).toBe(100);
     expect(state.players[0]!.energies.water).toBe(10);
   });
@@ -725,6 +1271,8 @@ describe('extension continuations and source boundaries', () => {
     state = ready([ref(76), ref(52), ref(23), ref(25)]);
     state.players[1]!.played = [ref(10)];
     state = endRound(state);
+    expect(state.pendingChoice?.key).toBe('round_end_order');
+    state = choose(state, { uid: ref(76).u });
     expect(state.pendingChoice?.key).toBe('dial_of_colof');
     const chosen = state.season!.dice.filter((die) => die.pickedBy !== null);
     const cursor = state.rngCursor;
@@ -753,30 +1301,29 @@ describe('extension continuations and source boundaries', () => {
     ] });
     expect(state.players[0]!.energies.water).toBe(10);
     expect(state.players[0]!.played.find((card) => card.i === 4)?.stored?.water).toBe(0);
-    expect(state.players[0]!.gauge).toBe(41);
+    expect(state.players[0]!.gauge).toBe(13);
     expect(state.players[0]!.crystals).toBe(103);
   });
-  it('Chrono ring waits for common round end and sums boot movement with the leftover die', () => {
+  it('Chrono ring does not sum separate moves of fewer than three spaces', () => {
     let state = ready([ref(82)]);
     state.monthStepsThisRound = [2, 2];
     state = act(state, { type: 'end-turn' });
     expect(state.pendingChoice?.key).not.toBe('chrono_ring');
     state = act(state, { type: 'end-turn' }, 1);
-    expect(state.pendingChoice?.key).toBe('chrono_ring');
-    state = choose(state, 'crystals');
-    expect(state.players[0]!.crystals).toBe(104);
+    expect(state.pendingChoice?.key).not.toBe('chrono_ring');
+    expect(state.players[0]!.crystals).toBe(100);
     expect(state.monthStepsThisRound).toEqual([0, 0]);
   });
   it('Chrono ring logs the crystals actually gained when Io\'s Minion suppresses them', () => {
     let state = ready([ref(82), ref(88)]);
-    state.monthStepsThisRound = [2, 2];
+    state.season!.dice = state.season!.dice.map((die) => die.pickedBy === null ? { ...die, pip: 3 } : die);
     state = act(state, { type: 'end-turn' });
     state = act(state, { type: 'end-turn' }, 1);
     expect(state.pendingChoice?.key).toBe('chrono_ring');
     const before = state.players[0]!.crystals;
     state = choose(state, 'crystals');
     expect(state.players[0]!.crystals).toBe(before);
-    expect(state.log.at(-1)?.msg).toContain('获得 0 水晶');
+    expect(state.log.some((entry) => entry.msg.includes('时光魔环') && entry.msg.includes('水晶 +0') && entry.msg.includes('伊欧的爪牙'))).toBe(true);
   });
   it('Carnivora requires a completely empty reserve and peeks the real deck top', () => {
     let state = ready([ref(84)]);
@@ -874,15 +1421,21 @@ describe('extension continuations and source boundaries', () => {
     expect(state.players[1]!.maxEnergy).toBe(10);
     expect(state.players[1]!.played[0]!.i).toBe(18);
   });
-  it('targeting another Tangleweed removes the lock it had placed', () => {
+  it('sealing Tangleweed suspends its deadbolt and removing the new source restores it', () => {
     let state = ready([ref(16)], [ref(87)]);
     state.players[0]!.cardMarks = { [ref(16).u]: { lockSource: 9087, lockSources: [9087] } };
     state.players[1]!.played = [ref(87, 9087)];
     state = choose(summon(87, state), { seat: 1, uid: 9087 });
     expect(state.players[0]!.cardMarks?.[ref(16).u]?.lockSource).toBeUndefined();
-    expect(state.players[1]!.cardMarks?.[9087]?.lockSource).toBeUndefined();
+    expect(state.players[1]!.cardMarks?.[9087]?.lockSource).toBe(ref(87).u);
+    expect(state.players[0]!.cardMarks?.[ref(16).u]?.lockSources).toEqual([9087]);
     state = act(state, { type: 'activate', cardUid: ref(16).u });
     expect(state.pendingChoice?.key).toBe('kairn');
+    state = choose(state, { element: 'water' });
+    state.players[0]!.played = state.players[0]!.played.filter((card) => card.u !== ref(87).u);
+    state = act(state, { type: 'use-badge', badgeType: 3 });
+    expect(state.players[1]!.cardMarks?.[9087]?.lockSource).toBeUndefined();
+    expect(state.players[0]!.cardMarks?.[ref(16).u]?.lockSource).toBe(9087);
   });
   it('Heart charges once for two activations and returns the actual Earth token at common round end', () => {
     let state = ready([ref(51), ref(23), ref(23, 8123)]);
@@ -923,22 +1476,28 @@ describe('extension continuations and source boundaries', () => {
     expect(state.pendingChoice?.key).toBe(id === 55 ? 'scroll_of_ishtar_result' : 'familiar_catcher_result');
     const first = state.pendingCards![0]!;
     state = choose(state, 'discard');
+    if (id === 55) state = choose(state, 'earth');
+    expect(state.pendingChoice).toBeNull();
+    expect(seasons.reduce(state, 0, { type: 'resolve-choice', choice: 'discard' }, ctx).ok).toBe(false);
     expect(state.pendingChoice).toBeNull();
     expect(state.discard.some((card) => card.u === first.u)).toBe(true);
     expect(state.players[0]!.hand).toHaveLength(1);
     expect(state.players[0]!.played).toHaveLength(1);
   });
-  it('search #55/#58: the auto-gained second card is named in the public log', () => {
+  it('search #55/#58: the second matching card enters hand automatically and is named in the public log', () => {
     for (const id of [55, 58]) {
       let state = summon(id, { ...ready([], [ref(id)]),
         deck: [ref(6, 7201), ref(10, 7202), ref(6, 7203), ref(10, 7204)], discard: [] });
       state = choose(state, id === 55 ? 'earth' : 'search');
       state = choose(state, 'discard');
+      if (id === 55) state = choose(state, 'earth');
+      expect(state.pendingCards).toBeNull();
+      expect(state.pendingChoice).toBeNull();
       const secondId = id === 55 ? 6 : 10;
       const gained = state.players[0]!.hand.at(-1)!;
       expect(gained.i).toBe(secondId);
       const nameZh = SEASONS_CARDS.find((card) => card.id === secondId)!.nameZh;
-      expect(state.log.at(-1)?.msg).toContain('获得');
+      expect(state.log.at(-1)?.msg).toContain('加入手牌');
       expect(state.log.at(-1)?.msg).toContain(`「${nameZh}」`);
     }
   });
@@ -993,7 +1552,7 @@ describe('extension continuations and source boundaries', () => {
     state = act(state, { type: 'activate', cardUid: ref(67).u });
     expect(state.players[0]!.crystals).toBe(100);
     expect(state.players[1]!.crystals).toBe(106);
-    expect(state.players[1]!.gauge).toBe(39);
+    expect(state.players[1]!.gauge).toBe(11);
     expect(state.discard).toContainEqual(ref(67));
   });
   it('Raven pays the copied item cost, keeps its own printed points and leaves when its target leaves', () => {
@@ -1041,7 +1600,7 @@ describe('extension continuations and source boundaries', () => {
     let state = ready([ref(74)]);
     state = act(state, { type: 'activate', cardUid: ref(74).u });
     state = choose(state, 'gauge');
-    expect(state.players[0]!.gauge).toBe(42);
+    expect(state.players[0]!.gauge).toBe(14);
     expect(state.pendingChoice?.key).toBe('potion_of_the_ancients');
     expect(seasons.reduce(state, 0, { type: 'resolve-choice', choice: 'gauge' }, ctx).ok).toBe(false);
     state = choose(state, 'energy');

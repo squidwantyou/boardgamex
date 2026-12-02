@@ -7,8 +7,11 @@ import {
   type SeasonsCardView,
   type SeasonsGameView,
   type SeasonsElementSource,
+  type SeasonsPlayerView,
 } from '@bgx/protocol/games/seasons';
-import { cardArt } from './art';
+import { cardArt, elementArt } from './art';
+import { ReserveBank } from './ReserveBank';
+import { ElementAllocation } from './ElementAllocation';
 import { ElementPips, ElementRow } from './energy/ElementStack';
 import { TableCard } from './cards/TableCard';
 import './styles.css';
@@ -37,19 +40,25 @@ interface ChoiceModalProps {
   onSend: (action: SeasonsAction) => void;
   paidSources?: SeasonsElementSource[];
   payTokens?: boolean;
+  onSource?: (source: SeasonsElementSource) => void;
+  paymentPlayer?: SeasonsPlayerView;
+  reserveOnly?: boolean;
 }
 
-export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens = false }: ChoiceModalProps) {
+export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens = false,
+  onSource = () => {}, paymentPlayer, reserveOnly = false }: ChoiceModalProps) {
   const pending = game.pendingChoice;
   const [alloc, setAlloc] = useState<Record<Element, number>>({ water: 0, air: 0, fire: 0, earth: 0 });
   const [selectedCards, setSelectedCards] = useState<number[]>([]);
   const [steps, setSteps] = useState(1);
+  const [storedPicked, setStoredPicked] = useState<string[]>([]);
 
   const choiceKey = pending ? `${pending.kind}:${pending.key}:${JSON.stringify(pending.options)}` : '';
   useEffect(() => {
     setAlloc({ water: 0, air: 0, fire: 0, earth: 0 });
     setSelectedCards([]);
     setSteps(1);
+    setStoredPicked([]);
   }, [choiceKey]);
 
   if (!pending || pending.choosingSeat !== mySeat) return null;
@@ -89,7 +98,24 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
 
   let body: React.ReactNode = null;
 
-  if (payTokens || ['energy_swap', 'energy_discard', 'element_pick', 'element_multi'].includes(kind) || options.mode === 'pay') {
+  if (pending.key === 'fairy_monolith') {
+    const monolith = chooser?.played.find((card) => card.u === options.cardUid);
+    body = <div className="ss-choice-row ss-monolith-return">
+      <div className="ss-stored-picker" aria-label="妖精石碑内的元素">
+        {ELEMENTS.flatMap((element) => Array.from({ length: monolith?.stored?.[element] ?? 0 }, (_, index) => {
+          const key = `${element}:${index}`;
+          return <button type="button" className={`ss-slot${storedPicked.includes(key) ? ' ss-slot-selected' : ''}`}
+            key={key} aria-label={`石碑内${ELEMENT_NAME[element]}元素 ${index + 1}`} aria-pressed={storedPicked.includes(key)}
+            onClick={() => setStoredPicked((picked) => picked.includes(key) ? picked.filter((item) => item !== key) : [...picked, key])}>
+            <img src={elementArt(element)} alt="" />
+          </button>;
+        }))}
+      </div>
+      <button type="button" className="ss-button ss-button-primary" disabled={!storedPicked.length}
+        onClick={() => submit(Object.fromEntries(ELEMENTS.map((element) =>
+          [element, storedPicked.filter((key) => key.startsWith(element + ':')).length])))}>确认取回</button>
+    </div>;
+  } else if (payTokens || ['energy_swap', 'energy_discard', 'element_pick', 'element_multi'].includes(kind) || options.mode === 'pay') {
     const discarding = kind === 'energy_swap' || kind === 'energy_discard';
     const mirror = pending.key === 'mirror_of_seasons';
     const required = kind === 'energy_swap' ? Number(options.discardAmount ?? Number(options.pool) - Number(options.total))
@@ -99,7 +125,8 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
     const counts = Object.fromEntries(ELEMENTS.map((element) =>
       [element, paidSources.filter((source) => source.element === element).length]));
     body = <div className="ss-choice-row">
-      <ElementRow counts={counts} size="sm" />
+      {(paymentPlayer ?? chooser) && <ReserveBank player={(paymentPlayer ?? chooser)!}
+        selected={paidSources} paying compact onSelect={onSource} reserveOnly={reserveOnly} />}
       <span>{discarding ? '弃置' : '已选'} {paidSources.length}{Number.isFinite(maximum) ? ` / ${required}` : ''}</span>
       <button type="button" className="ss-button ss-button-primary" disabled={paidSources.length < required || paidSources.length > maximum}
         onClick={() => submit(kind === 'energy_swap' ? { discard: counts, paidSources }
@@ -113,31 +140,7 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
   } else if (kind === 'element_alloc') {
     body = (
       <div className="ss-alloc">
-        {ELEMENTS.map((element) => {
-          const cap = maxPerElement[element] ?? amount;
-          return (
-            <div className="ss-alloc-row" key={element}>
-              <ElementPips element={element} count={cap} size="sm" showEmpty />
-              <button
-                type="button"
-                className="ss-button"
-                disabled={alloc[element] <= 0}
-                onClick={() => setAlloc((current) => ({ ...current, [element]: current[element] - 1 }))}
-              >
-                −
-              </button>
-              <ElementPips element={element} count={alloc[element]} size="sm" showEmpty />
-              <button
-                type="button"
-                className="ss-button"
-                disabled={alloc[element] >= cap || allocTotal >= amount}
-                onClick={() => setAlloc((current) => ({ ...current, [element]: current[element] + 1 }))}
-              >
-                ＋
-              </button>
-            </div>
-          );
-        })}
+        <ElementAllocation value={alloc} onChange={setAlloc} amount={amount} caps={maxPerElement} />
         <p className="ss-muted">
           共 {allocTotal} / {amount}
           {allowPartial ? '（可以少选）' : ''}
@@ -157,11 +160,12 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
       kind === 'sacrifice_cards'
         ? options.source === 'hand_or_play'
           ? [...(chooser?.played ?? []), ...(chooser?.hand ?? [])].filter(
-              (card) => CARD_BY_ID.get(card.printedId ?? card.i)?.type === 'familiar',
+              (card) => CARD_BY_ID.get(card.printedId ?? card.i)?.type === 'familiar' ||
+                (card.i === 63 && !card.lockedBy && chooser?.played.some((item) => item.u === card.u)),
             )
           : (chooser?.played ?? []).filter((card) => !options.cageResolution || card.u !== options.summonedUid)
         : kind === 'card_pick' && options.purpose === 'discard'
-          ? (chooser?.hand ?? [])
+          ? cards.length ? cards : (chooser?.hand ?? [])
           : cards;
     const orderOnly = kind === 'card_list' && options.orderOnly === true;
     const ordered = orderOnly ? selectedCards : [];
@@ -208,7 +212,16 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
             })}
           </div>
         )}
-        {pool.map((card) => (
+        {pending.key === 'arus_mimicry' ? [
+          { title: '弃置手牌', cards: pool.filter((card) => chooser?.hand?.some((item) => item.u === card.u)) },
+          { title: '牺牲场牌', cards: pool.filter((card) => chooser?.played.some((item) => item.u === card.u)) },
+        ].map((group) => <section className="ss-choice-card-group" key={group.title} aria-label={group.title}>
+          <h4>{group.title} · {group.cards.length}</h4>
+          <div className="ss-choice-card-group-list">
+            {group.cards.map((card) => <ChoiceCardButton key={card.u} card={card}
+              selected={selectedCards.includes(card.u)} onClick={() => toggleCard(card.u)} />)}
+          </div>
+        </section>) : pool.map((card) => (
           <ChoiceCardButton
             key={card.u}
             card={card}
@@ -255,7 +268,13 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
     const branches = Array.isArray(options.branches)
       ? (options.branches as { id: string; label?: string; enabled?: boolean }[])
       : [];
-    body = (
+    const elemental = branches.length > 0 && branches.every((branch) => ELEMENTS.includes(branch.id as Element));
+    body = elemental ? <div className="ss-alloc">
+      <ElementAllocation value={alloc} onChange={setAlloc} amount={1}
+        allowed={branches.filter((branch) => branch.enabled !== false).map((branch) => branch.id as Element)} />
+      <button type="button" className="ss-button ss-button-primary" disabled={allocTotal !== 1}
+        onClick={() => submit({ id: ELEMENTS.find((element) => alloc[element] === 1) })}>{label}</button>
+    </div> : (
       <div className="ss-choice-row">
         {cards.length > 0 && <div className="ss-choice-preview">{cards.map((card) => <TableCard key={card.u} card={card} />)}</div>}
         {branches.map((branch) => (

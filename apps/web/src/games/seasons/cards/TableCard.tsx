@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import type { SeasonsCardView } from '@bgx/protocol/games/seasons';
-import { cardArt, elementArt } from '../art';
+import { cardArt, elementArt, markerArt } from '../art';
 import { CARD_COPY } from '../card-copy';
 
 type Inspect = (id: number, anchor: { x: number; y: number }) => void;
@@ -53,6 +53,15 @@ export function TableCard({ card, onClick, selected = false, disabled = false, l
       {card.copyOf && <span className="ss-card-hint">复制：{CARD_COPY[card.i]?.nameZh}</span>}
       {label && <span className="ss-card-hint">{label}</span>}
       {card.used && <span className="ss-card-used">已激活</span>}
+      {(card.lockedBy || !!card.ravenTokens) && <span className="ss-card-tokens">
+        {card.lockedBy && <img src={markerArt('user-deadbolt')} alt="钢锁标记" title="钢锁标记" />}
+        {Array.from({ length: card.ravenTokens ?? 0 }, (_, index) =>
+          <img key={index} src={markerArt('user-raven-copy')} alt="乌鸦复制标记" title="乌鸦复制标记" />)}
+      </span>}
+      {!!card.jewelElements?.length && <span className="ss-card-jewels" aria-label="珠宝已封存元素">
+        {card.jewelElements.map((element, index) => <img key={index} src={elementArt(element)}
+          alt={{ water: '水', earth: '土', fire: '火', air: '风' }[element]} />)}
+      </span>}
       {card.stored && <span className="ss-card-reserve">{Object.entries(card.stored).flatMap(([element, count]) =>
         Array.from({ length: count ?? 0 }, (_, index) =>
           <img key={`${element}-${index}`} src={elementArt(element as 'water')} alt={element} />))}</span>}

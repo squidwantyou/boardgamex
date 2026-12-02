@@ -1,0 +1,419 @@
+{
+  "scope": "In-memory probes against freshly compiled local code; no runtime or production state is changed.",
+  "counts": {
+    "mismatch": 0,
+    "consistent": 35,
+    "needs_ruling": 0,
+    "error": 0
+  },
+  "results": [
+    {
+      "id": "A01_tree_permission",
+      "expected": {
+        "crystals": 20,
+        "canTransmute": true
+      },
+      "actual": {
+        "crystals": 20,
+        "canTransmute": true
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A02_tree_second_ability",
+      "expected": {
+        "accepted": false
+      },
+      "actual": {
+        "accepted": false
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A03_orb_second_ability",
+      "expected": {
+        "accepted": false
+      },
+      "actual": {
+        "accepted": false
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A04_balance_purse",
+      "expected": {
+        "gain": 12
+      },
+      "actual": {
+        "gain": 12
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A05_life_purse_and_water_amulet",
+      "expected": {
+        "amount": 2,
+        "gain": 10,
+        "storedWater": 3
+      },
+      "actual": {
+        "amount": 2,
+        "gain": 10,
+        "storedWater": 3
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A06_ancient_purse",
+      "expected": {
+        "gain": 10
+      },
+      "actual": {
+        "gain": 10
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A07_water_amulet_chest",
+      "expected": {
+        "gain": 0
+      },
+      "actual": {
+        "gain": 0
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A08_water_amulet_beggar",
+      "expected": {
+        "pending": "beggars_horn"
+      },
+      "actual": {
+        "pending": "beggars_horn"
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A09_air_elemental_water_amulet",
+      "expected": {
+        "reserveAir": 2,
+        "storedWater": 3
+      },
+      "actual": {
+        "reserveAir": 2,
+        "storedWater": 3
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A10_lewis_water_amulet",
+      "expected": {
+        "water": 0,
+        "fire": 2
+      },
+      "actual": {
+        "water": 0,
+        "fire": 2
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A11_lantern_water_amulet",
+      "expected": {
+        "effectPoints": 6
+      },
+      "actual": {
+        "effectPoints": 6
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A12_horn_water_amulet",
+      "expected": {
+        "pending": "horn_of_plenty"
+      },
+      "actual": {
+        "pending": "horn_of_plenty"
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A13_free_elemental_amulet",
+      "expected": {
+        "gain": 5,
+        "gauge": 13,
+        "drawn": 1,
+        "pending": "elemental_amulet_water"
+      },
+      "actual": {
+        "gain": 5,
+        "gauge": 13,
+        "drawn": 1,
+        "pending": "elemental_amulet_water"
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A14_dragonsoul_other_copy",
+      "expected": {
+        "accepted": false
+      },
+      "actual": {
+        "accepted": false
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A15_twist_discard",
+      "expected": {
+        "discardedUid": 7003
+      },
+      "actual": {
+        "discardedUid": 7003,
+        "drafted": [
+          7001
+        ]
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A16_replica_return",
+      "expected": {
+        "inHand": false
+      },
+      "actual": {
+        "inHand": false
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A17_shield_throne",
+      "expected": {
+        "offeredShield": true
+      },
+      "actual": {
+        "offeredShield": true,
+        "key": "throne_of_renewal",
+        "options": [
+          22,
+          63
+        ]
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A18_otus_second_pool",
+      "expected": {
+        "count": 4,
+        "retainedFirst": true
+      },
+      "actual": {
+        "count": 4,
+        "retainedFirst": true
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "Q01_otus_sacrifice_is_not_removal_from_game",
+      "expected": {
+        "pool": 2
+      },
+      "actual": {
+        "pool": 2,
+        "otusInPlay": false
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A20_transmuter_wrong_source",
+      "expected": {
+        "gain": 2
+      },
+      "actual": {
+        "gain": 2
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A21_raven_divine_one_free_slot",
+      "expected": {
+        "drawCount": 4,
+        "pending": "divine_chalice"
+      },
+      "actual": {
+        "drawCount": 4,
+        "pending": "divine_chalice"
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A22_raven_dragon_lock",
+      "expected": {
+        "accepted": false
+      },
+      "actual": {
+        "accepted": false
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A23_fortune_elemental_amulet",
+      "expected": {
+        "paidCount": 1,
+        "gain": 5,
+        "gauge": 13
+      },
+      "actual": {
+        "paidCount": 1,
+        "gain": 5,
+        "gauge": 13
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A24_orb_amulet_payment_availability",
+      "expected": {
+        "canSummon": true
+      },
+      "actual": {
+        "canSummon": true
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A25_replica_normal_summon",
+      "expected": {
+        "accepted": false
+      },
+      "actual": {
+        "accepted": false
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A26_demon_draw_turn_order",
+      "expected": {
+        "recipients": [
+          3,
+          0,
+          1
+        ]
+      },
+      "actual": {
+        "recipients": [
+          3,
+          0,
+          1
+        ]
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A27_steadfast_ignored_crystal_die_transmuter",
+      "expected": {
+        "accepted": false
+      },
+      "actual": {
+        "accepted": false
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A28_shield_throne_submission",
+      "expected": {
+        "accepted": true
+      },
+      "actual": {
+        "accepted": true
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A29_resurrection_self_excluded",
+      "expected": {
+        "includesSelf": false
+      },
+      "actual": {
+        "includesSelf": false,
+        "discardTop": 61
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A30_servant_draw_turn_order",
+      "expected": {
+        "recipients": [
+          2,
+          3,
+          0,
+          1
+        ]
+      },
+      "actual": {
+        "recipients": [
+          2,
+          3,
+          0,
+          1
+        ]
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A31_tangleweed_optional_with_target",
+      "expected": {
+        "accepted": false
+      },
+      "actual": {
+        "accepted": false
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A32_otus_end_discard",
+      "expected": {
+        "pool": 0,
+        "discarded": 2
+      },
+      "actual": {
+        "pool": 0,
+        "discarded": 2
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A33_twist_not_a_playable_power_card",
+      "expected": {
+        "accepted": false
+      },
+      "actual": {
+        "accepted": false
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "A34_twist_encountered_during_tournament",
+      "expected": {
+        "drawn": [
+          22
+        ]
+      },
+      "actual": {
+        "drawn": [
+          22
+        ]
+      },
+      "status": "consistent"
+    },
+    {
+      "id": "Q02_crown_public_reveal",
+      "expected": {
+        "cardNamePublic": true
+      },
+      "actual": {
+        "cardNamePublic": true
+      },
+      "status": "consistent"
+    }
+  ]
+}

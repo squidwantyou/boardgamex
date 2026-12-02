@@ -6,6 +6,7 @@ import {
   type CSSProperties,
 } from 'react';
 import { CARD_BY_ID } from '@bgx/protocol/games/seasons-cards-all';
+import { Undo2 } from 'lucide-react';
 import {
   ELEMENTS,
   type Element,
@@ -15,6 +16,7 @@ import {
   type SeasonsElementSource,
   type SeasonsGameView,
   type SeasonsPlayerView,
+  type SeasonsPlayerScore,
 } from '@bgx/protocol/games/seasons';
 import type { GamePanelProps } from '../types';
 import { cardArt, cardFullArt, dieArt, elementArt, starArt, tableArt } from './art';
@@ -23,13 +25,16 @@ import { ChoiceModal } from './ChoiceModal';
 import { TableCard, CardInspection } from './cards/TableCard';
 import { InspectionDetail } from './cards/InspectionDetail';
 import { ReserveBank } from './ReserveBank';
+import { ElementAllocation } from './ElementAllocation';
+import { DiceReference } from './DiceReference';
 import { LogPanel } from './LogPanel';
 import { FeedbackDialog } from '../../components/FeedbackDialog';
-import { ResultScreen } from './ResultScreen';
+import { FinalScoreDialog } from './FinalScoreDialog';
 import { Glossary } from './Glossary';
 import { markerArt } from './art';
 import './styles.css';
 import './table.css';
+import './score-controls.css';
 
 const seatLabel = (seat: number) => `座位 ${seat + 1}`;
 const ELEMENT_NAME: Record<Element, string> = {
@@ -166,6 +171,8 @@ function PlayerIdentity({
   paying,
   onSource,
   reserveOnly,
+  finalScore,
+  isFirst,
 }: {
   player: SeasonsPlayerView;
   name: string;
@@ -180,24 +187,32 @@ function PlayerIdentity({
   paying: boolean;
   onSource: (source: SeasonsElementSource) => void;
   reserveOnly: boolean;
+  finalScore?: SeasonsPlayerScore;
+  isFirst: boolean;
 }) {
   const [library, setLibrary] = useState<2 | 3 | null>(null);
   const used = Math.min(MAX_BADGES, player.badgesUsed);
   const cardPoints = player.played.reduce((sum, card) => sum + (CARD_BY_ID.get(card.printedId ?? card.i)?.points ?? 0), 0);
-  const estimate = player.crystals + cardPoints - player.handCount * 5
-    - (BADGE_PENALTY[Math.min(3, player.badgesUsed)] ?? 0);
+  const crystalPoints = player.crystals + (finalScore?.effectPoints ?? 0);
+  const estimate = finalScore?.score ?? (player.crystals + cardPoints - player.handCount * 5
+    - (BADGE_PENALTY[Math.min(3, player.badgesUsed)] ?? 0));
   const count = library === 2 ? player.library2Count : library === 3 ? player.library3Count : 0;
   const cards = library === 2 ? player.library2 : library === 3 ? player.library3 : null;
   const badges = tableArt('bonuses');
+  useEffect(() => {
+    if (library !== null && count === 0) setLibrary(null);
+  }, [library, count]);
 
   return (
     <section className={`ss-identity${isMe ? ' ss-identity-me' : ''}`}>
-      <span className="ss-identity-crystal">◈ {player.crystals}</span>
+      <span className="ss-identity-crystal" title={`水晶分 ${crystalPoints}`}>
+        <img src={markerArt('score-crystal')} alt="" /><b>{crystalPoints}</b></span>
+      <span className="ss-identity-total" title={`总分 ${estimate} = 水晶 ${crystalPoints} + 牌面分 ${cardPoints} - 手牌 ${player.handCount}×5 - 徽章 ${BADGE_PENALTY[Math.min(3, player.badgesUsed)] ?? 0}`}>（{estimate}）</span>
       <span
         className="ss-identity-points"
-        title={`估算分 ${estimate} = 水晶 ${player.crystals} + 卡面分 ${cardPoints} − 手牌 ${player.handCount}×5 − 徽章 ${BADGE_PENALTY[Math.min(3, player.badgesUsed)] ?? 0}`}
+        title={`牌面分 ${cardPoints}`}
       >
-        {estimate}
+        <img src={markerArt('score-card')} alt="" /><b>{cardPoints}</b>
       </span>
       <span className="ss-avatar" aria-hidden>{name.slice(0, 1)}</span>
       <b className="ss-identity-name" title={name}>{name}</b>
@@ -211,16 +226,17 @@ function PlayerIdentity({
           );
         })}
       </span>
-      <ReserveBank player={player} selected={payment} paying={paying} onSelect={onSource} reserveOnly={reserveOnly} />
+      <ReserveBank player={player} selected={[]} paying={false} onSelect={() => {}} />
+      {isFirst && <img className="ss-first-player" src={markerArt('first-player')} alt="本轮一号位玩家" title="本轮一号位玩家" />}
       <div className="ss-badge-grid" aria-label="徽章行动">
         {[1, 2, 3, 4].map((type) => (
           <button
             key={type}
             type="button"
             className={`ss-badge${used >= MAX_BADGES ? ' ss-badge-used' : ''}${
-              isMe && (canAct || (type === 4 && drawUpgrade)) && used < MAX_BADGES ? ' ss-badge-ready' : ''
+              isMe && (type === 4 ? drawUpgrade : canAct) && used < MAX_BADGES ? ' ss-badge-ready' : ''
             }`}
-            disabled={!isMe || (!canAct && !(type === 4 && drawUpgrade)) || used >= MAX_BADGES}
+            disabled={!isMe || !(type === 4 ? drawUpgrade : canAct) || used >= MAX_BADGES}
             title={`${BADGE_LABEL[type as BadgeType]}${used >= MAX_BADGES ? '（已用完）' : ''}`}
             aria-label={BADGE_LABEL[type as BadgeType]}
             onClick={() => onBadge(type as BadgeType)}
@@ -232,7 +248,7 @@ function PlayerIdentity({
         ))}
       </div>
       <div className="ss-year-pips">
-        {[2, 3].map((year) => (
+        {[2, 3].filter((year) => (year === 2 ? player.library2Count : player.library3Count) > 0).map((year) => (
           <button
             key={year}
             type="button"
@@ -246,7 +262,7 @@ function PlayerIdentity({
           </button>
         ))}
       </div>
-      {library !== null && (
+      {library !== null && count > 0 && (
         <div className="ss-year-overlay">
           <header>
             <b>第 {library} 年</b>
@@ -308,7 +324,9 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
     | null
   >(null);
   const [actionPayment, setActionPayment] = useState<SeasonsElementSource[]>([]);
-  const [batchPick, setBatchPick] = useState<Partial<Record<Element, number>> | null>(null);
+  const [discountedElements, setDiscountedElements] = useState<Element[]>([]);
+  const [batchPick, setBatchPick] = useState<SeasonsElementSource[] | null>(null);
+  const [batchAsEarth, setBatchAsEarth] = useState(false);
   const waitingSeat = (() => {
     if (mySeat === null) return null;
     if (game.pendingChoice) return game.pendingChoice.choosingSeat === mySeat ? null : game.pendingChoice.choosingSeat;
@@ -323,6 +341,10 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
   const [handFilter, setHandFilter] = useState('all');
   const [glossary, setGlossary] = useState(false);
   const [scores, setScores] = useState(false);
+  const [finalScores, setFinalScores] = useState(game.phase === 'ended');
+  const closeFinalScores = useCallback(() => setFinalScores(false), []);
+  useEffect(() => { setFinalScores(game.phase === 'ended'); }, [game.phase, view.matchId]);
+  const [referenceDie, setReferenceDie] = useState<SeasonsDieView | null>(null);
   const [cardSize, setCardSize] = useState<'small' | 'medium' | 'large'>(() => {
     const saved = typeof localStorage === 'undefined' ? null : localStorage.getItem('seasons-card-size');
     return saved === 'small' || saved === 'large' ? saved : 'medium';
@@ -407,7 +429,8 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
     const def = CARD_BY_ID.get(card.i);
     const cost = def ? { ...def.cost, ...def.costByPlayers?.[String(game.playerCount) as '2'] } : undefined;
     const energyCost = cost ? ELEMENTS.reduce((sum, element) => sum + cost[element], 0) : 0;
-    const hasChoice = def?.costFlexible || (energyCost > 0 && (
+    const orb = !!def && def.points < 12 && me?.played.some((item) => item.i === 93 && !item.lockedBy);
+    const hasChoice = !orb && (def?.costFlexible || (energyCost > 0 && (
       (winterStaff && (cost?.earth ?? 0) > 0) ||
       me?.played.some((item) => {
         if (item.lockedBy) return false;
@@ -417,7 +440,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
             !abilities.some((ability) => ability.kind === 'sealed_energy') &&
             ELEMENTS.some((element) => (item.stored?.[element] ?? 0) > 0 && (cost?.[element] ?? 0) > 0));
       })
-    ));
+    )));
     if (!hasChoice) {
       send({ type: otus ? 'summon-otus' : 'summon', cardUid: card.u });
       return;
@@ -435,7 +458,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
     if (next.length <= 3) setOrganizePicked(next);
   };
   const badgeAction = (type: BadgeType, dieId?: number) => {
-    if (!canPlay && !(type === 4 && game.pendingChoice?.key === 'die_draw' && isMyPendingChoice)) return;
+    if (type === 4 ? !(game.pendingChoice?.key === 'die_draw_bonus' && isMyPendingChoice) : !canPlay) return;
     if (type === 3) {
       send({ type: 'use-badge', badgeType: type });
       return;
@@ -469,7 +492,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
       }
       if (pending.kind === 'element_multi') {
         const amount = Number(pending.options.amount ?? 0);
-        return { amount, maxAmount: amount, maxPerType: amount, kind: 'any', title: '', hint: '' };
+        return { amount, maxAmount: amount, maxPerType: amount, reserveOnly: true, kind: 'any', title: '', hint: '' };
       }
       if (pending.key === 'mirror_of_seasons' && pending.options.step !== 'target') {
         return { amount: 1, maxAmount: me.crystals, maxPerType: me.crystals,
@@ -483,7 +506,8 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
       const flex = game.pendingChoice.options.flexible as { maxPerType: number } | undefined;
       return { amount, maxAmount: Number(game.pendingChoice.options.maxAmount ?? amount),
         maxPerType: flex?.maxPerType ?? amount,
-        reserveOnly: game.pendingChoice.options.reserveOnly === true,
+        reserveOnly: game.pendingChoice.options.reserveOnly === true ||
+          ['fairy_monolith_store', 'chalice_of_eternity_store'].includes(game.pendingChoice.key),
         perType: game.pendingChoice.options.maxPerElement as Partial<Record<Element, number>> | undefined,
         earthWild: winterStaff && game.pendingChoice.key === 'raven_payment',
         kind: game.pendingChoice.kind === 'element_pick' && !(winterStaff &&
@@ -566,7 +590,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
     if (
       actionPayment.length < paymentRequirement.maxAmount &&
       (paymentRequirement.kind !== 'same' || !actionPayment.length || source.element === actionPayment[0]!.element) &&
-      (!['horn_of_plenty', 'fairy_monolith_store', 'chalice_of_eternity_store'].includes(game.pendingChoice?.key ?? '') || source.source === 'reserve') &&
+      (!['fairy_monolith_store', 'chalice_of_eternity_store'].includes(game.pendingChoice?.key ?? '') || source.source === 'reserve') &&
       (game.pendingChoice?.kind === 'energy_swap' ||
         sourceCount(me, source.element, actionPayment, source.cardUid ?? 0) > 0) &&
       (paymentRequirement.earthWild && paymentRequirement.perType
@@ -591,6 +615,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
     setAbilityCard(null);
     setActionPayment([]);
     setActionReceived([]);
+    setDiscountedElements([]);
   };
   const confirmAction = () => {
     if (!actionStage) return;
@@ -611,7 +636,10 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
         type: actionStage.otus ? 'summon-otus' : 'summon',
         cardUid: actionStage.card.u,
         ...(def?.costFlexible
-          ? { paidSources: actionPayment }
+          ? { paidSources: actionPayment, paidElements: [...new Set([
+              ...actionPayment.map((source) => source.element),
+              ...discountedElements.filter((element) => !actionPayment.some((source) => source.element === element)),
+            ])] }
           : actionPayment.length > 0
             ? { paidSources: actionPayment }
             : {}),
@@ -648,13 +676,14 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
     JSON.stringify(game.pendingChoice?.options)]);
   useEffect(() => {
     setDraftKeep(null);
-    if (game.pendingChoice?.key !== 'die_draw') {
+    if (game.pendingChoice?.key !== 'die_draw' || game.pendingChoice.choosingSeat !== mySeat) {
       setDrawDecision(null);
       return;
     }
     const cards = Array.isArray(game.pendingChoice.options.cards)
       ? (game.pendingChoice.options.cards as SeasonsCardView[])
       : [];
+    if (cards.length === 1) setDraftKeep(cards[0]);
     setDrawDecision({
       cards,
       keep: typeof game.pendingChoice.options.keep === 'number'
@@ -662,7 +691,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
         : 1,
       titled: game.pendingChoice.options.title as string,
     });
-  }, [game.pendingChoice]);
+  }, [game.pendingChoice, mySeat]);
   useEffect(() => {
     if (!detailOpen) return;
     const close = (event: KeyboardEvent) => {
@@ -708,16 +737,33 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
     width: `${(yearMarker.size / 400) * 100}%`,
   };
   const myReserve = me ? energySlots(me) : [];
+  const flexDiscount = actionStage?.kind === 'summon' && CARD_BY_ID.get(actionStage.card.i)?.costFlexible && me
+    ? me.played.reduce((sum, card) => sum + (card.lockedBy ? 0 : CARD_BY_ID.get(card.i)?.effect?.abilities
+      ?.filter((ability) => ability.kind === 'cost_reduction').reduce((n, ability) => n + (ability.amount ?? 0), 0) ?? 0), 0) : 0;
+  const effectiveDiscounts = discountedElements.filter((element) => !actionPayment.some((source) => source.element === element));
   const actionReady =
     !!actionStage &&
     !!paymentRequirement &&
     actionPayment.length >= paymentRequirement.amount &&
+    effectiveDiscounts.length <= flexDiscount && actionPayment.length + effectiveDiscounts.length <= 4 &&
     (actionStage.kind !== 'badge' || actionStage.type !== 1 || actionReceived.length === 2);
+  const paymentPlayer = me && game.pendingChoice?.kind === 'energy_swap' && isMyPendingChoice
+    ? { ...me, energies: Object.fromEntries(ELEMENTS.map((element) =>
+      [element, Number((game.pendingChoice!.options.current as Partial<Record<Element, number>>)?.[element] ?? me.energies[element]) +
+        Number((game.pendingChoice!.options.incoming as Partial<Record<Element, number>>)?.[element] ?? 0)])) as Record<Element, number> }
+    : me;
+  const batchBonus = me ? me.transmuteBonus + me.played.reduce((sum, card) => sum +
+    (card.lockedBy ? 0 : CARD_BY_ID.get(card.i)?.effect?.abilities?.filter((ability) =>
+      ability.kind === 'transmute_bonus').reduce((n, ability) => n + (ability.amount ?? 0), 0) ?? 0), 0) : 0;
+  const batchValue = (element: Element) => (game.transmuteValues.find((item) =>
+    item.element === (winterStaff && batchAsEarth ? 'earth' : element))?.value ?? 0) + batchBonus;
 
   const actionBar = (<div className="ss-opbar">
             {actionStage && paymentRequirement ? (
               <>
                 <b className="ss-op-prompt">{paymentRequirement.title}</b>
+                {me && <ReserveBank player={me} selected={actionPayment} paying compact
+                  onSelect={toggleActionPayment} reserveOnly={!!paymentRequirement.reserveOnly} />}
                 <span className="ss-op-label">
                   已选 {actionPayment.length} / {paymentRequirement.amount}
                 </span>
@@ -729,29 +775,26 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                     alt={ELEMENT_NAME[source.element]}
                   />
                 ))}
+                {flexDiscount > 0 && <div className="ss-choice-row" role="group" aria-label="元素护符减免元素">
+                  <span className="ss-op-label">减免元素</span>
+                  {ELEMENTS.map((element) => <label key={element} className="ss-choice-row">
+                    <input type="checkbox" aria-label={`减免${ELEMENT_NAME[element]}元素`}
+                      checked={effectiveDiscounts.includes(element)}
+                      disabled={actionPayment.some((source) => source.element === element) ||
+                        (!effectiveDiscounts.includes(element) && (effectiveDiscounts.length >= flexDiscount ||
+                          actionPayment.length + effectiveDiscounts.length >= 4))}
+                      onChange={(event) => setDiscountedElements((current) => event.target.checked
+                        ? [...current, element] : current.filter((item) => item !== element))} />
+                    <img className="ss-op-element" src={elementArt(element)} alt={ELEMENT_NAME[element]} />
+                  </label>)}
+                </div>}
                 {actionStage.kind === 'badge' && actionStage.type === 1 && (
                   <>
                     <span className="ss-op-label">获得</span>
-                    {[0, 1].map((index) =>
-                      actionReceived[index] ? (
-                        <span className="ss-op-action" key={`received-${index}`}>
-                          <img src={elementArt(actionReceived[index]!)} alt={ELEMENT_NAME[actionReceived[index]!]} />
-                        </span>
-                      ) : (
-                        <span className="ss-op-placeholder" key={`received-${index}`}>＋</span>
-                      ),
-                    )}
-                    {ELEMENTS.map((element) => (
-                      <button
-                        type="button"
-                        className="ss-op-action"
-                        key={`receive-${element}`}
-                        aria-label={`获得${ELEMENT_NAME[element]}元素`}
-                        onClick={() => toggleActionReceived(element)}
-                      >
-                        <img src={elementArt(element)} alt="" />
-                      </button>
-                    ))}
+                    <ElementAllocation amount={2} value={Object.fromEntries(ELEMENTS.map((element) =>
+                      [element, actionReceived.filter((item) => item === element).length]))}
+                      onChange={(alloc) => setActionReceived(ELEMENTS.flatMap((element) =>
+                        Array.from({ length: alloc[element] }, () => element)))} />
                   </>
                 )}
                 <button
@@ -773,51 +816,33 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
              ) : game.pendingChoice?.choosingSeat === mySeat ? (
               game.pendingChoice.key === 'die_draw'
                 ? <b className="ss-op-prompt">骰面抽牌</b>
-                 : <ChoiceModal game={game} mySeat={mySeat!} onSend={send}
-                     paidSources={actionPayment} payTokens={!!paymentRequirement} />
+                  : <ChoiceModal key={`${game.pendingChoice.kind}:${game.pendingChoice.key}:${JSON.stringify(game.pendingChoice.options)}`}
+                      game={game} mySeat={mySeat!} onSend={send}
+                     paidSources={actionPayment} payTokens={!!paymentRequirement}
+                     onSource={toggleActionPayment} paymentPlayer={paymentPlayer ?? undefined}
+                     reserveOnly={!!paymentRequirement?.reserveOnly} />
             ) : game.phase === 'play' ? (
               <>
                 {batchPick && me && (
                   <div className="ss-batch-mask">
                   <div className="ss-batch-panel" role="dialog" aria-label="晶化能量">
-                    <h4>晶化能量 <small>本季每 1 个元素的水晶数见下方</small></h4>
-                    {ELEMENTS.map((element) => {
-                      // 卡上（护符/魔典）可用的能量也算进可晶化数量；贪吃锅的封印能量不可用。
-                      const cardStored = me.played.reduce((sum, card) => {
-                        const sealed = CARD_BY_ID.get(card.i)?.effect?.abilities
-                          ?.some((ability) => ability.kind === 'sealed_energy');
-                        return sum + (sealed ? 0 : (card.stored?.[element] ?? 0));
-                      }, 0);
-                      const max = (me.energies?.[element] ?? 0) + cardStored;
-                      const value = game.transmuteValues.find((item) => item.element === element)?.value ?? 0;
-                      const count = batchPick[element] ?? 0;
-                      return (
-                        <span className="ss-batch-item" key={element}>
-                          <button type="button" className="ss-batch-step" aria-label={`减少${ELEMENT_NAME[element]}`}
-                            disabled={count === 0} onClick={() => setBatchPick({ ...batchPick, [element]: count - 1 })}>−</button>
-                          <span className="ss-batch-count">
-                            <img src={elementArt(element)} alt={ELEMENT_NAME[element]} />{count}
-                          </span>
-                          <button type="button" className="ss-batch-step" aria-label={`增加${ELEMENT_NAME[element]}`}
-                            disabled={count >= max} onClick={() => setBatchPick({ ...batchPick, [element]: count + 1 })}>＋</button>
-                          <small>{ELEMENT_NAME[element]} ×{value}</small>
-                          <em className="ss-batch-sub">{count * value} 水晶</em>
-                        </span>
-                      );
-                    })}
+                    <h4>晶化能量</h4>
+                    <ReserveBank player={me} selected={batchPick} paying compact onSelect={(source) =>
+                      setBatchPick(batchPick.some((item) => sourceKey(item) === sourceKey(source))
+                        ? batchPick.filter((item) => sourceKey(item) !== sourceKey(source)) : [...batchPick, source])} />
+                    {winterStaff && <label><input type="checkbox" checked={batchAsEarth}
+                      onChange={(event) => setBatchAsEarth(event.target.checked)} />视为土元素</label>}
                     <b className="ss-batch-total">
-                      共 {ELEMENTS.reduce((sum, element) => {
-                        const value = game.transmuteValues.find((item) => item.element === element)?.value ?? 0;
-                        return sum + (batchPick[element] ?? 0) * value;
-                      }, 0)} 水晶
+                      共 {me.played.some((card) => card.i === 88 && !card.lockedBy) ? 0 :
+                        batchPick.reduce((sum, source) => sum + batchValue(source.element), 0)} 水晶
                     </b>
                     <button type="button" className="ss-op-action ss-op-primary"
-                      disabled={!ELEMENTS.some((element) => (batchPick[element] ?? 0) > 0)}
+                      disabled={!batchPick.length}
                       onClick={() => {
-                        const elements = ELEMENTS
-                          .filter((element) => (batchPick[element] ?? 0) > 0)
-                          .map((element) => ({ element, count: batchPick[element]! }));
-                        send({ type: 'transmute-batch', elements });
+                        const elements = ELEMENTS.map((element) => ({ element,
+                          count: batchPick.filter((source) => (winterStaff && batchAsEarth ? 'earth' : source.element) === element).length }))
+                          .filter((entry) => entry.count > 0);
+                        send({ type: 'transmute-batch', elements, paidSources: batchPick });
                         setBatchPick(null);
                       }}>确认晶化</button>
                     <button type="button" className="ss-op-action" onClick={() => setBatchPick(null)}>取消</button>
@@ -830,18 +855,10 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                   </span>
                 )}
                 {me?.canTransmute && <button type="button" className="ss-op-action" disabled={!canPlay}
-                  onClick={() => setBatchPick({})}>晶化</button>}
+                  onClick={() => { setBatchPick([]); setBatchAsEarth(false); }}>晶化</button>}
                 {me?.canTransmute && <span className="ss-transmute-rates">{game.transmuteValues.map(({ element, value }) =>
                   <span key={element}><img src={elementArt(element)} alt={ELEMENT_NAME[element]} />{value}</span>)}</span>}
                 {me?.canTransmute && <span className="ss-op-divider" />}
-                <button
-                  type="button"
-                  className="ss-op-action ss-op-primary"
-                  disabled={!canPlay}
-                  onClick={() => send({ type: 'end-turn' })}
-                >
-                  结束回合
-                </button>
               </>
             ) : (
               <b>
@@ -854,6 +871,16 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                       : ''}
               </b>
             )}
+            {game.phase === 'play' && <>
+              <button type="button" className="ss-op-action ss-op-primary" disabled={!canPlay}
+                onClick={() => send({ type: 'end-turn' })}>结束回合</button>
+              <button type="button" className="ss-op-action ss-undo" disabled={!game.canUndo || disabled}
+                title="撤回上一步主动操作" onClick={() => {
+                  setActionStage(null); setActionPayment([]); setActionReceived([]);
+                  setAbilityCard(null); setBatchPick(null); setDraftKeep(null);
+                  send({ type: 'undo' });
+                }}><Undo2 size={16} />撤回</button>
+            </>}
           </div>);
   return (
     <CardInspection inspect={(id, anchor) => inspect({ i: id, u: -id }, anchor.x, anchor.y)}>
@@ -884,7 +911,10 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
             </section>
             <section className="ss-center">
               <div className="ss-table-status"><strong>四季物语</strong>
-                <span>{game.phase === 'play' ? `第 ${game.year} 年 · ${game.season?.name ?? ''}` : game.phase === 'draft' ? '轮抽' : '组牌'}</span>
+                <span>{game.phase === 'ended' ? '对局结束' : game.phase === 'play'
+                  ? `第 ${game.year} 年 · ${game.season?.name ?? ''}` : game.phase === 'draft' ? '轮抽' : '组牌'}</span>
+                {game.phase === 'ended' && game.result && <button type="button"
+                  className="ss-op-action" onClick={() => setFinalScores(true)}>终局结算</button>}
                 <span>牌堆 {game.deckCount}</span>
                 <span>弃牌 {game.discardCount}</span>
                 {game.myTurn ? (
@@ -927,8 +957,8 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                   ))}
                 </span>
               </div>
-              <section className="ss-dice-panel" aria-label={game.phase === 'play' ? '季节骰' : '轮抽候选'}>
-                {game.phase === 'play' ? (
+              <section className="ss-dice-panel" aria-label={game.phase === 'play' || game.phase === 'ended' ? '季节骰' : '轮抽候选'}>
+                {game.phase === 'play' || game.phase === 'ended' ? (
                   game.dice.map((die, index) => {
                     const art = dieArt(die.letter, die.id, die.face);
                     const pickable = canPickDie && die.pickedBy === null;
@@ -937,8 +967,9 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                         type="button"
                         key={die.id}
                         className={`ss-die ss-die-${die.letter}${die.pickedBy !== null ? ' ss-die-picked' : ''}`}
-                        disabled={!pickable}
-                        onClick={() => send({ type: 'draft-dice', dieIndex: index })}
+                        aria-disabled={!pickable}
+                        onClick={() => pickable && send({ type: 'draft-dice', dieIndex: index })}
+                        onContextMenu={(event) => { event.preventDefault(); setReferenceDie(die); }}
                         aria-label={
                           die.rewards.summon
                             ? '召唤等级 +1 骰子'
@@ -993,7 +1024,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                 )}
               </section>
 
-              {(game.otusPool?.length ?? 0) > 0 && <div className="ss-otus-pool" aria-label="猫头鹰贤者中央牌">
+              {(game.otusPool?.length ?? 0) > 0 && <div className="ss-otus-pool" aria-label="猫头鹰的神谕中央牌">
                 {game.otusPool!.map((card) => <TableCard key={card.u} card={card}
                   disabled={!canPlay || (game.otusUsedThisRound?.[mySeat!] ?? 0) > 0}
                   onClick={() => summon(card, true)} />)}
@@ -1090,9 +1121,9 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                         setDraftKeep(null);
                       }}
                     >
-                      {drawDecision?.keep === 1 ? '保留此牌' : '保留所选'}
+                      保留
                     </button>
-                    {game.pendingChoice?.key === 'die_draw' && (
+                    {game.pendingChoice?.key === 'die_draw' && !game.pendingChoice.options.mandatoryKeep && (
                       <button
                         type="button"
                         className="ss-op-action"
@@ -1103,7 +1134,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                           send({ type: 'resolve-choice', choice: [] });
                         }}
                       >
-                        全部弃置
+                        弃置
                       </button>
                     )}
                   </div>
@@ -1119,15 +1150,13 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                 key={player.seat}
               >
                 <PlayerIdentity
-                  player={player.seat === mySeat && game.pendingChoice?.kind === 'energy_swap' && isMyPendingChoice
-                    ? { ...player, energies: Object.fromEntries(ELEMENTS.map((element) =>
-                      [element, Number((game.pendingChoice!.options.current as Partial<Record<Element, number>>)?.[element] ?? player.energies[element]) +
-                        Number((game.pendingChoice!.options.incoming as Partial<Record<Element, number>>)?.[element] ?? 0)])) as Record<Element, number> }
-                    : player}
+                  player={player}
+                  finalScore={game.result?.players.find((score) => score.seat === player.seat)}
                   name={playerName(view, player.seat)}
                   isMe={player.seat === mySeat}
+                  isFirst={game.startPlayer === player.seat}
                    canAct={player.seat === mySeat && canPlay}
-                    drawUpgrade={player.seat === mySeat && game.pendingChoice?.key === 'die_draw' && isMyPendingChoice &&
+                    drawUpgrade={player.seat === mySeat && game.pendingChoice?.key === 'die_draw_bonus' && isMyPendingChoice &&
                       game.dice.some((die) => die.pickedBy === mySeat && die.rewards.card)}
                   selectedDice={game.phase === 'play'
                     ? game.dice.filter((die) => die.pickedBy === player.seat)
@@ -1139,7 +1168,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                    paying={player.seat === mySeat && !!paymentRequirement}
                   onSource={toggleActionPayment}
                   reserveOnly={!!paymentRequirement?.reserveOnly ||
-                    ['horn_of_plenty', 'fairy_monolith_store', 'chalice_of_eternity_store'].includes(game.pendingChoice?.key ?? '')}
+                    ['fairy_monolith_store', 'chalice_of_eternity_store'].includes(game.pendingChoice?.key ?? '')}
                 />
                 <div className="ss-player-field">
                    {player.seat === mySeat ? actionBar : null}
@@ -1177,11 +1206,12 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
       {detailOpen && hovered && (
         <InspectionDetail cardId={hovered.i} anchor={hoverPos} onClose={closeDetail} />
       )}
-      {game.phase === 'ended' && game.result && (
-        <ResultScreen game={game} mySeat={mySeat} playerName={(seat) => playerName(view, seat)} />
+      {game.phase === 'ended' && game.result && finalScores && (
+        <FinalScoreDialog game={game} mySeat={mySeat} nameOf={(seat) => playerName(view, seat)} onClose={closeFinalScores} />
       )}
       {scores && <ScoreBoard game={game} mySeat={mySeat} nameOf={(seat) => playerName(view, seat)} onClose={() => setScores(false)} />}
       {glossary && <Glossary onClose={() => setGlossary(false)} />}
+      {referenceDie && <DiceReference die={referenceDie} onClose={() => setReferenceDie(null)} />}
       {feedback && <FeedbackDialog onClose={() => setFeedback(false)} />}
       {me && me.badgeDraw && me.badgeDraw.length > 0 && (
         <div className="ss-modal-backdrop" role="presentation">
@@ -1219,24 +1249,26 @@ function ScoreBoard({ game, mySeat, nameOf, onClose }: {
       const cardPoints = player.played.reduce(
         (sum, card) => sum + (CARD_BY_ID.get(card.printedId ?? card.i)?.points ?? 0), 0);
       const penalty = BADGE_PENALTY[Math.min(3, player.badgesUsed)] ?? 0;
-      const estimate = player.crystals + cardPoints - player.handCount * 5 - penalty;
-      return { player, cardPoints, penalty, estimate };
+      const finalScore = game.result?.players.find((score) => score.seat === player.seat);
+      const crystals = player.crystals + (finalScore?.effectPoints ?? 0);
+      const estimate = finalScore?.score ?? (crystals + cardPoints - player.handCount * 5 - penalty);
+      return { player, cardPoints, penalty, crystals, estimate };
     })
     .sort((left, right) => right.estimate - left.estimate);
   return (
     <div className="ss-modal-backdrop" role="presentation" onClick={onClose}>
       <div className="ss-modal ss-score-board" role="dialog" aria-modal="true" aria-label="战况对比"
         onClick={(event) => event.stopPropagation()}>
-        <h3>战况对比 <small>估算分不含卡牌特殊计分</small></h3>
+        <h3>战况对比 <small>{game.result?.players.length ? '已计入终局卡牌效果' : '估算分不含卡牌特殊计分'}</small></h3>
         <table>
           <thead>
-            <tr><th>玩家</th><th>水晶</th><th>等级</th><th>手牌</th><th>徽章</th><th>卡分</th><th>估算</th></tr>
+            <tr><th>玩家</th><th>水晶</th><th>等级</th><th>手牌</th><th>徽章</th><th>卡分</th><th>{game.result?.players.length ? '总分' : '估算'}</th></tr>
           </thead>
           <tbody>
-            {rows.map(({ player, cardPoints, penalty, estimate }) => (
+            {rows.map(({ player, cardPoints, penalty, crystals, estimate }) => (
               <tr key={player.seat} className={player.seat === mySeat ? 'ss-score-me' : undefined}>
                 <th scope="row">{nameOf(player.seat)}{player.seat === mySeat ? '（你）' : ''}</th>
-                <td>{player.crystals}</td>
+                <td>{crystals}</td>
                 <td>{player.gauge}</td>
                 <td>{player.handCount}<small> -{player.handCount * 5}</small></td>
                 <td>{player.badgesUsed}<small> -{penalty}</small></td>

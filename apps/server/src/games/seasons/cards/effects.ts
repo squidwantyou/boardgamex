@@ -7,8 +7,9 @@ import type {
 import { ELEMENTS } from '@bgx/protocol/games/seasons';
 import type { CardInstance, SeasonsState } from '../engine.js';
 import { addEnergyCapped, ELEMENT_NAME_ZH, energySum } from '../rules/play.js';
-import { drawOne, drawToHand, patchPlayer, printedCardType, pushLog, seatName } from '../rules/state.js';
+import { activeShields, crystalGainText, crystalsAfterGain, drawOne, drawToHand, gainCrystals, logCardDiscard, patchPlayer, printedCardType, pushLog, seatName } from '../rules/state.js';
 import { cardById } from './registry.js';
+import { SEASONS_CARDS } from '@bgx/protocol/games/seasons-cards-all';
 
 /**
  * 召唤时效果注册表。
@@ -54,10 +55,11 @@ export function summonEffectKey(effect: SeasonsCardEffect): string {
 }
 
 export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
-  per_familiar_crystal: (state, seat, card) => logEffect(
-    patchPlayer(state, seat, (player) => ({ crystals: player.crystals + 10 })),
-    seat, card, '水晶 +10',
+  ragfields_orb: (state, seat, card) => logEffect(
+    patchPlayer(state, seat, (player) => ({ crystals: player.crystals + 20 })),
+    seat, card, `${crystalGainText(state.players[seat]!, 20)}；此后手牌中声望低于 12 的牌费用改为 5 水晶`,
   ),
+  per_familiar_crystal: (state, seat, card) => gainCrystals(state, seat, 10, nameOf(card)),
   /** 85 心灵囚笼：牌面保留一个陷阱标记，拦截下一次召唤。 */
   urmian_psychic_cage: (state, seat, card) => {
     const next = patchPlayer(state, seat, (player) => ({
@@ -80,7 +82,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
     }
     if (pool.length === 0) return state;
     return logEffect(
-      { ...next, otusPool: pool, otusUsed: [] },
+      { ...next, otusPool: [...(next.otusPool ?? []), ...pool] },
       seat,
       card,
       `展示 ${pool.length} 张中央候选牌`,
@@ -99,7 +101,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
       if (top) drawn.push(top);
     }
     if (drawn.length === 0) return state;
-    return logEffect(
+    return logCardDiscard(logEffect(
       {
         ...next,
         discard: [...next.discard, ...drawn],
@@ -107,7 +109,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
       seat,
       card,
       `召唤位不足，抽 ${drawn.length} 张并全部弃掉`,
-    );
+    ), seat, drawn, nameOf(card), false, '候选牌');
   },
 
   // 空气护符：召唤计量条前进 N 格
@@ -118,10 +120,10 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
   },
 
   // 大地护符 / 水晶类：水晶 +N
-  gain_crystals: (state, seat, _card, effect) => {
+  gain_crystals: (state, seat, card, effect) => {
     const amount = effect.amount ?? 0;
     if (amount <= 0) return state;
-    return patchPlayer(state, seat, (player) => ({ crystals: player.crystals + amount }));
+    return gainCrystals(state, seat, amount, nameOf(card));
   },
 
   // 伟大权杖：每有 1 张其他魔法物品在场，水晶 +N
@@ -136,13 +138,14 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
     const next = patchPlayer(state, seat, (player) => ({
       crystals: player.crystals + gained,
     }));
-    return logEffect(next, seat, card, `水晶 +${gained}（${count} 张魔法物品）`);
+    return logEffect(next, seat, card, `${crystalGainText(state.players[seat]!, gained)}（${count} 张魔法物品）`);
   },
 
   // 阿尔戈斯恶魔：每位对手召唤等级 -1 并抽 1 张
   demon_of_argos: (state, seat, card) => {
     let next = state;
-    for (const opponent of state.players) {
+    for (let offset = 1; offset < state.players.length; offset++) {
+      const opponent = state.players[(seat + offset) % state.players.length]!;
       if (opponent.seat === seat) continue;
       next = patchPlayer(next, opponent.seat, (player) => ({
         gauge: Math.max(0, player.gauge - 1),
@@ -157,7 +160,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
     let next = state;
     for (const opponent of state.players) {
       if (opponent.seat === seat) continue;
-      const usable = (item: CardInstance) => !opponent.cardMarks?.[item.u]?.lockSource &&
+      const usable = (item: CardInstance) => item.i !== 4 && !opponent.cardMarks?.[item.u]?.lockSource &&
         cardById(item.i)?.effect?.abilities?.some((a) => a.kind === 'reserve_slot') &&
         !cardById(item.i)?.effect?.abilities?.some((a) => a.kind === 'sealed_energy');
       const storedOnCards = opponent.played.filter(usable).reduce(
@@ -195,11 +198,9 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
       next = patchPlayer(next, opponent.seat, (player) => ({
         crystals: player.crystals - stolen,
       }));
-      next = patchPlayer(next, seat, (player) => ({
-        crystals: player.crystals + stolen,
-      }));
+      next = gainCrystals(next, seat, stolen, `${nameOf(card)}：从${seatName(opponent.seat)}收取 ${stolen} 水晶`);
     }
-    return logEffect(next, seat, card, '从每位对手偷取 5 水晶');
+    return next;
   },
 
   // 奥尼斯的诅咒圣物：水晶 +10，水能量 +1（受上限截断）
@@ -208,7 +209,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
       crystals: player.crystals + 10,
       energies: addEnergyCapped(player.energies, { water: 1 }, Infinity),
     }));
-    return logEffect(next, seat, card, '水晶 +10，水能量 +1');
+    return logEffect(next, seat, card, `${crystalGainText(state.players[seat]!, 10)}，获得 1{{water}}`);
   },
 
   // 阿鲁斯的诅咒典籍：召唤时水晶 +10、召唤等级 +1（能量部分由选择弹窗结算）。
@@ -217,7 +218,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
       crystals: player.crystals + 10,
       gauge: player.gauge + 1,
     }));
-    return logEffect(next, seat, card, '水晶 +10，召唤等级 +1');
+    return logEffect(next, seat, card, `${crystalGainText(state.players[seat]!, 10)}，召唤等级 +${next.players[seat]!.gauge - state.players[seat]!.gauge}`);
   },
 
   // 元素护符：按实际支付的元素结算；水（选能量）需要选择，见 summonNeedsChoice。
@@ -232,7 +233,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
     }
     if (paid.includes('earth')) {
       next = patchPlayer(next, seat, (player) => ({ crystals: player.crystals + 5 }));
-      details.push('土：水晶 +5');
+      details.push(`土：${crystalGainText(state.players[seat]!, 5)}`);
     }
     if (paid.includes('fire')) {
       next = drawToHand(next, seat, 1);
@@ -253,7 +254,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
       gauge: player.gauge + 1,
       crystals: player.crystals + 10,
     }));
-    return logEffect(next, seat, card, '召唤等级 +1，水晶 +10');
+    return logEffect(next, seat, card, `召唤等级 +${next.players[seat]!.gauge - state.players[seat]!.gauge}，${crystalGainText(state.players[seat]!, 10)}`);
   },
 
   /** 54 赛琳娜的法典：选一张费用含能量的其他魔器回手。 */
@@ -279,7 +280,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
       .filter((player) => ELEMENTS.some((e) => player.energies[e] > 0))
       .map((player) => ({
         kind: 'element_alloc', key: 'ratty_steal', choosingSeat: seat,
-        options: { title: `贼头鼠：选择从${seatName(player.seat)}拿取的能量`,
+        options: { title: `暗影小鼠：选择从${seatName(player.seat)}拿取的能量`,
           amount: Math.min(2, ELEMENTS.reduce((sum, e) => sum + player.energies[e], 0)),
            targetSeat: player.seat, maxPerElement: player.energies, allowPartial: true, minAmount: 0, label: '拿取' },
       }))],
@@ -295,9 +296,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
   servant_of_ragfield: (state, seat, card) => {
     let next = state;
     let affected = 0;
-    // 打出者先结算，再按座位顺序轮到其他玩家（反馈 #15）。
-    const order = [...state.players].sort((a, b) =>
-      (a.seat === seat ? -1 : 0) - (b.seat === seat ? -1 : 0) || a.seat - b.seat);
+    const order = state.players.map((_, offset) => state.players[(seat + offset) % state.players.length]!);
     for (const player of order) {
       if (player.crystals < 10) continue;
       affected += 1;
@@ -375,7 +374,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
             key: 'crafty_nightshade',
             choosingSeat: seat,
             options: {
-              title: '诈欺狼：选择场上魔法牌最少的对手，再把一张手牌交给他',
+              title: '暗影诡计：选择场上魔法牌最少的对手，再把一张手牌交给他',
               branches: targets.map((target) => ({
                 id: String(target.seat),
                 label: `${seatName(target.seat)}（场上 ${target.played.length} 张）`,
@@ -426,7 +425,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
       if (player.seat === seat) {
         return {
           ...player,
-          crystals: player.crystals + (effect.selfCrystals ?? 0),
+          crystals: crystalsAfterGain(player, effect.selfCrystals ?? 0),
         };
       }
       const lose = Math.min(effect.opponentCrystals ?? 0, player.crystals);
@@ -434,7 +433,9 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
     });
     const gain = effect.selfCrystals ?? 0;
     const drain = effect.opponentCrystals ?? 0;
-    const detail = [gain > 0 ? `水晶 +${gain}` : '', drain > 0 ? `对手水晶 -${drain}` : '']
+    const detail = [gain > 0 ? crystalGainText(me, gain) : '',
+      ...state.players.filter((player) => player.seat !== seat && drain > 0)
+        .map((player) => `${seatName(player.seat)}水晶 -${Math.min(drain, player.crystals)}`)]
       .filter(Boolean)
       .join('，');
     return logEffect({ ...state, players }, seat, card, detail);
@@ -444,6 +445,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
 
 /** 召唤时进入交互流程的效果。与 SUMMON_EFFECTS 一起构成完整的召唤入口。 */
 export const SUMMON_CHOICE_KEYS: ReadonlySet<string> = new Set([
+  'iguramel',
   'throne_of_renewal',
   'selenias_codex',
   'scroll_of_ishtar',
@@ -545,14 +547,21 @@ export function summonChoiceFor(
   if (!effect) return null;
   const key = summonEffectKey(effect);
 
+  if (key === 'iguramel') return {
+    kind: 'card_pick', key, title: '放逐者伊古拉魔：提名一种魔法牌', label: '提名',
+    cards: SEASONS_CARDS.filter((card) => card.id !== 73).map((card) => ({ i: card.id, u: card.id })),
+  };
   if (key === 'throne_of_renewal') {
-    return state.players[seat]?.hand.length
+    const player = state.players[seat]!;
+    const cards = [...player.hand, ...activeShields(player)];
+    return cards.length
       ? {
           kind: 'card_pick',
           key: 'throne_of_renewal',
-          title: '复生王座：选择一张手牌弃掉',
+          title: '重生王座：选择一张手牌弃掉',
           label: '弃掉',
           purpose: 'discard',
+          cards,
         }
       : null;
   }
@@ -572,7 +581,6 @@ export function summonChoiceFor(
           title: '赛琳娜的法典：选择一张含能量费用的魔器回手',
           label: '回手',
           purpose: 'return',
-          optional: true,
           cards: candidates,
         }
       : null;
@@ -592,7 +600,7 @@ export function summonChoiceFor(
     return {
       kind: 'branch',
       key: 'familiar_catcher',
-      title: '精灵捕捉网：翻到第一张神仆',
+      title: '神仆罗网：翻到第一张神仆',
       label: '翻开',
       branches: [{ id: 'reveal', label: '从牌堆顶开始翻牌' }],
     };
@@ -610,7 +618,7 @@ export function summonChoiceFor(
       ? {
           kind: 'card_pick',
           key: 'raven_the_usurper',
-          title: '篡夺渡鸦：选择一张对手魔器复制',
+          title: '篡夺者乌鸦：选择一张对手魔器复制',
           label: '复制',
           cards: targets,
         }
@@ -621,7 +629,7 @@ export function summonChoiceFor(
     return {
       kind: 'branch',
       key: 'warden_of_argos',
-      title: '冥界狱犬：选择全桌效果',
+      title: '阿尔戈斯的守望者：选择全桌效果',
       label: '确认',
       branches: [
         { id: 'energy', label: '每位玩家弃 4 个能量' },
@@ -640,7 +648,7 @@ export function summonChoiceFor(
       ? {
           kind: 'card_pick',
           key: 'sepulchral_amulet',
-          title: '坟墓护符：先选择加入手牌的 1 张',
+          title: '古墓护符：先选择加入手牌的 1 张',
           label: '加入手牌',
           cards,
         }
@@ -659,10 +667,10 @@ export function summonChoiceFor(
       ? {
           kind: 'card_pick',
           key: 'argosian_tangleweed',
-          title: '亚苟斯的纠缠：选择一张对手神仆放置锁结',
+          title: '阿尔戈斯的魔藤：选择一张对手神仆放置锁结',
           label: '放置锁结',
           cards: targets,
-          optional: true,
+          optional: false,
           sourceSeat: seat,
         }
       : null;
@@ -835,21 +843,19 @@ export function summonChoiceFor(
     };
   }
 
-  // 吸血鬼王冠：选择「抽入手牌」或「弃掉」，再按该牌声望得等量能量。
+  // Decide without peeking: draw into hand, or discard an existing hand card.
   if (key === 'vampiric_crown') {
-    const top = state.deck[state.deck.length - 1];
-    if (!top) return null;
-    const points = cardById(top.i)?.points ?? 0;
+    const canDraw = state.deck.length + state.discard.length > 0;
+    const canDiscard = state.players[seat]!.hand.length + activeShields(state.players[seat]!).length > 0;
+    if (!canDraw && !canDiscard) return null;
     return {
       kind: 'branch',
       key: 'vampiric_crown',
-      card: top,
-      points,
       branches: [
-        { id: 'draw', label: '抽入手牌' },
-        { id: 'discard', label: '弃掉' },
+        { id: 'draw', label: '摸取 1 张加入手牌', enabled: canDraw },
+        { id: 'discard', label: '弃置 1 张手牌', enabled: canDiscard },
       ],
-      title: `吸血鬼王冠：抽 1 张牌入手，或弃掉它（声望 ${points}，获得等量能量）`,
+      title: '吸血鬼王冠：摸取一张牌或弃置一张手牌，获得等同该牌声望的元素',
     };
   }
 
@@ -898,5 +904,6 @@ export function runSummonEffect(
   const effect = summonEffectOf(def);
   if (!effect) return state;
   const handler = SUMMON_EFFECTS[summonEffectKey(effect)];
-  return handler ? handler(state, seat, card, effect) : state;
+  if (!handler) return state;
+  return handler(state, seat, card, effect);
 }

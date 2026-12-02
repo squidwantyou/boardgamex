@@ -1,13 +1,14 @@
 import { ELEMENTS, type SeasonsElementSource, type SeasonsPlayerView } from '@bgx/protocol/games/seasons';
 import { CARD_BY_ID } from '@bgx/protocol/games/seasons-cards-all';
-import { elementArt, starArt } from './art';
+import { elementArt, starArt, markerArt } from './art';
 import { CARD_COPY } from './card-copy';
 
 export const sourceKey = (source: SeasonsElementSource) =>
   `${source.source}:${source.cardUid ?? 0}:${source.slot ?? 0}:${source.element}`;
-export function ReserveBank({ player, selected, paying, onSelect, reserveOnly = false }: {
+export function ReserveBank({ player, selected, paying, onSelect, reserveOnly = false, compact = false }: {
   player: SeasonsPlayerView; selected: readonly SeasonsElementSource[]; paying: boolean;
   reserveOnly?: boolean;
+  compact?: boolean;
   onSelect: (source: SeasonsElementSource) => void;
 }) {
   const ids = new Set(selected.map(sourceKey));
@@ -30,7 +31,8 @@ export function ReserveBank({ player, selected, paying, onSelect, reserveOnly = 
         (_, index) => <span key={`empty-${index}`} className="ss-slot" aria-label="空元素槽" />)}
     </div>
     {paying && !reserveOnly && stored.length > 0 && <div className="ss-card-sources" aria-label="卡上可支付元素">{stored.map(token)}</div>}
-    <div className="ss-identity-stats"><span><img src={starArt()} alt="唤能" />{player.gauge}</span><span>手牌 {player.handCount}</span>
-      <span>徽章 {player.badgesUsed}/3</span></div>
+    {!compact && <div className="ss-identity-stats"><span><img src={starArt()} alt="唤能" />{player.gauge}</span><span>手牌 {player.handCount}</span>
+      <img className="ss-badge-penalty" src={markerArt(`penalty-${Math.min(3, player.badgesUsed)}`)}
+        alt={`徽章扣分 ${[0, 5, 12, 20][Math.min(3, player.badgesUsed)]}`} /></div>}
   </>;
 }

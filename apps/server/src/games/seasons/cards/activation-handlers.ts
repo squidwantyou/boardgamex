@@ -7,8 +7,7 @@ import {
 import type { CardRef } from '@bgx/protocol/games/seasons';
 import type { CardInstance, SeasonsPlayerState, SeasonsState } from '../engine.js';
 import { abilityAmount } from '../rules/play.js';
-import { TRANSMUTE_VALUE } from '../rules/const.js';
-import { crystalsAfterGain, drawToHand, patchPlayer, printedCardType, pushLog, winterStaffActive } from '../rules/state.js';
+import { activeShields, actualReserveCount, crystalGainText, crystalsAfterGain, drawToHand, gainCrystals, patchPlayer, printedCardType, pushLog, seatName, transmutationBonus, winterStaffActive } from '../rules/state.js';
 import { cardById } from './registry.js';
 
 export interface ActivationRequest {
@@ -130,7 +129,7 @@ const POTION_HANDLERS: Readonly<Record<string, ActivationHandler>> = {
       const elements = (['water', 'air', 'fire', 'earth'] as const)
         .map((element) => ({
           element,
-          count: me ? reserveElementCount(me, element) : 0,
+          count: me ? actualReserveCount(me, element) : 0,
         }))
         .filter((item) => item.count > 0);
       return {
@@ -194,7 +193,7 @@ const POTION_HANDLERS: Readonly<Record<string, ActivationHandler>> = {
     request: (context) => ({
       kind: 'card_list',
       amount: Math.min(3, context.state.deck.length),
-      title: '神秘望远镜：依次选择牌堆顶的顺序',
+      title: '邪术望远镜：依次选择牌堆顶的顺序',
       label: '确认顺序',
       cards: context.state.deck.slice(-3).reverse(),
       orderOnly: true,
@@ -220,19 +219,19 @@ const POTION_HANDLERS: Readonly<Record<string, ActivationHandler>> = {
     resolve: (context) => context.state,
   },
 
-  /** 78 凛冬权杖：弃手牌或牺牲一张在场魔器，获得 3 个任意能量。 */
+  /** Shield of Zira may replace the hand discard, but other played items cannot. */
   staff_of_winter: {
     request: (context) => {
       const me = context.state.players[context.seat];
       if (!me) return null;
       const cards = [...me.hand.filter((card) => cardById(card.i)?.type === 'magic_item'),
-        ...me.played.filter((card) => card.i === 63)];
+        ...activeShields(me)];
       const hasCards = cards.length > 0;
       if (!hasCards) return null;
       return {
         kind: 'card_pick',
         amount: 1,
-        title: '凛冬权杖：弃一张手牌，或牺牲一张魔器',
+        title: '凛冬权杖：弃置一张魔器手牌',
         label: '确认',
         cards,
       };
@@ -249,11 +248,17 @@ const POTION_HANDLERS: Readonly<Record<string, ActivationHandler>> = {
         if (player.seat === context.seat) return player;
         return { ...player, gauge: Math.max(0, player.gauge - 1), crystals: crystalsAfterGain(player, 6) };
       });
-      return {
+      let next = {
         ...context.state,
         players,
-        log: pushLog(context.state.log, 'effect', '远古鹰隼：对手召唤等级 -1，水晶 +6'),
       };
+      for (const player of context.state.players) {
+        if (player.seat === context.seat) continue;
+        next = { ...next, log: pushLog(next.log, 'effect',
+          `${seatName(context.seat)}「阿尔戈斯的猎鹰」：${seatName(player.seat)}召唤等级 ${
+            players[player.seat]!.gauge - player.gauge}，${crystalGainText(player, 6)}`) };
+      }
+      return next;
     },
   },
 
@@ -268,7 +273,7 @@ const POTION_HANDLERS: Readonly<Record<string, ActivationHandler>> = {
           fire: player.energies.fire + 3,
         },
       }));
-      return { ...next, log: pushLog(next.log, 'effect', '熔岩核：获得 3 火元素') };
+      return { ...next, log: pushLog(next.log, 'effect', '熔岩之心：获得 3 火元素') };
     },
   },
 };
@@ -279,7 +284,7 @@ export const ACTIVATION_HANDLERS: Readonly<Record<string, ActivationHandler>> = 
     deferred: true,
     request: (context) => ({
       kind: 'element_alloc', amount: Object.values(context.card.stored ?? {}).reduce((a, b) => a + (b ?? 0), 0),
-      title: '选择从仙女巨石取回的能量', label: '取回',
+      title: '选择从妖精石碑取回的能量', label: '取回',
     }),
     resolve: (context) => context.state,
   },
@@ -294,13 +299,7 @@ export const ACTIVATION_HANDLERS: Readonly<Record<string, ActivationHandler>> = 
     resolve: (context) => {
       const me = context.state.players[context.seat];
       const amount = me ? countPlayedType(me, 'familiar') : 0;
-      const next = patchPlayer(context.state, context.seat, (player) => ({
-        crystals: player.crystals + amount,
-      }));
-      return {
-        ...next,
-        log: pushLog(next.log, 'effect', `随从偶像：水晶 +${amount}`),
-      };
+      return gainCrystals(context.state, context.seat, amount, context.def.nameZh);
     },
   },
 
@@ -318,13 +317,8 @@ export const ACTIVATION_HANDLERS: Readonly<Record<string, ActivationHandler>> = 
       return elementPick(3, '选择弃掉 3 个相同能量', '弃掉');
     },
     resolve: (context) => {
-      const next = patchPlayer(context.state, context.seat, (player) => ({
-        crystals: player.crystals + 9,
-      }));
-      return {
-        ...next,
-        log: pushLog(next.log, 'effect', '伊什塔尔天平：水晶 +9'),
-      };
+      return gainCrystals(context.state, context.seat,
+        9 + 3 * transmutationBonus(context.state.players[context.seat]!), context.def.nameZh);
     },
   },
 
@@ -346,7 +340,7 @@ export const ACTIVATION_HANDLERS: Readonly<Record<string, ActivationHandler>> = 
       return {
         kind: 'element_pick',
         amount: 1,
-        title: '伊欧的复制仪：弃掉 1 个水元素，生成复制魔法牌',
+        title: '艾欧里斯复制器：弃掉 1 个水元素，生成复制魔法牌',
         label: '支付',
       };
     },
@@ -379,11 +373,12 @@ export const ACTIVATION_HANDLERS: Readonly<Record<string, ActivationHandler>> = 
           ? player
           : { ...player, crystals: Math.max(0, player.crystals - 4) },
       );
-      return {
-        ...context.state,
-        players,
-        log: pushLog(context.state.log, 'effect', '毁灭者凯恩：每位对手水晶 -4'),
-      };
+      let log = context.state.log;
+      for (const player of context.state.players) {
+        if (player.seat !== context.seat) log = pushLog(log, 'effect',
+          `${seatName(context.seat)}「毁灭者凯恩」：${seatName(player.seat)}水晶 -${Math.min(4, player.crystals)}`);
+      }
+      return { ...context.state, players, log };
     },
   },
 
@@ -394,29 +389,14 @@ export const ACTIVATION_HANDLERS: Readonly<Record<string, ActivationHandler>> = 
         return elementAlloc(1, '选择获得 1 个能量');
       }
       if (context.abilityKey === 'energy_to_crystal') {
-        return elementPick(1, '选择要转换的 1 个能量', '转换');
+        return elementPick(1, '弃置 1 个能量，获得本回合晶化权', '弃置');
       }
       return 'unimplemented';
     },
-    resolve: (context, element) => {
-      if (!element) return context.state;
-      const bonus = (context.state.players[context.seat]?.played ?? []).reduce(
-        (total, card) => {
-          const def = cardById(card.i);
-          return total + (def ? abilityAmount(def, 'transmute_bonus') : 0);
-        },
-        0,
-      );
-      const season = Math.floor(context.state.month / 3) % 4;
-      const value = TRANSMUTE_VALUE[element][season] + bonus;
-      const next = patchPlayer(context.state, context.seat, (player) => ({
-        crystals: player.crystals + value,
-      }));
-      return {
-        ...next,
-        log: pushLog(next.log, 'effect', `光之树：转化能量 → 水晶 +${value}`),
-      };
-    },
+    resolve: (context) => ({
+      ...patchPlayer(context.state, context.seat, () => ({ canTransmute: true })),
+      log: pushLog(context.state.log, 'effect', `${seatName(context.seat)}「${context.def.nameZh}」：获得本回合晶化权`),
+    }),
   },
 
   pay_energy_reward: {
@@ -465,7 +445,7 @@ export const ACTIVATION_HANDLERS: Readonly<Record<string, ActivationHandler>> = 
         log: pushLog(
           context.state.log,
           'effect',
-          '「奥尼斯的受诅咒灵魂」控制权转移给下一位玩家',
+          '「被诅咒的奥尼斯之魂」控制权转移给下一位玩家',
         ),
       };
     },
@@ -483,7 +463,7 @@ export const ACTIVATION_HANDLERS: Readonly<Record<string, ActivationHandler>> = 
       return {
         kind: 'element_pick',
         amount: 2,
-        title: '伊斯塔的竖琴：选择 2 个相同能量',
+        title: '伊斯特的竖琴：选择 2 个相同能量',
         label: '支付',
         pay: true,
         reward: {
@@ -493,13 +473,13 @@ export const ACTIVATION_HANDLERS: Readonly<Record<string, ActivationHandler>> = 
       };
     },
     resolve: (context) => {
-      const next = patchPlayer(context.state, context.seat, (player) => ({
+      const next = gainCrystals(patchPlayer(context.state, context.seat, (player) => ({
         gauge: player.gauge + 1,
-        crystals: player.crystals + 3,
-      }));
+      })), context.seat, 3, context.def.nameZh);
       return {
         ...next,
-        log: pushLog(next.log, 'effect', '伊斯塔的竖琴：召唤等级 +1，水晶 +3'),
+        log: pushLog(next.log, 'effect', `${seatName(context.seat)}「${context.def.nameZh}」：召唤等级 +${
+          next.players[context.seat]!.gauge - context.state.players[context.seat]!.gauge}`),
       };
     },
   },
@@ -512,6 +492,7 @@ export const ACTIVATION_HANDLERS: Readonly<Record<string, ActivationHandler>> = 
       const targets = me.played.filter(
         (card) =>
           card.u !== context.cardUid &&
+          card.i !== 71 && !me.cardMarks?.[card.u]?.lockSource &&
           me.activatedThisTurn.some(
             (key) => key === String(card.u) || key.startsWith(`${card.u}:`),
           ),

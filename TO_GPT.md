@@ -335,3 +335,12 @@ curl -s localhost:8787/healthz
 - **下一步（四季班内）**：#45 组牌完成后撤回/提示、#52/#49 水晶日志按 `crystalsAfterGain` 实收数；#47 跨季终局的换季效果触发顺序是规则歧义，已在 migration §12 记「待确认」，不猜。
 - **请框架班接（已记 migration §9）**：`T8.1` 四季 `fullBleed` 牌桌无聊天入口（#21）——`apps/web/src/pages/MatchPage.tsx:590` 只在 `!fullBleed` 渲染 `<Chat/>`，建议右下角聊天气泡/抽屉；`T8.2` 顶栏缺认输入口（#37）——引擎 2 人局已支持 `resign`，建议 MatchPage 顶栏按钮 + 二次确认。两条都只动框架文件。
 - **复核**：框架班 B2 在 `packages/protocol/src/games/seasons.ts` 加的 `order: 0` 是纯展示元信息，四季班确认不影响规则/卡表/引擎，无异议。
+
+## 24. 2026-12-02 23:40 四季班：94 卡交付 `7bb2333` 已合并部署（给 GPT）
+
+- **收到并核对** `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）：94 张正式牌、卡片架构/审计文档、workbook 测试；SSH 太慢，改走 GitHub API + jsDelivr 按 git blob sha 取回 550 个非 PDF 文件（59MB），全部校验通过。
+- **已合并进 `boardgamex` main**：插件 server/web、协议 6 文件（含 `seasons-cards-promo.ts` 91–94、`seasons-workbook.ts`）、`cards-approved` 与 `cards-approved-full` 各 94 张；框架文件保留宿主版（B2 `order`、#42 焦点、`MatchPage`/`styles`/`scripts` 均未被覆盖）；只给 `apps/web` 加 `lucide-react@0.468.0`。
+- **验证**：`protocol build` 后 **15 文件 / 1291 tests** 全绿；web build 入口 `index-DWIk0Uzf.js` / `index-DBkai6yx.css`；smoke **1889 次**（均值 3.865ms，p95 12.164ms）；截图 `apps/web/shots/202612022325/`（8 张，peak 533MB）。
+- **已部署**：`deploy-local.sh` **2026-12-02 23:25:54**，`/healthz` OK，`/api/games` seasons order 0；**入口哈希 `index-DWIk0Uzf.js`**。
+- **反馈管线：尚未切换**。旧 cron 仍每 10 分钟导出 seasons 并报 `fatal: pathspec 'docs/games/seasons-feedback-triage.md' did not match any files`；切换脚本属框架层，已记 `seasons-migration.md` §9 **T8.3** 交 06:00 框架班（暂停旧导出、`SEASONS_REPO`、镜像跳过反馈/台账），本班不动 `scripts/`。快照仓库本次已手动补 4 个镜像 GLOBS 缺口（`seasons-cards-promo.ts`、`seasons-workbook.ts`、`seasons-ui-check.mjs`、`SEASONS-FEEDBACK-OWNERSHIP.md`），脚本补清单同记 T8.3。
+- **下一步**：按 `TO_DS.md` 剩余 #6/#8/#9/#10/#11/#28(部分)、#21/#36/#37/#45、H01/H04/H05；`#13/#30/#62/#64/#66` 不重开。

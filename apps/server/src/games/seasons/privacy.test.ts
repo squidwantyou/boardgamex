@@ -168,7 +168,7 @@ describe('seasons 选择隐私（H06）', () => {
         kind: 'card_pick' as const,
         key: 'warden_discard',
         choosingSeat: 0,
-        options: { title: '冥界狱犬：弃掉一张手牌' },
+        options: { title: '阿尔戈斯的守望者：弃掉一张手牌' },
       },
       pendingCards: [card],
     };
@@ -179,10 +179,12 @@ describe('seasons 选择隐私（H06）', () => {
     const mine = seasons.view(result.state, 0).log.map((entry) => entry.msg).join('\n');
     const other = seasons.view(result.state, 1).log.map((entry) => entry.msg).join('\n');
     const spectator = seasons.view(result.state, null).log.map((entry) => entry.msg).join('\n');
-    expect(mine).toContain(`弃掉「${nameZh}」`);
+    expect(mine).not.toContain(nameZh);
+    expect(mine).toBe(other);
+    expect(other).toBe(spectator);
     expect(other).not.toContain(nameZh);
-    expect(other).toContain('弃掉 1 张手牌');
+    expect(other).toContain('弃置 1 张手牌');
     expect(spectator).not.toContain(nameZh);
-    expect(spectator).toContain('弃掉 1 张手牌');
+    expect(spectator).toContain('弃置 1 张手牌');
   });
 });

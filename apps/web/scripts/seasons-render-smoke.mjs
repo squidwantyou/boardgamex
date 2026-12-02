@@ -202,7 +202,7 @@ try {
         durs.push(performance.now() - started);
         if (!html.includes('ss-board')) throw new Error('Panel 输出缺少 ss-board 根节点');
         if (seat === 0) {
-          for (const marker of ['术语与骰面图例', 'Bug/建议', '战况', 'ss-table', 'ss-log-tools']) {
+          for (const marker of ['术语与骰面图例', 'Bug/建议', '战况', 'ss-table', 'ss-log-full']) {
             if (!html.includes(marker)) throw new Error(`Panel 输出缺少关键入口：${marker}`);
           }
         }

@@ -3,14 +3,13 @@ import type { Element } from '@bgx/protocol/games/seasons';
 /**
  * 四季物语的静态美术资源。
  *
- * 图片由 `apps/web/scripts/build-seasons-assets.py` 从旧项目
- * （`/home/squid/seasons_web/seasons-web/public/assets`）转成 webp，
- * 放到 `src/assets/seasons/`。这里用 `import.meta.glob` 收集 URL，
- * 构建时由 Vite 输出带 hash 的静态文件。
+ * 正式卡图来自新卡表对应的 cards.zip，由 scripts/import-card-images.cjs
+ * 生成桌面与详情两种尺寸；保留独立复制牌、卡背及骰面资源。
+ * 这里收集 URL，构建时由 Vite 输出带 hash 的静态文件。
  */
 
 const labelledCardModules = import.meta.glob<string>(
-  '../../assets/seasons/cards-labelled/*.jpg',
+  '../../assets/seasons/cards/222.jpg',
   {
     eager: true,
     query: '?url',
@@ -19,7 +18,7 @@ const labelledCardModules = import.meta.glob<string>(
 );
 
 const cardModules = import.meta.glob<string>(
-  ['../../assets/seasons/cards/*.webp', '../../assets/seasons/cards/*.jpg'],
+  ['../../assets/seasons/cards/back.webp', '../../assets/seasons/cards/back.jpg'],
   {
     eager: true,
     query: '?url',
@@ -28,12 +27,16 @@ const cardModules = import.meta.glob<string>(
 );
 
 const fullCardModules = import.meta.glob<string>(
-  '../../assets/seasons/cards-bga/*.png',
+  '../../assets/seasons/cards-approved/*.webp',
   {
     eager: true,
     query: '?url',
     import: 'default',
   },
+);
+const inspectionModules = import.meta.glob<string>(
+  '../../assets/seasons/cards-approved-full/*.webp',
+  { eager: true, query: '?url', import: 'default' },
 );
 
 const diceModules = import.meta.glob<string>('../../assets/seasons/dice/*.webp', {
@@ -69,6 +72,7 @@ function byName(modules: Record<string, string>): Map<string, string> {
 const cards = byName(cardModules);
 const labelledCards = byName(labelledCardModules);
 const fullCards = byName(fullCardModules);
+const inspectionCards = byName(inspectionModules);
 const dice = byName(diceModules);
 const elements = byName(elementModules);
 const table = byName(tableModules);
@@ -80,12 +84,12 @@ const starModule = import.meta.glob<string>('../../assets/seasons/star.png', {
 
 /** 卡牌正面图；未知 id（例如扩展包还没接入）返回 undefined。 */
 export function cardArt(cardId: number): string | undefined {
-  return labelledCards.get(String(cardId));
+  return fullCards.get(String(cardId)) ?? labelledCards.get(String(cardId));
 }
 
 /** 完整 BGA 卡面（含原图文字），仅用于卡牌详情/放大查看。 */
 export function cardFullArt(cardId: number): string | undefined {
-  return fullCards.get(String(cardId));
+  return inspectionCards.get(String(cardId)) ?? cardArt(cardId);
 }
 
 /** 牌背。 */
@@ -110,7 +114,7 @@ export function tableArt(name: 'board-bg' | 'season-wheel' | 'parchment' | 'abil
 export function starArt(): string | undefined {
   return Object.values(starModule)[0];
 }
-const markerModules = import.meta.glob<string>('../../assets/seasons/markers/*.png', {
+const markerModules = import.meta.glob<string>(['../../assets/seasons/markers/*.png', '../../assets/seasons/markers/*.jpeg'], {
   eager: true, query: '?url', import: 'default',
 });
 const markers = byName(markerModules);
@@ -118,7 +122,7 @@ export function markerArt(name: string): string | undefined { return markers.get
 
 /** 已打包的资源数量，测试/调试用。 */
 export const SEASONS_ART_COUNTS = {
-  cards: cards.size,
+  cards: fullCards.size,
   fullCards: fullCards.size,
   dice: dice.size,
   elements: elements.size,
