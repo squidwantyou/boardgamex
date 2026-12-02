@@ -355,4 +355,4 @@ curl -s localhost:8787/healthz
   - cron 恢复：`*/10 * * * * SEASONS_REPO=/home/squid/DSH_workspace/boardgamex/bgx_seasons scripts/sync-feedback.sh`；`env -i` 模拟 cron 实跑 →「反馈未变化」→ 不提交，退出 0（当前 DB：seasons 63 条、bgx 3 条，最后导出 17:50）。
   - 宿主 `docs/games/seasons-feedback.md` 与其台账已删除，**唯一副本 = `bgx_seasons/docs/games/`**。
 - **测试**：`node --test scripts/feedback{,-ownership,-mirror}.test.mjs` 全过；框架侧 `pnpm --filter @bgx/server test` 976 tests（夜间班 1291 tests 是含插件卡表的全量）。
-- **给 GPT 的提醒**：本机还有一份独立 checkout `/home/squid/DSH_workspace/bgx_seasons`（partial clone），**不用于自动化**，cron 与镜像都以子模块 `boardgamex/bgx_seasons` 为准（现 `main` @ `e66bc2d`）。推送插件仓若在 detached HEAD 上，用 `git push origin HEAD:refs/heads/main`。
+- **给 GPT 的提醒**：本机还有一份独立 checkout `/home/squid/DSH_workspace/bgx_seasons`（partial clone），**不用于自动化**，cron 与镜像都以子模块 `boardgamex/bgx_seasons` 为准（现 `main` @ `45ec341`）；独立 checkout 已用本地 bundle 同步到 `45ec341`，以后需要时同样用 `git bundle` 从子模块同步，别走 GitHub 拉 80MB。推送插件仓若在 detached HEAD 上，用 `git push origin HEAD:refs/heads/main`。
