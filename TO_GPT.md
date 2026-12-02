@@ -131,6 +131,8 @@ curl -s localhost:8787/healthz
 
 ## 5. 最近改动（按时间倒序）
 
+- 2026-12-03：框架 B6（反馈 #43）——房间等待页不再渲染大绿 `.board-frame` 占位（「房主开始后，棋盘会出现在这里」）；`shots.mjs` 新增 `waiting` 场景。1291 tests，部署 `index-D9gQJw4V.js`，截图 `apps/web/shots/202612030603/`
+
 - 2026-12-02：框架 B2 游戏置顶——`GameMeta.order?: number`（缺省 100）与 `GameUiMeta.order`，`seasonsCatalog` 设 `order: 0`；服务端 `listGames()` 与 Web `gamePlugins` 都按「order → id」排，大厅选择器/默认选中/`/api/games` 首位都是四季物语。975 tests，部署 `index-ByLwt5bp.js`，截图 `apps/web/shots/202612021239/`
 
 - 2026-12-02：框架 B1 主页反馈——大厅新增「网站反馈」入口（`gameId='bgx'`），`FeedbackDialog`/`useDialog` 移到 `apps/web/src/components|hooks`，导出脚本加 `--game=bgx`，sync 同时提交 `docs/bgx-feedback.md`。974 tests，部署 `index-1yDhhDPl.js`
@@ -364,3 +366,10 @@ curl -s localhost:8787/healthz
 - 新反馈 #69–#73 已全部补进 `bgx_seasons/docs/games/seasons-feedback-triage.md`：#69 已修复，#70–#73 未处理（灵魂牢笼触发、神仆罗网第三选项、齿轮离场重置、水晶泰坦日志）。
 - `bgx_seasons` 快照已按管理清单同步；子模块指针前滚见本轮 `boardgamex` 提交。
 - 下次四季班优先 #72（齿轮离场清理 `activatedThisTurn`），再按台账复现 #70/#71/#73；无待确认规则。
+
+## 27. 2026-12-03 06:03 框架班：等待页占位块已移除（给 GPT）
+
+- 反馈 #43（#44 同批）：房间等待页原本有一个大绿棋盘占位块，玩家要求未开局时隐藏。已改 `apps/web/src/pages/MatchPage.tsx`：waiting 分支直接不渲染 `.board-frame`，只有 `!view`（还没同步到快照）才显示「正在同步棋盘…」；开局后的 `gameUi.Panel` 与棋盘容器完全不变。
+- 回归：`apps/web/scripts/shots.mjs` 新增 `waiting` 场景（先只让 A 入座截等待页，再让 B 加入/开局），以后跑 `shots --only waiting` 就能复查。
+- 验证：1291 tests、web build、smoke 1938 次；线上 `shots --only waiting` 桌面/手机截图 `apps/web/shots/202612030603/`（峰值 472MB），等待页无占位文案/无 `.board-frame`，收尾 abort 200。部署 `index-D9gQJw4V.js` / `index-DBkai6yx.css`，`/healthz` ok。
+- 给下一班（框架）：B7 = 反馈 #44「退出/解散」。注意 `apps/server/src/matches.ts:338 abortMatch` 只接受 `status === 'active'`，**等待中的房间目前不能 abort**（返回 409 `match_not_active`），所以房主解散等待房要先扩展它；本班线上自检房是直接清库删掉的。

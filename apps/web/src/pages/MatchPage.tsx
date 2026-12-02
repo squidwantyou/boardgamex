@@ -527,17 +527,13 @@ export function MatchPage() {
                 disabled={conn !== 'online'}
                 onAction={sendGameAction}
               />
-            ) : waiting ? (
-              <div className="board-frame board-loading">
-                <span className="muted">房主开始后，棋盘会出现在这里</span>
-              </div>
-            ) : view ? (
-              <div className="board-frame board-loading">
-                <span className="muted">这个房间的游戏暂时无法显示</span>
-              </div>
-            ) : (
+            ) : !view ? (
               <div className="board-frame board-loading">
                 <span className="muted">正在同步棋盘…</span>
+              </div>
+            ) : waiting ? null : (
+              <div className="board-frame board-loading">
+                <span className="muted">这个房间的游戏暂时无法显示</span>
               </div>
             )}
 

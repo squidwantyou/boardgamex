@@ -170,7 +170,7 @@ try {
   await shot('lobby', BASE + '/', '', 'mobile');
 
   // 建房 → 两人加入 → 开局（只截 lobby 时跳过，不建垃圾房）
-  const needsMatch = ['draft', 'organize', 'play'].some((sc) => ONLY.includes(sc));
+  const needsMatch = ['waiting', 'draft', 'organize', 'play'].some((sc) => ONLY.includes(sc));
   if (!needsMatch) {
     report.scenes = written;
     report.peakMB = peak;
@@ -181,8 +181,11 @@ try {
   if (r.status !== 200) throw new Error(`建房失败 ${r.status} ${JSON.stringify(r.body)}`);
   report.matchId = r.body.match.id;
   const matchUrl = `${BASE}/m/${report.matchId}`;
-  await B.api(`/api/matches/${report.matchId}/join`, { method: 'POST', body: '{}' });
+  // 只坐进 A，先截等待页（#43：等待期不该出现大绿棋盘占位）
   await A.api(`/api/matches/${report.matchId}/join`, { method: 'POST', body: '{}' });
+  await shot('waiting', matchUrl, A.cookie, 'desktop');
+  await shot('waiting', matchUrl, A.cookie, 'mobile');
+  await B.api(`/api/matches/${report.matchId}/join`, { method: 'POST', body: '{}' });
   await A.api(`/api/matches/${report.matchId}/start`, { method: 'POST', body: '{}' });
   await A.connect(report.matchId);
   await B.connect(report.matchId);
