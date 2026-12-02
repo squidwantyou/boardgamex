@@ -77,8 +77,9 @@
 | `deploy-local.sh` | **线上部署**（rsync 静态与服务端 + 重启 + healthz） | 框架 |
 | `deploy.sh` | 旧部署脚本（历史，参考） | 框架 |
 | `backup-db.sh` | SQLite 在线热备 + `integrity_check` + 保留 14 天；`/etc/cron.d/bgx-backup` 每天 04:30 | 框架 |
-| `sync-feedback.sh` | cron 每 10 分钟：导出 seasons + bgx 反馈到 `docs/`，有变化就提交推送 | 框架 |
-| `export-seasons-feedback.mjs` | 导出反馈（`--game=seasons|bgx`） | 框架 |
+| `sync-feedback.sh` | cron 每 10 分钟：Seasons 反馈只导出到 Seasons 仓库，BGX 反馈留在宿主；各自提交推送 | 框架 |
+| `export-seasons-feedback.mjs` | 导出反馈（`--game=seasons|bgx`）；目标路径由 `feedback-paths.mjs` 决定 | 框架 |
+| `feedback-paths.mjs` | 反馈归属解析：seasons → bgx_seasons 仓库，bgx → 宿主；`SEASONS_REPO` 可覆盖 | 框架 |
 | `sync-seasons-mirror.sh` | 四季插件主仓 → `bgx_seasons` 快照的单向同步；默认 `--check`（有差异退出 1），`--write --prune` 写入并重建 MANIFEST；**两班收工前都要跑** | 框架 |
 | `verify-seasons-assets.mjs` | 校验四季卡图/素材哈希 | 季节 |
 | `qa-seasons-browser.mjs` / `start-seasons-local.mjs` / `extract-seasons-markers.mjs` / `rebuild-seasons-full-faces.mjs` | 四季素材与本地联调工具 | 季节 |
@@ -96,7 +97,7 @@
 | `bgx-feedback-triage.md` | 框架反馈的处理台账（唯一状态源，每班开工先读） | 框架 |
 | `games/developing-games.md` | 新增游戏的完整指南 | 框架 |
 | `games/seasons-migration.md` | 四季唯一事实来源（§0 状态 / §9 看板 / §12 日志） | 季节 |
-| `games/seasons-feedback.md` / `-triage.md` | 四季玩家反馈与处理台账 | 季节 |
+| `bgx_seasons/docs/games/seasons-feedback.md` / `-triage.md`（仓库根起算） | 四季玩家反馈与处理台账的唯一副本；禁止在宿主 docs/games 重建 | 季节 |
 | `games/seasons-frontend-plan.md` | 四季前端 F 系列计划 | 季节 |
 | `card-effects.md`、`seasons-assets.json`、`seasons-rework-*` | 四季卡牌效果与素材 | 季节 |
 | `tech-selection.md` | 技术选型 | 框架 |

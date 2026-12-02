@@ -5,14 +5,15 @@ import path from 'node:path';
 // 线上部署在 https://thinktwice.top/bgx/，所有资源与 API 都带 /bgx 前缀。
 const BASE = '/bgx/';
 const protocolSource = path.resolve(__dirname, '../../packages/protocol/src');
+const localServer = process.env.BGX_SERVER_URL || 'http://127.0.0.1:8787';
 const proxy = {
   [`${BASE}api`]: {
-    target: 'http://127.0.0.1:8787',
+    target: localServer,
     changeOrigin: false,
     rewrite: (path: string) => path.replace(/^\/bgx/, ''),
   },
   [`${BASE}socket.io`]: {
-    target: 'ws://127.0.0.1:8787',
+    target: localServer.replace(/^http/, 'ws'),
     ws: true,
     rewrite: (path: string) => path.replace(/^\/bgx/, ''),
   },

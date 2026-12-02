@@ -10,3 +10,6 @@ data/
 .env.*
 coverage/
 apps/web/shots/
+.local-test/
+tmp/
+docs/reference/cards.zip

@@ -14,7 +14,8 @@
 # 安全规则：
 # - 只同步本文件列出的路径；不认识的路径不会被删除、也不会被覆盖
 # - 删除只发生在被管理的目录内（rsync --delete）与显式列出的旧路径（DUPES）
-# - 主仓是唯一事实来源；快照仓库里不要直接改文件，改了会被下次同步覆盖
+# - Seasons feedback/triage are an exception: owned only by bgx_seasons, never mirrored.
+# - Review local Seasons development before --write; this is not a two-way merge.
 set -euo pipefail
 
 MODE="check"
@@ -56,11 +57,15 @@ GLOBS=(
   apps/server/scripts/seasons-view-perf.mjs
   apps/web/scripts/build-seasons-assets.py
   apps/web/scripts/seasons-render-smoke.mjs
+  apps/web/scripts/seasons-ui-check.mjs
   packages/protocol/src/games/seasons.ts
   packages/protocol/src/games/seasons-cards.ts
   packages/protocol/src/games/seasons-cards-ext.ts
   packages/protocol/src/games/seasons-cards-all.ts
+  packages/protocol/src/games/seasons-cards-promo.ts
+  packages/protocol/src/games/seasons-workbook.ts
   scripts/export-seasons-feedback.mjs
+  scripts/feedback-paths.mjs
   scripts/sync-feedback.sh
   scripts/verify-seasons-assets.mjs
   scripts/qa-seasons-browser.mjs
@@ -73,6 +78,7 @@ GLOBS=(
   scripts/make-plane-bomb-onepager.py
   docs/games/seasons-*.md
   docs/games/developing-games.md
+  docs/games/SEASONS-FEEDBACK-OWNERSHIP.md
   docs/card-effects.md
   docs/seasons-assets.json
   docs/seasons-rework-2026-11-27.md
@@ -101,6 +107,9 @@ list_source() {
   for g in "${GLOBS[@]}"; do
     # shellcheck disable=SC2086  # 这里就是要让通配符展开
     for f in $ROOT/$g; do
+      case "${f#"$ROOT"/}" in
+        docs/games/seasons-feedback.md|docs/games/seasons-feedback-triage.md) continue ;;
+      esac
       [ -f "$f" ] && printf '%s\n' "${f#"$ROOT"/}" >> "$SRC_LIST"
     done
   done
@@ -109,6 +118,9 @@ list_source() {
 
 is_managed() {
   local rel="$1" d
+  case "$rel" in
+    docs/games/seasons-feedback.md|docs/games/seasons-feedback-triage.md) return 1 ;;
+  esac
   for d in "${DIRS[@]}"; do
     case "$rel" in
       "$d"/*) return 0 ;;
@@ -121,7 +133,7 @@ is_managed() {
     apps/web/scripts/build-seasons-assets.py|apps/web/scripts/seasons-render-smoke.mjs) return 0 ;;
     packages/protocol/src/games/seasons.ts|packages/protocol/src/games/seasons-cards.ts) return 0 ;;
     packages/protocol/src/games/seasons-cards-ext.ts|packages/protocol/src/games/seasons-cards-all.ts) return 0 ;;
-    scripts/export-seasons-feedback.mjs|scripts/sync-feedback.sh|scripts/verify-seasons-assets.mjs) return 0 ;;
+    scripts/export-seasons-feedback.mjs|scripts/feedback-paths.mjs|scripts/sync-feedback.sh|scripts/verify-seasons-assets.mjs) return 0 ;;
     scripts/qa-seasons-browser.mjs|scripts/start-seasons-local.mjs|scripts/extract-seasons-markers.mjs) return 0 ;;
     scripts/rebuild-seasons-full-faces.mjs|scripts/deploy-local.sh|scripts/deploy.sh) return 0 ;;
     scripts/make-architecture-diagram.py|scripts/make-plane-bomb-onepager.py) return 0 ;;
@@ -230,6 +242,7 @@ regen_manifest() {
     echo "《四季物语》的规则引擎、协议、前端插件、素材与文档需要一个**开发者读得懂的快照**（包含开发期脚本），"
     echo "同时 BGX 主仓保持一份可直接构建运行的版本。两者路径一致，快照可以整目录拷回主仓。"
     echo "同步方向只有一个：**BGX 主仓 → 本仓库**。不要在本仓库里直接改文件，否则下次同步会覆盖。"
+    echo "例外：Seasons 反馈与台账仅在本仓库维护，不从 BGX 覆盖或删除。"
     echo
     echo "总文件数（不含 \`.git\`）：$( (cd "$MIRROR" && find . -path ./.git -prune -o -type f -print) | wc -l | tr -d ' ' )"
   } > "$tmp"
