@@ -3236,6 +3236,44 @@ describe('seasons passive summon effects', () => {
     expect(res.state.players[0]?.crystals).toBe(4);
     expect(res.state.players[1]?.crystals).toBe(6);
   });
+
+  it('特殊召唤不触发水蛭/春之杖等召唤时被动（反馈 #46/#50）', () => {
+    const base = activateReady(['梦境药水']);
+    const pouch = BASE_CARDS.find((card) => card.nameZh === '伊俄的钱袋')!;
+    const leech = BASE_CARDS.find((card) => card.nameZh === '奥术水蛭')!;
+    const wand = BASE_CARDS.find((card) => card.nameZh === '春之杖')!;
+    const state: SeasonsState = {
+      ...base,
+      players: base.players.map((player, seat) =>
+        seat === 0
+          ? {
+              ...player,
+              played: [...player.played, { i: wand.id, u: 7401 }],
+              hand: [{ i: pouch.id, u: 7400 }, ...player.hand],
+            }
+          : { ...player, played: [{ i: leech.id, u: 7402 }] },
+      ),
+    };
+    const started = seasons.reduce(state, 0, { type: 'activate', cardUid: 7000 }, ctx);
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    const paid = seasons.reduce(
+      started.state,
+      0,
+      { type: 'resolve-choice', choice: state.players[0]!.energies },
+      ctx,
+    );
+    expect(paid.ok).toBe(true);
+    if (!paid.ok) return;
+    const done = seasons.reduce(paid.state, 0, { type: 'resolve-choice', choice: { uid: 7400 } }, ctx);
+    expect(done.ok).toBe(true);
+    if (!done.ok) return;
+    expect(done.state.players[0]?.played.some((card) => card.u === 7400)).toBe(true);
+    expect(done.state.players[0]?.crystals).toBe(10);
+    expect(done.state.players[1]?.crystals).toBe(6);
+    expect(done.state.log.some((entry) => entry.msg.includes('春之杖'))).toBe(false);
+    expect(done.state.log.some((entry) => entry.msg.includes('奥术水蛭'))).toBe(false);
+  });
 });
 
 describe('seasons activate (batch 3)', () => {

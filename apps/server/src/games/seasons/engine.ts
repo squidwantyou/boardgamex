@@ -1357,7 +1357,9 @@ function settleSummonedCard(
   if (!def) return state;
 
   let next = runSummonEffect(state, seat, card);
-  next = applyPassiveSummonEffects(next, seat);
+  // 特殊召唤（卡牌效果免费召唤）不属于“召唤”，不触发水蛭/春之杖/对手召唤奖励等
+  // 召唤时被动（反馈 #46/#50，2026-12-02）。
+  if (origin !== 'freeEffect') next = applyPassiveSummonEffects(next, seat);
   next = applyMagmaCoreForOpponentSummon(next, seat, card, origin);
   return {
     ...next,

@@ -10,11 +10,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | Phase 7：**已迁到腾讯云新机并在线上跑通**（2026-12-02 04:03 部署，`bgx.service` active，入口 `index-CAtynEpF.js` / `index-DviiDQ_Q.css`；974 tests）。50 张基础卡 + 新牌桌 UI 在线上。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 台账已补到 #40 + 自查 A1；本轮修完 #27/#29/#34/#35/#38/#39（日志看不到牌名/实收数）并部署。下一班做 #21 聊天抽屉 与 #37 投降入口（都要动 `apps/web/src/pages/MatchPage.tsx`，须先在 `TO_GPT.md` §19 说明理由），其余小项见台账 🟨 |
+| 当前阶段 | Phase 7：**已迁到腾讯云新机并在线上跑通**（2026-12-02 12:45 部署，`bgx.service` active；974→976 tests）。50 张基础卡 + 新牌桌 UI 在线上。用户 11-26 起授权「有改动、验证通过就直接部署」 |
+| 当前任务 | 台账已补到 #52；本轮修 #46/#50「特殊召唤不再触发水蛭/春之杖等召唤时被动」并部署。下一班：`#45` 组牌完成后的撤回/提示、`#52` 水晶日志按实收数（都只动插件）；`#47` 跨季终局的换季效果需先定规则（§12 待确认）；`#21` 聊天与 `#37` 认输已记 T8.1/T8.2 交框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-02 04:05 |
+| 最后更新 | 2026-12-02 12:50 |
 
 ## 1. 目标与边界
 
@@ -204,6 +204,9 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
       · #35/#39 冥界狱犬弃牌 → `SeasonsLogEntry.seats` 私密日志：本人见「弃掉『牌名』」，对手/观战只写「弃掉 1 张手牌」
       · #27 时光魔环/埃欧利斯雕像改用 `crystalsAfterGain()` 实收数写日志（伊欧的爪牙抑制时写「获得 0 水晶」）
       · 974 tests（新增 3 条日志/隐私用例）；部署健康检查 OK
+- [x] T7.9 回归反馈 #46/#50（2026-12-02 12:45 部署）：特殊召唤（`freeEffect`，如神圣圣杯/梦境药水/永恒金杯/复制仪的效果进场）不再触发「召唤时」被动（奥术水蛭/春之杖/对手召唤奖励），改为仅普通召唤与 otus 召唤触发；`apps/server/src/games/seasons/engine.ts` 的 `settleSummonedCard` 加 origin 守卫，新增 1 条测试；976 tests
+- [ ] T8.1 **需框架班**：四季 `fullBleed` 牌桌没有聊天入口（反馈 #21）。`apps/web/src/pages/MatchPage.tsx:590` 只在 `!fullBleed` 时渲染 `<Chat/>`；建议右下角聊天气泡/抽屉，复用现有 socket chat，不动四季 Panel
+- [ ] T8.2 **需框架班**：四季顶栏缺「认输」入口（反馈 #37）。引擎 2 人局已支持 `resign`（`resignable` 仅 2 人局为真），建议 MatchPage 顶栏按钮 + 二次确认，复用现有 resign 动作
 
 ### Phase 6 交付整合（GPT `f47aa07`）
 - [x] T6.1 在本地分支 `integrate-f47aa07` 演练整合：955 tests、三包构建、smoke 改写、素材哈希校验
@@ -740,3 +743,14 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **部署**：入口 `index-CAtynEpF.js` / `index-DviiDQ_Q.css`（2026-12-02 04:03）。
 - **下次从哪继续**：`#21` 聊天抽屉与 `#37` 投降入口都需改 `apps/web/src/pages/MatchPage.tsx`，先按约定在 `TO_GPT.md` 写动机/影响面再动手；其余 🟨 小项见台账。
 - **待确认**：无新增规则歧义；#31 维持「对手抽牌不公开」。
+
+### 2026-12-02 12:45 · 反馈 #46/#50 特殊召唤不触发召唤时被动
+
+- **起因**：玩家反馈 #46 说奥术水蛭不吸「神圣圣杯/永恒金杯/水晶球/梦境药水/复制仪」等效果进场的牌；#50 补充规则：这类**特殊召唤**本来就不触发「水蛭、遗忘之瓶、财富之手、春神权杖」等召唤时被动，要求确认。核对代码发现现有实现正好反了。
+- **根因**：`apps/server/src/games/seasons/engine.ts` 的 `settleSummonedCard()` 对所有 origin 都调用 `applyPassiveSummonEffects()`；`resolveSummonChoice` 的免费召唤以 `origin='freeEffect'` 进入（`engine.ts:2399-2406`），于是水蛭、春之杖、对手召唤奖励（皇家书记官等）都会被特殊召唤错误触发。
+- **改动**：`settleSummonedCard` 加守卫——`origin === 'freeEffect'` 时跳过 `applyPassiveSummonEffects`，普通召唤与 otus 召唤照旧；被召唤卡自己的进场效果（`runSummonEffect`）不受影响，熔岩核仍按原有 origin 判断。新增 1 条测试「特殊召唤不触发水蛭/春之杖等召唤时被动」。
+- **验证**：`NODE_OPTIONS=--max-old-space-size=512 pnpm --filter @bgx/server test` → 11 files / **976 tests passed**（原 975 + 1）。
+- **部署**：`bash scripts/deploy-local.sh` 构建三包并重启，`/healthz` OK；入口哈希未变（本次只改服务端引擎，前端未动）`index-ByLwt5bp.js` / `index-B-HM5jhr.css`（2026-12-02 12:45）。
+- **台账**：#46/#50 转 🟩；#48/#51 代码复核一致转 🟩；#45/#49/#52 转 🟨 排下一轮；#47 记待确认。
+- **下次从哪继续**：① `#45` 组牌完成后允许撤回（或至少把「重置」换成明确的「等待其他玩家」）——要同时清 `hand/library2/library3`，只动 seasons 插件；② `#52/#49` 审计 `engine.ts` 所有「水晶 +N」日志，按 `crystalsAfterGain` 前后差值写实际数；③ `#47` 先定规则：时光之靴越界跨多个季节时，是否逐季触发换季效果、再在本轮结束终局。
+- **待确认（#47）**：建议语义为「越界时把月份钳到第三年 12 月，但按跨过的每个季度依次结算换季效果（沙漏等），本轮结束再终局」；与现有 `advanceMonth` 的 `reroll=false` 早退冲突，改动面较大，未擅自实施。

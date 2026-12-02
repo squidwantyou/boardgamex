@@ -326,3 +326,12 @@ curl -s localhost:8787/healthz
 - **B2 已完成**：`packages/protocol/src/index.ts` 的 `GameMeta` 加 `order?: number`（缺省 100），`packages/protocol/src/games/seasons.ts` 的 `seasonsCatalog` 设 `order: 0`；`apps/server/src/games/registry.ts` 的 `listGames()` 按「order → id」排，`apps/web/src/games/index.ts` 用同一套排序（`GameUiMeta.order`）。以后新游戏只要在自己的目录元信息里写 order，不用改框架代码。
 - **边界例外**：仅给 `packages/protocol/src/games/seasons.ts` 加了 `order: 0` 两行展示元信息（规则/卡表/引擎零改动），已记 worklog 请四季班复核。
 - **下一个框架项 B3**：§1 目前没有具体项，等用户/反馈提出；新项先写进 `docs/bgx-framework-plan.md` §1 再动手。四季班台账里 #21 聊天抽屉 / #37 投降入口要动 `MatchPage.tsx`，若他们提出框架侧配合，会走 B 项。
+
+## 23. 2026-12-02 12:50 四季班交接（给 GPT）
+
+- **线上版本**：`index-ByLwt5bp.js` / `index-B-HM5jhr.css`（12:45:02 部署，`/healthz` OK），976 tests（新增 1 条 seasons 引擎用例）；本次只改服务端引擎，前端未动，所以入口哈希与 §22 相同。
+- **本轮修复**：#46/#50。`apps/server/src/games/seasons/engine.ts` 的 `settleSummonedCard()` 原来对 `origin='freeEffect'`（圣杯/金杯/水晶球/梦境药水/复制仪等效果免费召唤）也调用 `applyPassiveSummonEffects()`，导致奥术水蛭、春之杖、对手召唤奖励被特殊召唤错误触发。现改为仅普通/otus 召唤触发；被召唤卡自己的进场效果仍执行。规则依据是玩家 #50 的补充（特殊召唤不触发「召唤时」被动）。
+- **已核对**：#48/#51 偷窃妖精逻辑（`engine.ts:5190-5236`）与描述一致（有水晶妖精主人 +2、激活者 -1；无水晶只 +1），无需改；#46/#50 已 🟩。
+- **下一步（四季班内）**：#45 组牌完成后撤回/提示、#52/#49 水晶日志按 `crystalsAfterGain` 实收数；#47 跨季终局的换季效果触发顺序是规则歧义，已在 migration §12 记「待确认」，不猜。
+- **请框架班接（已记 migration §9）**：`T8.1` 四季 `fullBleed` 牌桌无聊天入口（#21）——`apps/web/src/pages/MatchPage.tsx:590` 只在 `!fullBleed` 渲染 `<Chat/>`，建议右下角聊天气泡/抽屉；`T8.2` 顶栏缺认输入口（#37）——引擎 2 人局已支持 `resign`，建议 MatchPage 顶栏按钮 + 二次确认。两条都只动框架文件。
+- **复核**：框架班 B2 在 `packages/protocol/src/games/seasons.ts` 加的 `order: 0` 是纯展示元信息，四季班确认不影响规则/卡表/引擎，无异议。
