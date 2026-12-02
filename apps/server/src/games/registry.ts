@@ -20,8 +20,14 @@ export function getGame(gameId: string): AnyGamePlugin {
   return plugin;
 }
 
+/** 大厅顺序：显式 order 小的在前，缺省 100；同序按 id 字母序，保证确定。 */
+function catalogOrder(a: GameCatalog, b: GameCatalog): number {
+  const diff = (a.order ?? 100) - (b.order ?? 100);
+  return diff !== 0 ? diff : a.id.localeCompare(b.id);
+}
+
 export function listGames(): GameCatalog[] {
-  return [...plugins.values()].map((plugin) => plugin.meta);
+  return [...plugins.values()].map((plugin) => plugin.meta).sort(catalogOrder);
 }
 
 export function registeredGameIds(): string[] {

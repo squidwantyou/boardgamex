@@ -6,7 +6,7 @@
 
 ## §0 开班必读
 
-> 最后更新：2026-12-02 10:40 · B1 已完成并部署（`index-1yDhhDPl.js`），下一个框架项是 B2。
+> 最后更新：2026-12-02 12:40 · B2 已完成并部署（`index-ByLwt5bp.js`），下一个框架项是 B3（等新需求/反馈，先写进 §1 再动手）。
 > **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
 0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
@@ -23,10 +23,11 @@
       · 同步：`scripts/export-seasons-feedback.mjs` 目前只导 seasons（输出 `docs/games/seasons-feedback.md`）。需要让它支持 `bgx` → `docs/bgx-feedback.md`，并让 `scripts/sync-feedback.sh`（cron 每 10 分钟）一并提交；推 GitHub 即完成「同步」。
       · 验收：本地 `curl -X POST /api/feedback -d '{"gameId":"bgx",...}'` 写入成功；cron 脚本跑一次能生成并提交 `docs/bgx-feedback.md`；线上点按钮能提交、日志可见。
       · 落地（2026-12-02）：`FeedbackDialog`/`useDialog` 移到 `apps/web/src/components|hooks`（框架层），`gameId='bgx'` 用「网站反馈」文案；大厅 hero 加入口；导出脚本支持 `--game=bgx`；sync 脚本同时提交 seasons 与 bgx 反馈。线上 Playwright 提交验收通过（自检记录已删），入口 `index-1yDhhDPl.js` / `index-B-HM5jhr.css`，截图 `apps/web/shots/202612020602/`。
-- [ ] **B2 四季物语调到最前**：大厅游戏卡片顺序。
-      · 现状：服务端 `registerDiscoveredGames()` 按目录 `readdir` 顺序注册（`apps/server/src/games/loader.ts:16-36`，实际是 plane-bomb、reversi、seasons），`listGames()` 直接返回注册顺序（`registry.ts:28`）；Web 端 `apps/web/src/games/index.ts:8-10` 又按 `meta.id` 字母序排（只影响游戏内页面查表，不影响大厅）。
-      · 建议：给 `GameMeta` 加可选 `order?: number`（`packages/protocol/src/…`，`GameCatalog` 继承它），seasons 设 `order: 0`，其余缺省 100，`listGames()` 按 `order` 再按 id 排。这样以后想推新游戏不用改代码顺序。
-      · 验收：`/api/games` 第一个是 seasons；大厅截图（`pnpm --filter @bgx/web shots --only lobby`）第一张卡是四季物语；服务端测试不回归。
+- [x] **B2 四季物语调到最前**（2026-12-02 12:39 完成，部署 `index-ByLwt5bp.js`）：`GameMeta` 加 `order?: number`（缺省 100），`seasonsCatalog` 设 `order: 0`；服务端 `listGames()` 与 Web `gamePlugins` 都按「order → id」排序；大厅游戏选择器与默认选中项随之为四季物语。
+      · 实现：`packages/protocol/src/index.ts`（类型）、`packages/protocol/src/games/seasons.ts`（`order: 0`）、`apps/server/src/games/registry.ts`（`catalogOrder`）、`apps/web/src/games/types.ts`（`GameUiMeta.order`）与 `apps/web/src/games/index.ts`（同一套排序）。四季 UI 的 meta 是 `...seasonsCatalog`，自动继承 order，不用改 `apps/web/src/games/seasons/`。
+      · 验收：新增 `apps/server/src/games/registry.test.ts`（order/缺省/同序 id），975 tests；`/api/games` 首位 `seasons`；线上大厅截图 `apps/web/shots/202612021239/lobby-desktop.png` 第一张卡即四季物语。
+      · 越界说明（FILE-MAP §7.3）：在 `packages/protocol/src/games/seasons.ts` 加了 2 行纯展示元信息 `order: 0`（不动规则/卡表/引擎），请四季班复核；这是 B2 计划本身的一部分。
+      · 原始方案里「Web 只影响查表、不影响大厅」的判断有误：大厅选择器直接用 `listGameUis()`，所以 Web 侧也必须加 order，已一并修。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
 

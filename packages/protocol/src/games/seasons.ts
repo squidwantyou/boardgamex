@@ -16,6 +16,8 @@ import type { GameCatalog } from '../index.js';
 export const seasonsCatalog: GameCatalog = {
   id: 'seasons',
   name: '四季物语',
+  // 主推游戏排在大厅第一位（见 docs/bgx-framework-plan.md B2）。
+  order: 0,
   tagline: '轮抽组牌、掷骰取能、召唤魔法牌，三年后水晶最多者胜',
   description:
     '在线四季物语对局：轮抽 9 张牌分成三年手牌，每年 4 季掷骰选骰，召唤与激活魔法牌，三年结束时结算声望。支持 2–4 人局；开局可选标准卡池或「五福季节」卡池。',

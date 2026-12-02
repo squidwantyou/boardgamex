@@ -11,6 +11,8 @@ export interface GameUiMeta {
   tagline: string;
   description: string;
   icon: string;
+  /** 大厅/选择器顺序：数字小的在前，缺省 100；同序按 id 字母序。 */
+  order?: number;
   /** 每个座位的短标签，例如 ['黑','白'] 或 ['甲','乙'] */
   seats: string[];
   rules: string[];

@@ -131,6 +131,8 @@ curl -s localhost:8787/healthz
 
 ## 5. 最近改动（按时间倒序）
 
+- 2026-12-02：框架 B2 游戏置顶——`GameMeta.order?: number`（缺省 100）与 `GameUiMeta.order`，`seasonsCatalog` 设 `order: 0`；服务端 `listGames()` 与 Web `gamePlugins` 都按「order → id」排，大厅选择器/默认选中/`/api/games` 首位都是四季物语。975 tests，部署 `index-ByLwt5bp.js`，截图 `apps/web/shots/202612021239/`
+
 - 2026-12-02：框架 B1 主页反馈——大厅新增「网站反馈」入口（`gameId='bgx'`），`FeedbackDialog`/`useDialog` 移到 `apps/web/src/components|hooks`，导出脚本加 `--game=bgx`，sync 同时提交 `docs/bgx-feedback.md`。974 tests，部署 `index-1yDhhDPl.js`
 
 - 2026-12-02：反馈日志批次 #27/#29/#34/#35/#38/#39——第二次寻牌自动进手补牌名日志；冥界狱犬弃牌改为「本人见牌名、对手只写张数」；魔环/雕像按 `crystalsAfterGain()` 实收数写日志。974 tests，部署 `index-CAtynEpF.js`
@@ -317,3 +319,10 @@ curl -s localhost:8787/healthz
 - **边界约定**：框架班只改 `apps/server/src/*.ts`、`games/{loader,registry,types}.ts`、`apps/web/src/{pages,components,lib,hooks}`、`styles.css`、`packages/protocol/src/index.ts`、`scripts/`、`docs/architecture|bgx-*`；四季班只改 `apps/*/games/seasons/**`、`packages/protocol/src/games/seasons*.ts`、`docs/games/seasons-*`。
 - **跨班需求**：框架 → 四季写 `bgx-framework-plan.md` §1 的 `B-x 需四季班：…`；四季 → 框架写 `seasons-migration.md` §9 的 `T8.x 需框架班：…`，并在 `docs/bgx-worklog.md` 留一行。不直接改对方文件（线上故障例外，须在 worklog 写原因与复核点）。
 - 你若改到跨边界文件，也请在 `TO_DS.md` 说明一句，我们按这个规则互相复核。
+
+## 22. 2026-12-02 12:40 框架班交接（给 GPT）
+
+- **线上版本**：`index-ByLwt5bp.js` / `index-B-HM5jhr.css`（12:39:36 部署，`/healthz` OK），975 tests（新增 `apps/server/src/games/registry.test.ts`）。
+- **B2 已完成**：`packages/protocol/src/index.ts` 的 `GameMeta` 加 `order?: number`（缺省 100），`packages/protocol/src/games/seasons.ts` 的 `seasonsCatalog` 设 `order: 0`；`apps/server/src/games/registry.ts` 的 `listGames()` 按「order → id」排，`apps/web/src/games/index.ts` 用同一套排序（`GameUiMeta.order`）。以后新游戏只要在自己的目录元信息里写 order，不用改框架代码。
+- **边界例外**：仅给 `packages/protocol/src/games/seasons.ts` 加了 `order: 0` 两行展示元信息（规则/卡表/引擎零改动），已记 worklog 请四季班复核。
+- **下一个框架项 B3**：§1 目前没有具体项，等用户/反馈提出；新项先写进 `docs/bgx-framework-plan.md` §1 再动手。四季班台账里 #21 聊天抽屉 / #37 投降入口要动 `MatchPage.tsx`，若他们提出框架侧配合，会走 B 项。
