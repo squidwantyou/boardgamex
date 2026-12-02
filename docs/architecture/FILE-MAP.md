@@ -79,6 +79,7 @@
 | `backup-db.sh` | SQLite 在线热备 + `integrity_check` + 保留 14 天；`/etc/cron.d/bgx-backup` 每天 04:30 | 框架 |
 | `sync-feedback.sh` | cron 每 10 分钟：导出 seasons + bgx 反馈到 `docs/`，有变化就提交推送 | 框架 |
 | `export-seasons-feedback.mjs` | 导出反馈（`--game=seasons|bgx`） | 框架 |
+| `sync-seasons-mirror.sh` | 四季插件主仓 → `bgx_seasons` 快照的单向同步；默认 `--check`（有差异退出 1），`--write --prune` 写入并重建 MANIFEST；**两班收工前都要跑** | 框架 |
 | `verify-seasons-assets.mjs` | 校验四季卡图/素材哈希 | 季节 |
 | `qa-seasons-browser.mjs` / `start-seasons-local.mjs` / `extract-seasons-markers.mjs` / `rebuild-seasons-full-faces.mjs` | 四季素材与本地联调工具 | 季节 |
 | `make-architecture-diagram.py` / `make-plane-bomb-onepager.py` | 文档配图生成 | 框架 |

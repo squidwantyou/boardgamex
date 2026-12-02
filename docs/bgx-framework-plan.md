@@ -28,6 +28,7 @@
       · 建议：给 `GameMeta` 加可选 `order?: number`（`packages/protocol/src/…`，`GameCatalog` 继承它），seasons 设 `order: 0`，其余缺省 100，`listGames()` 按 `order` 再按 id 排。这样以后想推新游戏不用改代码顺序。
       · 验收：`/api/games` 第一个是 seasons；大厅截图（`pnpm --filter @bgx/web shots --only lobby`）第一张卡是四季物语；服务端测试不回归。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
+- [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
 
 ## §2 规则
 
