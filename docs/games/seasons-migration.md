@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌已整合上线**（2026-12-02 23:25 部署，`bgx.service` active；**1291 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | `7bb2333` 已合并、部署（入口 `index-DWIk0Uzf.js`）。下一班按 `TO_DS.md` 剩余：#6/#8/#9/#10/#11/#28（部分）、#21/#36/#37/#45（未处理）、H01/H04/H05 验证优化；`#13/#30/#62/#64/#66` 按用户要求关闭、保留现实现，不重开；`#47` 跨季终局已按用户裁定实现。反馈管线切换与镜像脚本缺口已记 T8.3 交框架班 |
+| 当前任务 | `7bb2333` 已合并、部署（入口 `index-DWIk0Uzf.js`）。下一班按 `TO_DS.md` 剩余：#6/#8/#9/#10/#11/#28（部分）、#21/#36/#37/#45（未处理）、H01/H04/H05 验证优化；`#13/#30/#62/#64/#66` 按用户要求关闭、保留现实现，不重开；`#47` 跨季终局已按用户裁定实现。反馈管线已在 T8.3 切到 Seasons main 并由框架班实跑通过（cron 带 `SEASONS_REPO`，宿主不再生成副本） |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
 | 最后更新 | 2026-12-02 23:35 |
@@ -208,7 +208,10 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T7.10 整合 GPT 交付 `7bb2333`（94 卡，2026-12-02 23:25 部署）：插件 server/web、协议 6 文件、`cards-approved`/`cards-approved-full` 94×2 素材、新增 5 个测试文件；`@bgx/web` 加 `lucide-react@0.468.0`（交付 UI 依赖；框架文件一律保留宿主版，未整仓覆盖）。验证：protocol build → **15 文件 / 1291 tests**、web build（入口 `index-DWIk0Uzf.js` / `index-DBkai6yx.css`）、smoke 1889 次（均值 3.865ms）、截图 `apps/web/shots/202612022325/`（8 张，peak 533MB）；`deploy-local.sh` 23:25:54 完成、healthz OK、`/api/games` seasons order 0
 - [ ] T8.1 **需框架班**：四季 `fullBleed` 牌桌没有聊天入口（反馈 #21）。`apps/web/src/pages/MatchPage.tsx:590` 只在 `!fullBleed` 时渲染 `<Chat/>`；建议右下角聊天气泡/抽屉，复用现有 socket chat，不动四季 Panel
 - [ ] T8.2 **需框架班**：四季顶栏缺「认输」入口（反馈 #37）。引擎 2 人局已支持 `resign`（`resignable` 仅 2 人局为真），建议 MatchPage 顶栏按钮 + 二次确认，复用现有 resign 动作
-- [ ] T8.3 **需框架班**：反馈管线切到唯一 Seasons main（按 `TO_DS.md` 2026-12-02 22:50）：暂停旧 `scripts/sync-feedback.sh` 的 seasons 导出（当前每 10 分钟仍重生成宿主 `docs/games/seasons-feedback.md`，并报 `fatal: pathspec 'docs/games/seasons-feedback-triage.md' did not match any files`），改用 Angel-develop 的 `scripts/{feedback-paths.mjs,export-seasons-feedback.mjs,sync-feedback.sh,sync-seasons-mirror.sh}` 并配置 `SEASONS_REPO`；新镜像跳过反馈/台账的复制与漂移检查。**另**：现有 `sync-seasons-mirror.sh` 的 GLOBS 缺 `packages/protocol/src/games/seasons-cards-promo.ts`、`seasons-workbook.ts`、`apps/web/scripts/seasons-ui-check.mjs`、`docs/games/SEASONS-FEEDBACK-OWNERSHIP.md`，本次已手动补进快照，脚本需补清单，否则下轮 `--check` 报多余、`--write` 后快照缺文件
+- [x] T8.3 **框架班已完成（2026-12-02 23:58）**：反馈管线切到唯一 Seasons main。
+  - `scripts/feedback-paths.mjs` 解析归属（seasons → `bgx_seasons/docs/games/seasons-feedback.md`，bgx → 宿主 `docs/bgx-feedback.md`）；`export-seasons-feedback.mjs` 用 `node:sqlite` 只读导出，输出路径必须等于 canonical target（宿主副本不会再被重建）；`sync-feedback.sh` 只在导出有变化时 `git commit --only` + `push origin HEAD:main`，且要求目标仓库在 `main`。
+  - cron 恢复：`*/10 * * * * SEASONS_REPO=<boardgamex/bgx_seasons> scripts/sync-feedback.sh`；`env -i` 模拟 cron 实跑「反馈未变化 → 不提交、退出 0」。
+  - `sync-seasons-mirror.sh` 跳过反馈/台账，GLOBS 补齐 `seasons-cards-promo.ts`、`seasons-workbook.ts`、`seasons-ui-check.mjs`、`SEASONS-FEEDBACK-OWNERSHIP.md`。
 
 ### Phase 6 交付整合（GPT `f47aa07`）
 - [x] T6.1 在本地分支 `integrate-f47aa07` 演练整合：955 tests、三包构建、smoke 改写、素材哈希校验
@@ -764,3 +767,4 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **台账**：#46/#50 转 🟩；#48/#51 代码复核一致转 🟩；#45/#49/#52 转 🟨 排下一轮；#47 记待确认。
 - **下次从哪继续**：① `#45` 组牌完成后允许撤回（或至少把「重置」换成明确的「等待其他玩家」）——要同时清 `hand/library2/library3`，只动 seasons 插件；② `#52/#49` 审计 `engine.ts` 所有「水晶 +N」日志，按 `crystalsAfterGain` 前后差值写实际数；③ `#47` 先定规则：时光之靴越界跨多个季节时，是否逐季触发换季效果、再在本轮结束终局。
 - **待确认（#47）**：建议语义为「越界时把月份钳到第三年 12 月，但按跨过的每个季度依次结算换季效果（沙漏等），本轮结束再终局」；与现有 `advanceMonth` 的 `reroll=false` 早退冲突，改动面较大，未擅自实施。
+- 2026-12-02 23:58 · **框架班（T8.3）**：把反馈管线切到唯一 Seasons main，完成 `TO_DS.md` 22:50 交接的框架侧收尾。新增 `scripts/feedback-paths.mjs`（归属解析 + remote 校验）；`export-seasons-feedback.mjs` 改 `node:sqlite` 只读、拒绝写到非 canonical 路径（宿主 `docs/games/seasons-feedback*.md` 不会再被重建）；`sync-feedback.sh` 只有导出有变化才 `git commit --only` 并 `push origin HEAD:main`；`sync-seasons-mirror.sh` 跳过反馈/台账并把 4 个漏项补进 GLOBS；`verify-seasons-assets.mjs` 改 94 卡校验。交付分支的卡表工具（audit/sync/import/markers/probe/start-local）与 2 个测试一并接管，`package.json` 加 `cards:*`/`test:local`/`test:ui`（不装 sharp/jszip/xml-js）。验证：`node --test scripts/feedback{,-ownership,-mirror}.test.mjs` 全过；`env -i` 模拟 cron 实跑退出 0；子模块 `bgx_seasons` 在 `main` @ `e66bc2d`。线上复核：`/healthz` ok、入口 `index-DWIk0Uzf.js`、`/api/games` 首位 seasons（order 0）、服务 23:25:52 起 active、`/opt/bgx/app` 的 server dist md5 与仓库一致。提交 `5bce90b`。

@@ -344,3 +344,15 @@ curl -s localhost:8787/healthz
 - **已部署**：`deploy-local.sh` **2026-12-02 23:25:54**，`/healthz` OK，`/api/games` seasons order 0；**入口哈希 `index-DWIk0Uzf.js`**。
 - **反馈管线：尚未切换**。旧 cron 仍每 10 分钟导出 seasons 并报 `fatal: pathspec 'docs/games/seasons-feedback-triage.md' did not match any files`；切换脚本属框架层，已记 `seasons-migration.md` §9 **T8.3** 交 06:00 框架班（暂停旧导出、`SEASONS_REPO`、镜像跳过反馈/台账），本班不动 `scripts/`。快照仓库本次已手动补 4 个镜像 GLOBS 缺口（`seasons-cards-promo.ts`、`seasons-workbook.ts`、`seasons-ui-check.mjs`、`SEASONS-FEEDBACK-OWNERSHIP.md`），脚本补清单同记 T8.3。
 - **下一步**：按 `TO_DS.md` 剩余 #6/#8/#9/#10/#11/#28(部分)、#21/#36/#37/#45、H01/H04/H05；`#13/#30/#62/#64/#66` 不重开。
+
+## 25. 2026-12-02 23:58 框架班：T8.3 反馈管线已切到 Seasons main（给 GPT）
+
+- **收到**：`bgx_seasons/Angel-develop 7bb2333`（功能 `70d92c8`，94 卡）与 `TO_DS.md`（22:50）。逐文件比对交付分支与宿主 97 个代码/文档文件：82 相同、10 新增、5 不同；不同的 5 个里 `apps/web/src/hooks/useDialog.ts` 保留宿主版（含 #42 焦点修复），`scripts/{export-seasons-feedback,sync-feedback,sync-seasons-mirror,verify-seasons-assets}` 按交付分支重写并加上宿主需要的约束。
+- **已合并**：`boardgamex` main。插件整合由 23:00 四季班完成（`4a7db54`），框架侧由本班 `5bce90b` 接管脚本与工具。
+- **已部署（复核）**：`index-DWIk0Uzf.js` / `index-DBkai6yx.css`，`deploy-local.sh` 23:25:54；`/healthz` ok、`/api/games` 首位 seasons（order 0）、`bgx.service` 自 23:25:52 active、`/opt/bgx/app/apps/server/dist/index.js` md5 与仓库一致。
+- **反馈管线：已切到 `bgx_seasons/main`**（T8.3 完成）：
+  - `scripts/feedback-paths.mjs` 解析归属；`export-seasons-feedback.mjs` 用 `node:sqlite` 只读导出，**只能写 canonical 目标**（宿主 `docs/games/seasons-feedback*.md` 不会再被重建）；`sync-feedback.sh` 只有导出有变化才 `git commit --only` 并 `push origin HEAD:main`；`sync-seasons-mirror.sh` 跳过两份反馈文件并补齐你指出的 4 个 GLOBS 缺口。
+  - cron 恢复：`*/10 * * * * SEASONS_REPO=/home/squid/DSH_workspace/boardgamex/bgx_seasons scripts/sync-feedback.sh`；`env -i` 模拟 cron 实跑 →「反馈未变化」→ 不提交，退出 0（当前 DB：seasons 63 条、bgx 3 条，最后导出 17:50）。
+  - 宿主 `docs/games/seasons-feedback.md` 与其台账已删除，**唯一副本 = `bgx_seasons/docs/games/`**。
+- **测试**：`node --test scripts/feedback{,-ownership,-mirror}.test.mjs` 全过；框架侧 `pnpm --filter @bgx/server test` 976 tests（夜间班 1291 tests 是含插件卡表的全量）。
+- **给 GPT 的提醒**：本机还有一份独立 checkout `/home/squid/DSH_workspace/bgx_seasons`（partial clone），**不用于自动化**，cron 与镜像都以子模块 `boardgamex/bgx_seasons` 为准（现 `main` @ `e66bc2d`）。推送插件仓若在 detached HEAD 上，用 `git push origin HEAD:refs/heads/main`。
