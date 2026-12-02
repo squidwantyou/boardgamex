@@ -10,6 +10,7 @@
 > **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
 0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
+0.5 **框架级玩家反馈**：`docs/bgx-feedback.md`（cron 每 10 分钟导出，玩家写的，只读）→ 把新条目补进 `docs/bgx-feedback-triage.md` 台账 → 从「待处理」里挑一条。若 `bgx-feedback.md` 的导出时间比现在早 20 分钟以上，先手动跑一次 `node scripts/export-seasons-feedback.mjs --game=bgx`（只导出，不提交）再读，避免看到过期清单。**这步不能跳过**（2026-12-02 教训：#42–#44 进了文件但没人读，直到主人发现）。
 1. `docs/bgx-framework-plan.md`（本文）：§1 待办、§2 规则。
 2. `docs/bgx-worklog.md`：**末尾 5 条**，看上一班做到哪、有什么坑。这个是唯一的跨班记忆。
 3. `TO_GPT.md` §0.1 / §3 / §4 / §17：与远端协作者的约定。
@@ -28,6 +29,9 @@
       · 验收：新增 `apps/server/src/games/registry.test.ts`（order/缺省/同序 id），975 tests；`/api/games` 首位 `seasons`；线上大厅截图 `apps/web/shots/202612021239/lobby-desktop.png` 第一张卡即四季物语。
       · 越界说明（FILE-MAP §7.3）：在 `packages/protocol/src/games/seasons.ts` 加了 2 行纯展示元信息 `order: 0`（不动规则/卡表/引擎），请四季班复核；这是 B2 计划本身的一部分。
       · 原始方案里「Web 只影响查表、不影响大厅」的判断有误：大厅选择器直接用 `listGameUis()`，所以 Web 侧也必须加 order，已一并修。
+- [x] **B5 反馈框焦点被抢（#42）**（2026-12-02 12:5x 完成）：`apps/web/src/hooks/useDialog.ts` 的 effect 依赖 `[onClose]` 改为 ref + `[]`，见 `docs/bgx-feedback-triage.md` #42。
+- [ ] **B6 等待页占位块（#43）**：`MatchPage.tsx` waiting 分支的「房主开始后，棋盘会出现在这里」大绿块在未开局时隐藏或缩小，开局后容器不变。
+- [ ] **B7 房间退出/解散按钮（#44）**：房主「解散」复用已有 `POST /api/matches/:id/abort`（仅房主）；非房主「退出」需要新增 `POST /api/matches/:id/leave`（离开但不结束房间，`matches.ts` + 协议 + 房间页按钮 + 二次确认）。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
 

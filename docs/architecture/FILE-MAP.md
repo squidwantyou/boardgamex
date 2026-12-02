@@ -93,6 +93,7 @@
 | `bgx-framework-plan.md` | 框架班计划（B 系列待办） | 框架 |
 | `bgx-worklog.md` | **append-only 工作日志**，所有班次都写 | 共用 |
 | `bgx-feedback.md` | 框架级玩家反馈（`gameId=bgx`，cron 自动导出） | 框架 |
+| `bgx-feedback-triage.md` | 框架反馈的处理台账（唯一状态源，每班开工先读） | 框架 |
 | `games/developing-games.md` | 新增游戏的完整指南 | 框架 |
 | `games/seasons-migration.md` | 四季唯一事实来源（§0 状态 / §9 看板 / §12 日志） | 季节 |
 | `games/seasons-feedback.md` / `-triage.md` | 四季玩家反馈与处理台账 | 季节 |
