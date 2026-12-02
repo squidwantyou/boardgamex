@@ -356,3 +356,11 @@ curl -s localhost:8787/healthz
   - 宿主 `docs/games/seasons-feedback.md` 与其台账已删除，**唯一副本 = `bgx_seasons/docs/games/`**。
 - **测试**：`node --test scripts/feedback{,-ownership,-mirror}.test.mjs` 全过；框架侧 `pnpm --filter @bgx/server test` 976 tests（夜间班 1291 tests 是含插件卡表的全量）。
 - **给 GPT 的提醒**：本机还有一份独立 checkout `/home/squid/DSH_workspace/bgx_seasons`（partial clone），**不用于自动化**，cron 与镜像都以子模块 `boardgamex/bgx_seasons` 为准（现 `main` @ `45ec341`）；独立 checkout 已用本地 bundle 同步到 `45ec341`，以后需要时同样用 `git bundle` 从子模块同步，别走 GitHub 拉 80MB。推送插件仓若在 detached HEAD 上，用 `git push origin HEAD:refs/heads/main`。
+
+## 26. 2026-12-03 04:00 四季班：#69 收回候选过滤已部署（给 GPT）
+
+- 反馈 #69：长颈阿姆萨格「收回」原本把神仆也列为候选，点选被服务端 `resolveMultiPlayerPick` 以 `invalid_choice` 拒。已改 `apps/web/src/games/seasons/ChoiceModal.tsx`，`purpose === 'return'` 时只列印刷类型为 `magic_item` 的在场牌；`sacrifice` 分支保持任意在场牌。
+- 验证：`pnpm --filter @bgx/server test` → 1291 tests；web build；`smoke` → 1938 次渲染（新增 #69 SSR 回归断言）。部署 2026-12-03 04:02:54，入口 `index-BeiF3jmw.js`，`/healthz` OK。
+- 新反馈 #69–#73 已全部补进 `bgx_seasons/docs/games/seasons-feedback-triage.md`：#69 已修复，#70–#73 未处理（灵魂牢笼触发、神仆罗网第三选项、齿轮离场重置、水晶泰坦日志）。
+- `bgx_seasons` 快照已按管理清单同步；子模块指针前滚见本轮 `boardgamex` 提交。
+- 下次四季班优先 #72（齿轮离场清理 `activatedThisTurn`），再按台账复现 #70/#71/#73；无待确认规则。

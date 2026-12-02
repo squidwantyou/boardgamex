@@ -244,9 +244,16 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
       </div>
     );
   } else if (kind === 'multi_player_pick') {
+    // #69：收回只适用于魔法物品；此前把神仆等在场牌也列成候选，点选后被服务端拒绝。
+    // 牺牲（purpose='sacrifice'）仍可选任意在场牌。
+    const candidates = options.purpose === 'return'
+      ? (chooser?.played ?? []).filter(
+          (card) => CARD_BY_ID.get(card.printedId ?? card.i)?.type === 'magic_item',
+        )
+      : (chooser?.played ?? []);
     body = (
       <div className="ss-choice-cards">
-        {(chooser?.played ?? []).map((card) => (
+        {candidates.map((card) => (
           <ChoiceCardButton
             key={card.u}
             card={card}
@@ -254,6 +261,7 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
             onClick={() => setSelectedCards([card.u])}
           />
         ))}
+        {candidates.length === 0 && <p className="ss-muted">场上没有可收回的魔法物品。</p>}
         <button
           type="button"
           className="ss-button ss-button-primary"

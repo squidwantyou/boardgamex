@@ -342,6 +342,29 @@ try {
     pendingSeen.add(pending.kind);
   }
 
+  // #69 回归：长颈阿姆苏格「收回」只能选魔法物品，神仆不得出现在候选里。
+  {
+    const { CARD_BY_ID } = await import('../../../packages/protocol/dist/games/seasons-cards-all.js');
+    const magic = [...CARD_BY_ID.values()].find((card) => card.type === 'magic_item');
+    const familiar = [...CARD_BY_ID.values()].find((card) => card.type === 'familiar');
+    if (!magic || !familiar) throw new Error('#69：卡表缺少 magic_item/familiar');
+    const game = {
+      ...modalView.game,
+      players: modalView.game.players.map((player) => player.seat === 0
+        ? { ...player, played: [{ i: magic.id, u: 8801 }, { i: familiar.id, u: 8802 }] }
+        : player),
+      pendingChoice: {
+        kind: 'multi_player_pick', key: 'amsug', choosingSeat: 0,
+        options: { title: '收回魔法物品', label: '收回', players: [0], purpose: 'return' },
+      },
+      myTurn: true,
+    };
+    const html = renderToStaticMarkup(createElement(ChoiceModal, { game, mySeat: 0, onSend: () => {} }));
+    if (!html.includes(`aria-label="${magic.nameZh}`)) throw new Error('#69：魔法物品候选缺失');
+    if (html.includes(`aria-label="${familiar.nameZh}`)) throw new Error('#69：神仆不应出现在收回候选');
+    renders += 1;
+  }
+
   durs.sort((a, b) => a - b);
   // 术语浮层里的骰面图例（F10.1）：SSR 直接渲染一次，确认图例与说明都在。
   const glossaryMod = await server.ssrLoadModule('/src/games/seasons/Glossary.tsx');

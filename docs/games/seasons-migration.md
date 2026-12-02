@@ -10,11 +10,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | Phase 7：**94 卡正式牌已整合上线**（2026-12-02 23:25 部署，`bgx.service` active；**1291 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | `7bb2333` 已合并、部署（入口 `index-DWIk0Uzf.js`）。下一班按 `TO_DS.md` 剩余：#6/#8/#9/#10/#11/#28（部分）、#21/#36/#37/#45（未处理）、H01/H04/H05 验证优化；`#13/#30/#62/#64/#66` 按用户要求关闭、保留现实现，不重开；`#47` 跨季终局已按用户裁定实现。反馈管线已在 T8.3 切到 Seasons main 并由框架班实跑通过（cron 带 `SEASONS_REPO`，宿主不再生成副本） |
+| 当前阶段 | Phase 7：**94 卡正式牌已整合上线**（2026-12-02 23:25 部署，2026-12-03 04:02 修复 #69 后再部署；`bgx.service` active；**1291 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
+| 当前任务 | 反馈 #69 已修并部署（入口 `index-BeiF3jmw.js`，2026-12-03 04:02）。下一班按 `TO_DS.md` 剩余：#6/#8/#9/#10/#11/#28（部分）、#21/#36/#37/#45（未处理）、H01/H04/H05 验证优化；新反馈 #70–#73 未处理，优先 #72（齿轮离场重置）。`#13/#30/#62/#64/#66` 按用户要求关闭、保留现实现，不重开；`#47` 跨季终局已按用户裁定实现。反馈管线已在 T8.3 切到 Seasons main 并由框架班实跑通过（cron 带 `SEASONS_REPO`，宿主不再生成副本） |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-02 23:35 |
+| 最后更新 | 2026-12-03 04:10 |
 
 ## 1. 目标与边界
 
@@ -206,6 +206,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
       · 974 tests（新增 3 条日志/隐私用例）；部署健康检查 OK
 - [x] T7.9 回归反馈 #46/#50（2026-12-02 12:45 部署）：特殊召唤（`freeEffect`，如神圣圣杯/梦境药水/永恒金杯/复制仪的效果进场）不再触发「召唤时」被动（奥术水蛭/春之杖/对手召唤奖励），改为仅普通召唤与 otus 召唤触发；`apps/server/src/games/seasons/engine.ts` 的 `settleSummonedCard` 加 origin 守卫，新增 1 条测试；976 tests
 - [x] T7.10 整合 GPT 交付 `7bb2333`（94 卡，2026-12-02 23:25 部署）：插件 server/web、协议 6 文件、`cards-approved`/`cards-approved-full` 94×2 素材、新增 5 个测试文件；`@bgx/web` 加 `lucide-react@0.468.0`（交付 UI 依赖；框架文件一律保留宿主版，未整仓覆盖）。验证：protocol build → **15 文件 / 1291 tests**、web build（入口 `index-DWIk0Uzf.js` / `index-DBkai6yx.css`）、smoke 1889 次（均值 3.865ms）、截图 `apps/web/shots/202612022325/`（8 张，peak 533MB）；`deploy-local.sh` 23:25:54 完成、healthz OK、`/api/games` seasons order 0
+- [x] T7.11 反馈 #69（2026-12-03 04:02 部署）：长颈阿姆萨格「收回」候选只列魔法物品——`ChoiceModal.tsx` 的 `multi_player_pick` 在 `purpose === 'return'` 时按 `printedCardType === 'magic_item'` 过滤，神仆不再可点；牺牲分支仍可选任意在场牌，空候选显示提示。SSR 冒烟新增 #69 断言（魔法物品在、神仆不在），1291 tests、1938 次渲染；入口 `index-BeiF3jmw.js`
 - [ ] T8.1 **需框架班**：四季 `fullBleed` 牌桌没有聊天入口（反馈 #21）。`apps/web/src/pages/MatchPage.tsx:590` 只在 `!fullBleed` 时渲染 `<Chat/>`；建议右下角聊天气泡/抽屉，复用现有 socket chat，不动四季 Panel
 - [ ] T8.2 **需框架班**：四季顶栏缺「认输」入口（反馈 #37）。引擎 2 人局已支持 `resign`（`resignable` 仅 2 人局为真），建议 MatchPage 顶栏按钮 + 二次确认，复用现有 resign 动作
 - [x] T8.3 **框架班已完成（2026-12-02 23:58）**：反馈管线切到唯一 Seasons main。
@@ -768,3 +769,15 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **下次从哪继续**：① `#45` 组牌完成后允许撤回（或至少把「重置」换成明确的「等待其他玩家」）——要同时清 `hand/library2/library3`，只动 seasons 插件；② `#52/#49` 审计 `engine.ts` 所有「水晶 +N」日志，按 `crystalsAfterGain` 前后差值写实际数；③ `#47` 先定规则：时光之靴越界跨多个季节时，是否逐季触发换季效果、再在本轮结束终局。
 - **待确认（#47）**：建议语义为「越界时把月份钳到第三年 12 月，但按跨过的每个季度依次结算换季效果（沙漏等），本轮结束再终局」；与现有 `advanceMonth` 的 `reroll=false` 早退冲突，改动面较大，未擅自实施。
 - 2026-12-02 23:58 · **框架班（T8.3）**：把反馈管线切到唯一 Seasons main，完成 `TO_DS.md` 22:50 交接的框架侧收尾。新增 `scripts/feedback-paths.mjs`（归属解析 + remote 校验）；`export-seasons-feedback.mjs` 改 `node:sqlite` 只读、拒绝写到非 canonical 路径（宿主 `docs/games/seasons-feedback*.md` 不会再被重建）；`sync-feedback.sh` 只有导出有变化才 `git commit --only` 并 `push origin HEAD:main`；`sync-seasons-mirror.sh` 跳过反馈/台账并把 4 个漏项补进 GLOBS；`verify-seasons-assets.mjs` 改 94 卡校验。交付分支的卡表工具（audit/sync/import/markers/probe/start-local）与 2 个测试一并接管，`package.json` 加 `cards:*`/`test:local`/`test:ui`（不装 sharp/jszip/xml-js）。验证：`node --test scripts/feedback{,-ownership,-mirror}.test.mjs` 全过；`env -i` 模拟 cron 实跑退出 0；子模块 `bgx_seasons` 在 `main` @ `e66bc2d`。线上复核：`/healthz` ok、入口 `index-DWIk0Uzf.js`、`/api/games` 首位 seasons（order 0）、服务 23:25:52 起 active、`/opt/bgx/app` 的 server dist md5 与仓库一致。提交 `5bce90b`。
+
+### 2026-12-03 04:05 · 反馈 #69 长颈阿姆萨格「收回」候选混入神仆
+
+- **起因**：玩家反馈 #69（2026-12-03 00:18:51）说长颈阿姆萨格可回手神仆，与规则「只能收回魔法物品」不符；同批 #70–#73 先入账，本轮只修可复现且范围最小的 #69。
+- **根因**：`apps/web/src/games/seasons/ChoiceModal.tsx` 的 `multi_player_pick` 分支把 `chooser.played` 全列成候选，而服务端 `resolveMultiPlayerPick` 对 `purpose === 'return'` 校验印刷类型必须为 `magic_item`，玩家点选神仆只会收到 `invalid_choice`。
+- **改动**：候选按 `purpose` 过滤——`return` 仅保留 `CARD_BY_ID.get(card.printedId ?? card.i)?.type === 'magic_item'`；`sacrifice` 保持任意在场牌；候选为空显示「场上没有可收回的魔法物品。」。
+- **验证**：`pnpm --filter @bgx/server test` → 15 files / **1291 tests**；protocol build、web build `index-BeiF3jmw.js`；`pnpm --filter @bgx/web smoke` → **1938 次渲染**（新增 #69 SSR 断言：魔法物品在候选、神仆不在）。
+- **部署**：`deploy-local.sh` 04:02:54 完成，`/healthz` OK，`/api/games` seasons 首位；入口 `index-BeiF3jmw.js` / `index-DBkai6yx.css`。
+- **截图**：本次只改弹窗候选过滤，需构造「阿姆萨格 + 神仆在场」的特定局面；SSR 断言直接渲染该形状并检查候选，覆盖强于首页截图，故未另跑 `shots`（非布局改动）。
+- **台账**：#69 转已修复；#70–#73 记未处理（灵魂牢笼触发、神仆罗网第三选项、齿轮离场重置、水晶泰坦日志）。
+- **下次从哪继续**：#72 齿轮离场清理 `activatedThisTurn` 范围小、可先复现；#71 查 choice 分支生成；#73 补日志前先核对实际结算；#70 需构造进场触发链。
+- **待确认**：无。

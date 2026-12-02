@@ -9,9 +9,9 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 当前阶段 | 交付 `7bb2333`（94 卡）已合入 main 并部署（入口 `index-DWIk0Uzf.js`，2026-12-02 23:25）；新牌桌 UI（`ss-table`/`TableCard`/`ReserveBank`/`table.css`）在线上，F1–F10 自研 UI 仍以交付版本为准 |
-| 当前任务 | H03 整页适配（需真实视口验证）；H05 已做；H01/H04 按 `TO_DS.md` 剩余验证优化；其余按试玩反馈 |
-| 最后更新 | 2026-12-02 23:35 |
+| 当前阶段 | 交付 `7bb2333`（94 卡）已合入 main 并部署（入口 `index-BeiF3jmw.js`，2026-12-03 04:02 含 #69 修复）；新牌桌 UI（`ss-table`/`TableCard`/`ReserveBank`/`table.css`）在线上，F1–F10 自研 UI 仍以交付版本为准 |
+| 当前任务 | 反馈 #69 收回候选过滤已修（`ChoiceModal.tsx`）；下一班优先 #72 齿轮离场重置，其余按试玩反馈与 `TO_DS.md` 剩余 |
+| 最后更新 | 2026-12-03 04:10 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -473,3 +473,10 @@
 - **牌桌顶栏**：`弃牌 {discardCount}`；`myTurn` 时绿色脉冲条替代黄色等待条（文案按 pendingChoice/draft/organize/play 区分）；`.ss-icon-button` 宽度自适应修「战况」出框。
 - **手机牌桌重叠（A1）**：`max-height:860px/720px` 两条查询只对 `min-width:661px` 生效，`.ss-wheel` 加 `max-width/max-height:100%`。原因：844 高的手机同时命中「窄」和「矮」，矮屏规则后写、把轮盘放大到 190px 撑破 130px 栅格列。
 - 截图：`apps/web/shots/202612012305/`（首页/牌桌 × 桌面/手机）、`apps/web/shots/202612012308/play-mobile.png`（修重叠后）。
+
+### 2026-12-03 04:05 · 反馈 #69 收回候选过滤
+
+- `ChoiceModal.tsx` 的 `multi_player_pick` 在 `purpose === 'return'` 时只列印刷类型为 `magic_item` 的在场牌，神仆等不再出现在「收回」候选；`sacrifice` 分支不变。
+- `seasons-render-smoke.mjs` 增加 SSR 回归：构造魔法物品 + 神仆同时在场的 return 选择，断言卡名只出现前者。
+- 验证：1291 tests、web build、smoke 1938 次；部署入口 `index-BeiF3jmw.js`（2026-12-03 04:02）。
+- 下次：反馈 #72（齿轮牌离场再打出重置激活）可先复现；#70/#71/#73 见 triage 台账。
