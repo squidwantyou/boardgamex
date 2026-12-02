@@ -6,8 +6,10 @@
 
 ## §0 开班必读
 
-> 最后更新：2026-12-02 06:03 · B1 已完成并部署（`index-1yDhhDPl.js`），下一个框架项是 B2。
+> 最后更新：2026-12-02 10:40 · B1 已完成并部署（`index-1yDhhDPl.js`），下一个框架项是 B2。
+> **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
+0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
 1. `docs/bgx-framework-plan.md`（本文）：§1 待办、§2 规则。
 2. `docs/bgx-worklog.md`：**末尾 5 条**，看上一班做到哪、有什么坑。这个是唯一的跨班记忆。
 3. `TO_GPT.md` §0.1 / §3 / §4 / §17：与远端协作者的约定。
@@ -29,7 +31,7 @@
 
 ## §2 规则
 
-- 只做框架层。四季规则、卡表、裁定 → 交给 23:00/04:00 班，不在这里改。
+- 只做框架层。四季规则、卡表、裁定、牌桌 UI → 交给 23:00/04:00 的 `bgx_seasons 游戏推进班`，不在这里改（文件级清单见 `docs/architecture/FILE-MAP.md` §0）。需要四季配合的写 §1 一条 `B-x 需四季班：…`，不要直接改插件文件。
 - 改框架核心（`server.ts` / `matches.ts` / `protocol` 核心 / `MatchPage.tsx`）要谨慎：先看 `TO_GPT.md` §4 约定，必要时在 worklog 里写清理由。
 - 验证：`pnpm --filter @bgx/server test` 必跑；前端改动加 `NODE_OPTIONS=--max-old-space-size=512 pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke`；看得见的东西跑 `pnpm --filter @bgx/web shots` 出图。
 - 验证通过 → 直接 `bash scripts/deploy-local.sh`（用户 11-26 授权），入口哈希写进 worklog。

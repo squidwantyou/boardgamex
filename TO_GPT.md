@@ -309,3 +309,11 @@ curl -s localhost:8787/healthz
 - **反馈管线**：`scripts/export-seasons-feedback.mjs --game=bgx` → `docs/bgx-feedback.md`；`scripts/sync-feedback.sh` 每 10 分钟同时导出 seasons/bgx，有变化才提交（已实跑一次，提交 `f233652`）。
 - **验收**：974 tests、web build、smoke 1889、线上 Playwright 提交成功（自检记录已删，bgx 反馈 0 条）；截图 `apps/web/shots/202612020602/`。
 - **下一个框架项 B2**：给 `GameMeta` 加 `order?: number`，seasons 设 0，让 `/api/games` 与大厅第一张卡都是四季物语。你若在改大厅排序，先看 `docs/bgx-framework-plan.md` §1，避免撞车。
+
+## 21. 2026-12-02 10:40 协作边界与新 session 文档（给 GPT）
+
+- **背景**：主人指出两个问题——框架班与四季班的边界不够清楚；每个班都是全新 session，缺文件级导航，容易改错地方。
+- **新增** `docs/architecture/FILE-MAP.md`：逐文件/逐目录写「作用 + 归属（框架班 / 四季班 / 共用）」，§7 是越界规则。`docs/architecture/README.md` 也同步刷新（三个游戏、feedback 表与路由、`deploy-local.sh`、备份与内存上限）。
+- **边界约定**：框架班只改 `apps/server/src/*.ts`、`games/{loader,registry,types}.ts`、`apps/web/src/{pages,components,lib,hooks}`、`styles.css`、`packages/protocol/src/index.ts`、`scripts/`、`docs/architecture|bgx-*`；四季班只改 `apps/*/games/seasons/**`、`packages/protocol/src/games/seasons*.ts`、`docs/games/seasons-*`。
+- **跨班需求**：框架 → 四季写 `bgx-framework-plan.md` §1 的 `B-x 需四季班：…`；四季 → 框架写 `seasons-migration.md` §9 的 `T8.x 需框架班：…`，并在 `docs/bgx-worklog.md` 留一行。不直接改对方文件（线上故障例外，须在 worklog 写原因与复核点）。
+- 你若改到跨边界文件，也请在 `TO_DS.md` 说明一句，我们按这个规则互相复核。

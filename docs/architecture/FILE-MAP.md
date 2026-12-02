@@ -1,0 +1,108 @@
+# 文件地图与改动边界
+
+> 给**全新 session** 用的导航：每个文件干什么、归谁改。
+> 配套：`docs/architecture/README.md`（架构全貌：分层、API、数据模型、一次动作的链路）。
+> 维护规则：新增/移动文件时同步更新本文件；不确定归属就写「共用」，并在 worklog 里说明挑了哪一班做。
+
+## §0 两个班次的分工
+
+| 班次 | 时间 | 职责 | 典型改动 |
+| --- | --- | --- | --- |
+| **框架改进班**（`schedule-4af54630`） | 06:00 | BGX 框架：大厅、房间、用户、聊天、反馈管线、观战、部署、工程化、架构文档 | `apps/server/src/*.ts`、`apps/server/src/games/{loader,registry,types}.ts`、`apps/web/src/{pages,components,lib,hooks}/*`、`apps/web/src/styles.css`、`packages/protocol/src/index.ts`、`scripts/`、`docs/architecture/`、`docs/bgx-*` |
+| **bgx_seasons 游戏推进班**（`schedule-93e1ea80`） | 23:00 / 04:00 | 只改四季物语这个**游戏插件**：规则、卡表、裁定、牌桌 UI、游戏内反馈处理 | `apps/server/src/games/seasons/**`、`apps/web/src/games/seasons/**`、`packages/protocol/src/games/seasons*.ts`、`docs/games/seasons-*` |
+
+**为什么分开**：框架以后会有更多游戏（新游戏 = 新插件目录，不改框架）。框架班改的是「所有游戏共用的那层」，季节班改的是「一个插件内部」。两边同时改同一个文件最容易冲突——所以默认互不越界。
+
+## §1 顶层
+
+| 路径 | 作用 | 归属 |
+| --- | --- | --- |
+| `apps/server/` | Fastify + Socket.IO 服务端 | 框架 |
+| `apps/web/` | React SPA（Vite） | 框架 |
+| `packages/protocol/` | 前后端共享类型与 Zod schema | 框架（游戏类型文件归季节） |
+| `scripts/` | 部署、备份、反馈导出、资产校验、截图等运维脚本 | 框架 |
+| `docs/` | 全部文档 | 按子目录分 |
+| `TO_GPT.md` / `TO_DS.md` | 与远端协作者（GPT）的通信板 | 共用，追加 |
+| `bgx_seasons/` | submodule：四季插件的独立仓库（含同一批文档的镜像） | 季节 |
+| `pnpm-workspace.yaml`、根 `package.json` | 工作区与命令入口 | 框架 |
+
+## §2 协议层 `packages/protocol/src/`
+
+| 文件 | 作用 | 归属 |
+| --- | --- | --- |
+| `index.ts` | 通用类型：`MatchView`、`GameEvent`、`GameCatalog`、`GameMeta`、`GameOptionDefinition`、房间/玩家摘要 | 框架（改这里影响全部游戏，谨慎） |
+| `games/seasons.ts` | 四季的动作/视图/目录类型与 schema（`SeasonsAction`、`SeasonsGameView`、`seasonsCatalog`） | 季节 |
+| `games/seasons-cards.ts` / `-ext.ts` / `-all.ts` | 四季卡表（基础 50 + 两套扩展，90 张） | 季节 |
+| `games/reversi.ts`、`games/plane-bomb.ts` | 另外两个游戏的类型 | 框架（示例游戏，改动走框架班） |
+
+## §3 服务端 `apps/server/src/`
+
+| 文件 | 作用 | 归属 |
+| --- | --- | --- |
+| `index.ts` | 进程入口：建 Fastify、注册路由与 socket、启动后台任务、优雅关闭 | 框架（谨慎） |
+| `http.ts` | 所有 REST 路由（`/healthz`、`/api/me`、auth、games、feedback、users、matches、chat） | 框架 |
+| `realtime.ts` | Socket.IO：握手鉴权、`join/action/chat/leave`、`snapshot/update/chat/rematch/error` 推送、聊天限流 | 框架（谨慎） |
+| `matches.ts` | 领域服务：建房/加入/开局/动作/认输/中止/再来一局/公开房列表/`buildView`/过期清理 | 框架（最核心，改前看 `TO_GPT.md` §4） |
+| `db.ts` | SQLite 建表、迁移、所有 SQL（含 `feedback`、`chat_messages`、session） | 框架 |
+| `auth.ts` / `password.ts` | 游客建号、注册/登录/登出、scrypt 哈希、session 生命周期 | 框架 |
+| `profiles.ts` | 玩家主页统计（胜/负/和/进行中、私密局可见性） | 框架 |
+| `config.ts` / `errors.ts` / `random.ts` | 环境变量、统一错误、可复现随机源 | 框架 |
+| `games/loader.ts` | 启动时扫描 `games/<id>/index.ts` 注册插件（顺序 = readdir 顺序） | 框架（谨慎） |
+| `games/registry.ts` | 插件注册表、`getGame`、`listGames`（`/api/games` 的数据源） | 框架（谨慎） |
+| `games/types.ts` | `GameEngine` / `GamePlugin` 插件契约 | 框架（契约，改动需两个班都知道） |
+| `games/seasons/**` | **四季插件**：`index.ts`(plugin)、`engine.ts`(状态机 1000+ 行)、`rules/{choice,dice,play,state,const,random}.ts`、`cards/{registry,effects,base,support,activation-handlers,event-handlers}.ts`、三个测试文件 | 季节 |
+| `games/reversi/`、`games/plane-bomb/` | 另外两个游戏插件 | 框架 |
+
+## §4 前端 `apps/web/src/`
+
+| 文件 | 作用 | 归属 |
+| --- | --- | --- |
+| `main.tsx` / `App.tsx` | 入口与路由（`/`、`/m/:id`、`/p/:id`） | 框架 |
+| `pages/Lobby.tsx` | 大厅：游戏卡、建房、房间号加入、公开房列表、框架反馈入口 | 框架 |
+| `pages/MatchPage.tsx` | 对局页：连接、快照/增量、动作发送、聊天、认输、再来一局、`fullBleed` 布局 | 框架（谨慎：所有游戏都跑它） |
+| `pages/ProfilePage.tsx` | 玩家主页 | 框架 |
+| `components/` | `Header`、`AuthDialog`、`Chat`、`Toast`、`GameOptions`、`FeedbackDialog`（框架反馈，`gameId='bgx'`） | 框架 |
+| `hooks/` | `useMe`、`useDialog`、`useToast`、`usePageMeta` | 框架 |
+| `lib/api.ts` / `lib/socket.ts` / `lib/format.ts` | fetch 封装、Socket.IO 客户端、格式化 | 框架 |
+| `styles.css` | 全局样式与响应式断点（640px 等） | 框架 |
+| `games/types.ts` | `GameUiPlugin` / `GameUiMeta` / `GamePanelProps` 前端插件契约 | 框架（契约） |
+| `games/index.ts` | 自动发现 `games/<id>/index.tsx` | 框架 |
+| `games/seasons/**` | **四季 UI 插件**：`index.tsx`(plugin)、`Panel.tsx`(牌桌)、`ChoiceModal`、`LogPanel`、`ReserveBank`、`ResultScreen`、`Glossary`、`Onboarding`、`art.ts`、`card-copy.ts`、`styles.css`/`table.css`/`tokens.css` | 季节 |
+| `games/{reversi,plane-bomb}/` | 另外两个游戏的 UI | 框架 |
+
+## §5 脚本 `scripts/`
+
+| 脚本 | 作用 | 归属 |
+| --- | --- | --- |
+| `deploy-local.sh` | **线上部署**（rsync 静态与服务端 + 重启 + healthz） | 框架 |
+| `deploy.sh` | 旧部署脚本（历史，参考） | 框架 |
+| `backup-db.sh` | SQLite 在线热备 + `integrity_check` + 保留 14 天；`/etc/cron.d/bgx-backup` 每天 04:30 | 框架 |
+| `sync-feedback.sh` | cron 每 10 分钟：导出 seasons + bgx 反馈到 `docs/`，有变化就提交推送 | 框架 |
+| `export-seasons-feedback.mjs` | 导出反馈（`--game=seasons|bgx`） | 框架 |
+| `verify-seasons-assets.mjs` | 校验四季卡图/素材哈希 | 季节 |
+| `qa-seasons-browser.mjs` / `start-seasons-local.mjs` / `extract-seasons-markers.mjs` / `rebuild-seasons-full-faces.mjs` | 四季素材与本地联调工具 | 季节 |
+| `make-architecture-diagram.py` / `make-plane-bomb-onepager.py` | 文档配图生成 | 框架 |
+
+## §6 文档 `docs/`
+
+| 路径 | 作用 | 归属 |
+| --- | --- | --- |
+| `architecture/README.md` | 架构全貌（分层/API/socket/数据模型/链路/部署） | 框架 |
+| `architecture/FILE-MAP.md` | 本文件：文件地图 + 改动边界 | 框架 |
+| `bgx-framework-plan.md` | 框架班计划（B 系列待办） | 框架 |
+| `bgx-worklog.md` | **append-only 工作日志**，所有班次都写 | 共用 |
+| `bgx-feedback.md` | 框架级玩家反馈（`gameId=bgx`，cron 自动导出） | 框架 |
+| `games/developing-games.md` | 新增游戏的完整指南 | 框架 |
+| `games/seasons-migration.md` | 四季唯一事实来源（§0 状态 / §9 看板 / §12 日志） | 季节 |
+| `games/seasons-feedback.md` / `-triage.md` | 四季玩家反馈与处理台账 | 季节 |
+| `games/seasons-frontend-plan.md` | 四季前端 F 系列计划 | 季节 |
+| `card-effects.md`、`seasons-assets.json`、`seasons-rework-*` | 四季卡牌效果与素材 | 季节 |
+| `tech-selection.md` | 技术选型 | 框架 |
+| `games/plane-bomb-*.md`、`games/reversi*` | 另外两个游戏的文档 | 框架 |
+
+## §7 越界怎么办
+
+1. **先判断**：这处改动是「所有游戏共用的框架」还是「只影响四季」？按上表归属。
+2. **需要对面配合**（例如四季需要框架加一个通用能力）：不要直接改对方文件——写进 `docs/bgx-framework-plan.md` §1 作为 B 项（或反之写进 `seasons-migration.md` §9 的 T 项），在 worklog 记一行「需框架班：…」，让对方在**下一班**做。跨班协作靠文档，不靠同时改同一个文件。
+3. **必须当场改**（线上坏了、阻塞本次任务）：改可以，但必须在 worklog 写清「越界原因 + 改了什么 + 需要对方复核」，并在 `TO_GPT.md` 提一句。
+4. 无论哪班，改完都要跑对应验证：框架 `pnpm --filter @bgx/server test` + web build/smoke；四季另加卡表/隐私测试。

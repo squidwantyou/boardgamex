@@ -198,6 +198,8 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
       · 390 手机：品牌 `BGX` 换行、右上 `大厅` 竖排（`.brand`/`.brand-name`，`styles.css:123-147`；640 断点 `styles.css:1399` 只隐藏了 `.brand-sub`）
       · 390 手机：顶部昵称被截成「敏捷的熊猫8…」，无省略号提示
 - [x] T7.8 反馈日志批次（2026-12-02 04:03 部署，入口 `index-CAtynEpF.js` / `index-DviiDQ_Q.css`）：
+
+> **协作边界（2026-12-02 10:40 起）**：本班只改四季插件（`apps/*/games/seasons/**`、`packages/protocol/src/games/seasons*.ts`、`docs/games/seasons-*` 等，完整清单与归属见 `docs/architecture/FILE-MAP.md`）。需要框架配合时，在 §9 加一条 `T8.x 需框架班：…` 并在 `docs/bgx-worklog.md` 记一行，由 06:00 框架班处理；不直接改框架文件。
       · #29/#34/#38 伊斯塔卷轴/精灵捕捉网第二次寻牌命中后自动进手无日志 → 补「获得『牌名』」公开日志
       · #35/#39 冥界狱犬弃牌 → `SeasonsLogEntry.seats` 私密日志：本人见「弃掉『牌名』」，对手/观战只写「弃掉 1 张手牌」
       · #27 时光魔环/埃欧利斯雕像改用 `crystalsAfterGain()` 实收数写日志（伊欧的爪牙抑制时写「获得 0 水晶」）

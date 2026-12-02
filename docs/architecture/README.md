@@ -5,7 +5,7 @@
 > 高清矢量版：[bgx-architecture.svg](bgx-architecture.svg)  
 > 生成脚本：`python3 scripts/make-architecture-diagram.py`（需要 `pillow` 与 `cairosvg`）
 
-BGX 是一个**单服务器、前后端分离**的在线桌游站点。前端只负责界面与输入；房间、座位、回合、胜负、聊天、玩家资料全部由服务端计算并持久化。目前内置黑白棋与炸飞机；游戏是独立插件，服务端引擎与前端界面都按目录自动发现，框架不 import 任何具体棋种。
+BGX 是一个**单服务器、前后端分离**的在线桌游站点。前端只负责界面与输入；房间、座位、回合、胜负、聊天、玩家资料全部由服务端计算并持久化。目前内置四季物语、黑白棋、炸飞机三个游戏；游戏是独立插件，服务端引擎与前端界面都按目录自动发现，框架不 import 任何具体棋种。
 
 ## 1. 一眼看全
 
@@ -21,7 +21,7 @@ Node.js 22 进程（systemd: bgx.service，User=bgx）
    ├─ Fastify 5 HTTP API      账号 / 房间 / 玩家主页 / 健康检查
    ├─ Socket.IO 4 实时层       join / action / chat / 快照与增量推送
    ├─ 领域服务                 matches / profiles / auth / session
-   ├─ 游戏插件                 games/<id> 自动发现；Reversi / PlaneBomb
+   ├─ 游戏插件                 games/<id> 自动发现；Seasons / Reversi / PlaneBomb
    └─ 后台任务                 过期 session 清理、废弃房间清理
    │
    ▼
@@ -46,10 +46,14 @@ SQLite  /var/lib/bgx/bgx.db（WAL）
 
 - `apps/web/src/lib/api.ts` — fetch 封装，统一 `credentials` 与错误结构
 - `apps/web/src/lib/socket.ts` — Socket.IO 客户端，`transports:['websocket']`，`path=/bgx/socket.io`
-- `apps/web/src/pages/MatchPage.tsx` — 连接、快照、动作、聊天、错误处理
-- `apps/web/src/components/PlaneBombGame.tsx`、`Board.tsx` — 棋盘渲染
-- `apps/web/src/hooks/usePageMeta.ts` — 页面标题与 description
+- `apps/web/src/pages/MatchPage.tsx` — 连接、快照、动作、聊天、错误处理；`fullBleed` 布局切换
+- `apps/web/src/components/FeedbackDialog.tsx` — 反馈弹窗（大厅 `gameId='bgx'` 收集框架反馈，对局内默认当前游戏）
+- `apps/web/src/games/seasons/` — 四季物语 UI 插件（`Panel.tsx` 牌桌、`ChoiceModal` 选择、`LogPanel` 日志、`table.css` 布局）
+- `apps/web/src/games/{reversi,plane-bomb}/` — 另外两个游戏的棋盘渲染
+- `apps/web/src/hooks/` — `useMe` / `useDialog` / `useToast` / `usePageMeta`
 - `apps/web/src/pages/ProfilePage.tsx` — 玩家资料与历史
+
+文件级导航与「哪个班次改哪里」见 [FILE-MAP.md](FILE-MAP.md)。
 
 前端**不保存权威棋局状态**：刷新或断线后重新 `join`，服务端返回当前 `snapshot`。棋盘、按钮是否可点、合法落点都由 `view` 决定。
 
@@ -72,6 +76,9 @@ SQLite  /var/lib/bgx/bgx.db（WAL）
 | POST | `/api/auth/login` | 登录；成功后换发新 session |
 | POST | `/api/auth/logout` | 退出；删除旧 session，生成新游客 |
 | GET | `/api/games` | 已注册游戏列表（registry 驱动） |
+| GET | `/api/feedback/count?gameId=` | 反馈条数（入口角标） |
+| POST | `/api/feedback` | 提交反馈 `{ gameId, category, message, contact?, matchId? }` |
+| GET\|POST | `/api/debug/session` | 调试：查看/切换当前 session（开发用） |
 | GET | `/api/users/:id` | 玩家资料 + 历史对局（私密局按 viewer 过滤） |
 | GET | `/api/matches?status=` | 公开房间列表（`waiting` / `active` / `all`） |
 | POST | `/api/matches` | 创建房间，body `{ gameId, visibility, options? }` |
@@ -108,7 +115,7 @@ Cookie 为 `bgx_sid`：HttpOnly、`Path=/bgx`、SameSite=Lax，线上加 `Secure
 | `rematch` | `{ matchId }` |
 | `error` | `{ code, message, actionId? }` |
 
-动作类型由游戏决定：黑白棋 `move` / `resign`；炸飞机 `place` / `fire` / `resign`。所有入站消息先过 Zod。
+动作类型由游戏决定：黑白棋 `move` / `resign`；炸飞机 `place` / `fire` / `resign`；四季物语 `draft-pick` / `organize` / `draft-dice` / `summon` / `activate` / `end-turn` / `resolve-choice` / `resign` 等（见 `packages/protocol/src/games/seasons.ts`）。所有入站消息先过 Zod。
 
 ### 3.3 领域服务
 
@@ -180,7 +187,10 @@ match_events(match_id, seq, actor, type, payload, created_at)
 match_actions(match_id, action_id, seat, seq, payload, created_at)
 match_rankings(match_id, user_id, seat, rank, score, created_at)
 chat_messages(id, match_id, user_id, name, body, created_at)
+feedback(id, game_id, category, message, contact, user_id, match_id, created_at)
 ```
+
+`feedback.game_id` 为 `bgx` 表示框架级反馈（大厅入口），其余为具体游戏（如 `seasons`）。
 
 关键点：
 
@@ -226,7 +236,10 @@ COMMIT;
 | 进程 | `systemd` 单元 `bgx.service`，User=bgx |
 | 监听 | `127.0.0.1:8787` |
 | 反向代理 | Apache2，`/bgx/api` 与 `/bgx/socket.io` |
-| 部署脚本 | `bash scripts/deploy.sh` |
+| 部署脚本 | `bash scripts/deploy-local.sh`（构建→rsync→重启→healthz） |
+| 数据库备份 | `scripts/backup-db.sh` → `/var/backups/bgx/bgx-YYYYMMDD.db`，保留 14 天；`/etc/cron.d/bgx-backup` 每天 04:30 |
+| 内存上限 | `bgx.service` 的 `MemoryMax=1G` / `MemoryHigh=512M` / `MemorySwapMax=256M`（systemd drop-in） |
+| 反馈同步 | `/etc/cron.d` 外的用户 crontab：`*/10 * * * * scripts/sync-feedback.sh`（导出 seasons+bgx 到 docs 并提交） |
 
 环境变量：`NODE_ENV=production`、`PORT=8787`、`HOST=127.0.0.1`、`DB_PATH=/var/lib/bgx/bgx.db`、`PUBLIC_BASE_PATH=/bgx`、`COOKIE_SECURE=1`。
 
@@ -242,7 +255,7 @@ COMMIT;
 - **单写者**：SQLite 适合当前规模；高并发写需要换 PostgreSQL 或加队列
 - **无 Redis / MQ / K8s**：第一版刻意不上，降低运维面
 - **动作不设时间限流**：回合制 + `actionId` 幂等已经足够；滥用留给网关
-- **没有自动备份**：数据库备份需要运维侧定时 `sqlite3 .backup` 或文件快照
+- **备份是单机的**：每天 04:30 热备到 `/var/backups/bgx/`（14 天、`integrity_check`），异地容灾还没有
 - **事件日志不是完整回放**：炸飞机布阵事件不含坐标；完整状态在 `matches.state`
 
 ## 8. 新增一个游戏
@@ -250,7 +263,7 @@ COMMIT;
 1. `packages/protocol/src/games/<id>.ts`：catalog、视图类型、动作类型、Zod schema
 2. `apps/server/src/games/<id>/`：纯函数 `engine.ts` + 导出 `plugin` 的 `index.ts`
 3. `apps/web/src/games/<id>/`：导出 `GameUiPlugin` 的 `index.tsx` 与棋盘组件
-4. 补引擎单测；`pnpm test && pnpm build && pnpm deploy`
+4. 补引擎单测；`pnpm --filter @bgx/server test`、`pnpm --filter @bgx/web build`、`pnpm --filter @bgx/web smoke`，再 `bash scripts/deploy-local.sh`
 5. 线上验证大厅、对局、观战、断线重连
 
 不需要改 `MatchPage`、`Lobby`、`registry`、入口或协议核心。完整指南见
