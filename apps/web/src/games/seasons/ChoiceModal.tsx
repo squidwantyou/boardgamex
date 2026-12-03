@@ -52,14 +52,12 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
   const pending = game.pendingChoice;
   const [alloc, setAlloc] = useState<Record<Element, number>>({ water: 0, air: 0, fire: 0, earth: 0 });
   const [selectedCards, setSelectedCards] = useState<number[]>([]);
-  const [steps, setSteps] = useState(1);
   const [storedPicked, setStoredPicked] = useState<string[]>([]);
 
   const choiceKey = pending ? `${pending.kind}:${pending.key}:${JSON.stringify(pending.options)}` : '';
   useEffect(() => {
     setAlloc({ water: 0, air: 0, fire: 0, earth: 0 });
     setSelectedCards([]);
-    setSteps(1);
     setStoredPicked([]);
   }, [choiceKey]);
 
@@ -305,25 +303,29 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
       </div>
     );
   } else if (kind === 'month_advance') {
+    // 反馈 #86：前进/后退都要能选 1–3 格。原先只有一组「1/2/3 格」选择再点方向，
+    // 玩家看到的是「后退 1」一个按钮，以为不能后退 2/3。现在两个方向各三档，一眼可选。
     body = (
-      <div className="ss-choice-row">
-        {[1, 2, 3].map((step) => (
-          <span key={step} className="ss-choice-row">
-            <button
-              type="button"
-              className={`ss-button${steps === step ? ' ss-button-primary' : ''}`}
-              onClick={() => setSteps(step)}
-            >
-              {step} 格
-            </button>
-          </span>
+      <div className="ss-month-move">
+        {([
+          ['backward', '后退', '←'],
+          ['forward', '前进', '→'],
+        ] as const).map(([direction, label, arrow]) => (
+          <div key={direction} className={`ss-month-move-row is-${direction}`}>
+            <span className="ss-month-move-label">{label}</span>
+            {[1, 2, 3].map((step) => (
+              <button
+                key={step}
+                type="button"
+                className={`ss-button${direction === 'forward' ? ' ss-button-primary' : ''}`}
+                aria-label={`${label} ${step} 格`}
+                onClick={() => submit({ direction, steps: step })}
+              >
+                {direction === 'backward' ? `${arrow} ${step}` : `${step} ${arrow}`}
+              </button>
+            ))}
+          </div>
         ))}
-        <button type="button" className="ss-button" onClick={() => submit({ direction: 'backward', steps })}>
-          后退 {steps}
-        </button>
-        <button type="button" className="ss-button" onClick={() => submit({ direction: 'forward', steps })}>
-          前进 {steps}
-        </button>
       </div>
     );
   } else {

@@ -338,6 +338,11 @@ try {
     }
     if (!html.includes('ss-inline-choice')) throw new Error(`ChoiceModal 输出缺少 ss-inline-choice（${pending.kind}）`);
     if (pending.key === 'crystal_orb' && !html.includes('ss-choice-peek')) throw new Error('水晶球看牌缺少卡图预览');
+    if (pending.kind === 'month_advance') {
+      for (const label of ['后退 1 格', '后退 2 格', '后退 3 格', '前进 1 格', '前进 3 格']) {
+        if (!html.includes(`aria-label="${label}"`)) throw new Error(`#86：时光之靴缺少「${label}」按钮`);
+      }
+    }
     renders += 1;
     pendingSeen.add(pending.kind);
   }

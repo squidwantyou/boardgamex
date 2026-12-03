@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌已整合上线**（2026-12-02 23:25 部署，2026-12-03 04:02 修复 #69 后再部署；`bgx.service` active；**1291 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-03 23:25 修 #79 并部署（服务端改动，入口仍是 `index-C2YaCLzO.js`）：把「每枚晶化元素额外 +N 水晶」统一成 `crystalBonus()` = 伊欧的藏宝袋（`transmutationBonus`）+ 徽章 2（`transmuteBonus`），常规晶化 / 批量晶化 / 生命药剂 / 伊斯塔的天秤 / 远古药剂五处入口全部改为调它（T9.1）。下一项建议 T9.6（#86 时光之靴后退 2/3，引擎+前端）；#81/#82/#84/#85/#93/#95 为前端可集中一轮；T8.5/T8.6 需框架班。`#13/#30/#62/#64/#66` 按用户要求关闭、不重开；`#47` 已按用户裁定实现 |
+| 当前任务 | 2026-12-03 23:31 修 #86 并部署（入口 `index-Cs1LMF6g.js`）：时光之靴弹窗改成「后退 1/2/3」「前进 1/2/3」六个按钮，两个方向各三档（引擎本来就支持 ±1–3，问题在前端只能表达「后退 1」）。下一项建议前端一轮：#81 望远镜选牌框卡图过大、#82 特权与先手标记重合、#84/#85 选骰提示、#93/#95 座位号；T8.5/T8.6 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
 | 最后更新 | 2026-12-03 23:12 |
@@ -213,7 +213,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [ ] T9.3 反馈 #81：邪术望远镜「依次选择牌堆顶顺序」弹窗卡图过大（前端）
 - [ ] T9.4 反馈 #82：特权标记与先手标记重合，先手标记换位置（前端）
 - [ ] T9.5 反馈 #84/#85：轮到本人选骰显示「到你选择季节骰子」，对手选骰显示「等待对手选择骰子」（前端）
-- [ ] T9.6 反馈 #86：时光之靴后退只有 1 格，应为 1–3 格（引擎 + 前端）
+- [x] T9.6 反馈 #86（2026-12-03 23:31 部署）：引擎 `resolveMonthAdvance` 本就接受 `steps 1–3` 与两个方向，问题在 `ChoiceModal.tsx` 的 `month_advance` 分支——一组「1/2/3 格」选择器 + 一个「后退 {steps}」按钮，玩家只看到「后退 1」。改为两行六键（后退 1/2/3、前进 1/2/3，各带 `aria-label`），删掉不再需要的 `steps` state；`styles.css` 加 `.ss-month-move*`。新增引擎测试（月 6 → 后退 2 = 4 → 前进 3 = 7）与渲染冒烟断言（六个 aria-label 必须在）
 - [ ] T9.7 反馈 #93/#95（并 #36）：每位玩家显示固定座位号 1/2/3（前端）
 - [ ] T9.8 反馈 #94：多人局允许一人认输、其余继续（引擎 + 入口；与 #37 相关）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
@@ -812,3 +812,10 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **验证**：`pnpm --filter @bgx/server test` → 18 files / **1334 tests**（新增 3：#79 徽章×2 对生命药剂 = 20×(4+2)、藏宝袋+徽章叠加、徽章×2 对伊斯塔的天秤 = 9+3×2）。无前端改动，未跑 build/smoke/截图。
 - **部署**：`deploy-local.sh` 23:25:20 完成，`/healthz` OK、`/api/games` seasons 首位；纯服务端改动，前端入口不变（`index-C2YaCLzO.js`）。
 - **下次从哪继续**：T9.6（#86 时光之靴后退 2/3，引擎的 `month_advance` 选项 + 前端弹窗）；随后前端一轮 #81/#82/#84/#85/#93/#95。
+
+### 2026-12-03 23:31 · T9.6 反馈 #86：时光之靴后退 2/3
+- **根因**：不是引擎——`engine.ts` 的 `resolveMonthAdvance` 一直允许 `direction: 'backward' | 'forward'` 与 `steps: 1..3`；是 `apps/web/src/games/seasons/ChoiceModal.tsx` 的 `month_advance` 分支把「步数」和「方向」拆成两组控件（先点「1/2/3 格」再点「后退 N」），默认 1，玩家看到的就是「后退 1」。
+- **改动**：`ChoiceModal.tsx` 改为两行六键：`后退 ← 1 / ← 2 / ← 3` 与 `1 → / 2 → / 3 →`（前进用主按钮色），每键带 `aria-label="后退 3 格"` 之类；删除 `steps` state 与 `setSteps(1)` 重置；`apps/web/src/games/seasons/styles.css` 新增 `.ss-month-move` / `.ss-month-move-row` / `.ss-month-move-label`。
+- **验证**：`rework.test.ts` 新增「时光之靴：后退也能选 2/3 格」（月 6 后退 2 → 4，再召唤一张前进 3 → 7）——**1335 tests**；`seasons-render-smoke.mjs` 新增 #86 断言（六个 `aria-label` 必须出现在渲染结果里）——1938 次渲染；web build 通过。
+- **部署**：`deploy-local.sh` 23:31:29 完成，入口 `index-Cs1LMF6g.js`，`/healthz` OK。
+- **下次从哪继续**：前端一轮（#81/#82/#84/#85/#93/#95），其中 #84/#85 与刚刚这个弹窗同一个 `ChoiceModal`/`Panel` 区域，适合一起改。

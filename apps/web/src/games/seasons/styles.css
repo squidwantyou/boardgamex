@@ -1413,3 +1413,28 @@ body.bgx-fullbleed .match-page {
   }
 }
 
+
+/* 时光之靴：前进/后退各三档（反馈 #86） */
+.ss-month-move {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.ss-month-move-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ss-month-move-label {
+  min-width: 3em;
+  color: var(--ss-ink-muted, #6b6252);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+
+.ss-month-move-row .ss-button {
+  min-width: 62px;
+}

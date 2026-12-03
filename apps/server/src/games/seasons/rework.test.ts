@@ -94,6 +94,21 @@ describe('summon timing and final-round continuation', () => {
     state = choose(state, { direction: 'forward', steps: 1 });
     expect(state.month).toBe(1);
   });
+  it('时光之靴：后退也能选 2/3 格（反馈 #86）', () => {
+    let state = ready([], [ref(7), ref(7, 9007)]);
+    state = { ...state, month: 6, year: 1 };
+    state = summon(7, state);
+    expect(state.pendingChoice?.key).toBe('temporal_boots');
+    const back2 = choose(state, { direction: 'backward', steps: 2 });
+    expect(back2.month).toBe(4);
+
+    let second = { ...back2, turnOwner: 0, pendingChoice: null, pendingQueue: [] };
+    second = act(second, { type: 'summon', cardUid: ref(7, 9007).u });
+    expect(second.pendingChoice?.key).toBe('temporal_boots');
+    const forward3 = choose(second, { direction: 'forward', steps: 3 });
+    expect(forward3.month).toBe(7);
+  });
+
   it('a newly summoned Spring Wand does not reward its own summon', () => {
     const state = summon(6);
     expect(state.players[0]!.crystals).toBe(100);

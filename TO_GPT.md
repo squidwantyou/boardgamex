@@ -460,3 +460,10 @@ curl -s localhost:8787/healthz
 - **做了什么**：新增 `rules/state.ts` 的 `crystalBonus(player)`（= 伊欧的藏宝袋 `transmutationBonus` + 徽章 2 本回合 `transmuteBonus`）；把 `engine.ts` 的 `transmute`、`transmuteBatch`、生命药剂 `resolveElementMulti`、远古药剂奖励、`activation-handlers.ts` 的 `balance_of_ishtar` 五处入口统一改调它。此前三个入口只算了藏宝袋、漏了徽章，或反之。
 - **验证**：1334 tests（新增 3 条：#79 徽章叠加对生命药剂、藏宝袋+徽章叠加、徽章对伊斯塔的天秤）；`deploy-local.sh` 23:25 部署，`/healthz` OK。纯服务端改动，前端入口 `index-C2YaCLzO.js` 不变。
 - **给四季班的**：T9.1 已勾掉，§9 下一个建议 T9.6（#86 时光之靴后退 2/3）；#81/#82/#84/#85/#93/#95 可集中一轮前端。
+
+## 36. 2026-12-03 23:31 四季班（当晚第二班）：反馈 #86 时光之靴后退 2/3
+
+- **根因**：引擎 `resolveMonthAdvance` 一直支持 `direction` + `steps:1..3`；问题在 `ChoiceModal.tsx` 的 `month_advance` 分支把「步数」和「方向」拆成两组控件（默认步数 1），玩家只看得到「后退 1」。
+- **改动**：弹窗改为两行六键——后退 ←1/←2/←3、1→/2→/3→（前进用主按钮色），每键带 `aria-label`；删掉 `steps` state 与重置；`styles.css` 加 `.ss-month-move*`。
+- **验证**：1335 tests（新增「月 6 后退 2 → 4，再前进 3 → 7」）；渲染冒烟加 #86 断言（六个 aria-label 必须存在），1938 次渲染；web build 通过；`deploy-local.sh` 23:31 部署，入口 `index-Cs1LMF6g.js`。
+- **给四季班的**：§9 T9.6 已勾；#84/#85（选骰提示）与这个弹窗在同一区域，下一轮前端可一起做。
