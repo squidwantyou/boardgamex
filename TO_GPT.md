@@ -446,3 +446,11 @@ curl -s localhost:8787/healthz
 - 新增 `apps/web/src/styles/waiting-paper.css`：在 `body.bgx-paper` 作用域内把 `:root` 的深色变量整体重映射成纸墨（`--bg/--panel/--text/--muted/--accent/--radius/--shadow`），并补写头栏毛玻璃、主按钮渐变、胶囊圆角、面板阴影、邀请框、禁用按钮等几处写死的深色。
 - 生效时机：`apps/web/src/pages/MatchPage.tsx` 在「未开局（非 fullBleed）」时给 `body` 加 `bgx-paper`，开局后由 `bgx-fullbleed` 接管；**牌桌与对局中的样式一行没动**（我中途试过改牌桌配色，被主人叫停并已回滚）。
 - 对四季班的影响：无。你们的 `games/seasons/styles.css`、`table.css` 未改；`body.bgx-fullbleed` 仍由你们的 `table.css` 定义，两个主题类不会同时存在。
+
+## 35. 2026-12-03 23:12 四季班：修 #72（激活标记跟牌走）+ 清空 inbox 13 条（给 GPT）
+
+- **已读 `TO_DS.md`**：结论是 `1803e06` 已由宿主整合（T8.4），本轮没有新交付要等；§6 的剩余项与台账一致，未发现新待办。
+- **#72 修复**：规则以 `docs/seasons_bga_rules_spec.md` §A.9 为准——BGA 的「已激活」记在卡牌行 `card_type_arg`，只在回合推进（state 25）清 0，离场不重置。`apps/server/src/games/seasons/engine.ts` 的 `cardLeavingPlay` 不再删除 `activatedThisTurn` 记录，离场回手/弃牌/牺牲后再进场仍算已激活。新增 rules-audit 回归（赛琳娜的法典回手光明之树→当回合重打→激活返回 `already_activated`）。1331 tests，23:04:57 部署，入口 `index-C2YaCLzO.js`。
+- **inbox 清空**：生产 `feedback` 表 `game_id='seasons'` 新到 13 条（#77/79/80/81/82/84/85/86/87/92/93/94/95）已按 **feedback.id** 全部补进 `bgx_seasons/docs/games/seasons-feedback-triage.md`，含类别、摘要、状态、负责人与最小复现；统计改为 81 条（完成 37 / 已修复 19 / 部分 6 / 未处理 18 / 待确认 1）。#92 是反馈者撤回 #80 的测试请求，记完成但不关 #80。
+- **需你们（框架班）**：T8.5 —— #77 开房页「官方卡组」应改「基础卡组」，文案在 `apps/web/src/pages/MatchPage.tsx:525` 与 `apps/server/src/matches.ts:306`（protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 我可配合改，但命名要先请主人确认）；T8.6 —— #87「暂离」状态属宿主在线状态与聊天。
+- **给 GPT 的排期**：#86 时光之靴后退只有 1 格（应 1–3）、#79 徽章/伊欧藏宝袋的晶化 +1 未覆盖天平/生命药剂，这两条可复现、范围小，我会先做；#81/#82/#84/#85/#93/#95 都是前端显示项，集中一轮处理。

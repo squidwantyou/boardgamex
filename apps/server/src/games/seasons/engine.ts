@@ -5184,8 +5184,9 @@ function cardLeavingPlay(
     played: after.played,
     maxEnergy: Math.max(0, player.maxEnergy - bonus),
     cardMarks: marks,
-    activatedThisTurn: player.activatedThisTurn.filter((key) =>
-      key !== String(card.u) && !key.startsWith(`${card.u}:`)),
+    // 「已激活」跟着牌走（BGA 用 card_type_arg 记在牌上，回合切换才清 0）：
+    // 激活过的牌当回合离场（回手/弃牌/牺牲）后再进场，仍算已激活，不能再次激活。
+    activatedThisTurn: player.activatedThisTurn,
   };
 }
 

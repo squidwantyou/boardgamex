@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌已整合上线**（2026-12-02 23:25 部署，2026-12-03 04:02 修复 #69 后再部署；`bgx.service` active；**1291 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 已整合并部署 GPT 的 Angel-develop `1803e06`（回放 + 支付预检，入口 `index-CCV8Nv-b.js`，2026-12-03 11:57）。反馈 #69 已修并部署（入口 `index-BeiF3jmw.js`，2026-12-03 04:02）。下一班按 `TO_DS.md` 剩余：#6/#8/#9/#10/#11/#28（部分）、#21/#36/#37/#45（未处理）、H01/H04/H05 验证优化；新反馈 #70–#73 未处理，优先 #72（齿轮离场重置）。`#13/#30/#62/#64/#66` 按用户要求关闭、保留现实现，不重开；`#47` 跨季终局已按用户裁定实现。反馈管线已在 T8.3 切到 Seasons main 并由框架班实跑通过（cron 带 `SEASONS_REPO`，宿主不再生成副本） |
+| 当前任务 | 2026-12-03 23:04 修 #72 并部署（入口 `index-C2YaCLzO.js`）：BGA 规格下激活标记跟牌走，离场回手/弃牌后再进场仍算已激活（T7.12）。已清空 inbox：DB 13 条 seasons 新反馈 #77–#95 全部按原 id 入台账。下一项从 §9 的 T9.x 里挑：T9.1（#79 晶化 +1 覆盖所有晶化方式）与 T9.6（#86 时光之靴后退 2/3）可复现、范围小；#81/#82/#84/#85/#93/#95 为前端，T8.5/T8.6 需框架班。`#13/#30/#62/#64/#66` 按用户要求关闭、不重开；`#47` 已按用户裁定实现。反馈管线已在 T8.3 切到 Seasons main（cron 带 `SEASONS_REPO`，宿主不再生成副本） |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-03 04:10 |
+| 最后更新 | 2026-12-03 23:12 |
 
 ## 1. 目标与边界
 
@@ -207,6 +207,17 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T7.9 回归反馈 #46/#50（2026-12-02 12:45 部署）：特殊召唤（`freeEffect`，如神圣圣杯/梦境药水/永恒金杯/复制仪的效果进场）不再触发「召唤时」被动（奥术水蛭/春之杖/对手召唤奖励），改为仅普通召唤与 otus 召唤触发；`apps/server/src/games/seasons/engine.ts` 的 `settleSummonedCard` 加 origin 守卫，新增 1 条测试；976 tests
 - [x] T7.10 整合 GPT 交付 `7bb2333`（94 卡，2026-12-02 23:25 部署）：插件 server/web、协议 6 文件、`cards-approved`/`cards-approved-full` 94×2 素材、新增 5 个测试文件；`@bgx/web` 加 `lucide-react@0.468.0`（交付 UI 依赖；框架文件一律保留宿主版，未整仓覆盖）。验证：protocol build → **15 文件 / 1291 tests**、web build（入口 `index-DWIk0Uzf.js` / `index-DBkai6yx.css`）、smoke 1889 次（均值 3.865ms）、截图 `apps/web/shots/202612022325/`（8 张，peak 533MB）；`deploy-local.sh` 23:25:54 完成、healthz OK、`/api/games` seasons order 0
 - [x] T7.11 反馈 #69（2026-12-03 04:02 部署）：长颈阿姆萨格「收回」候选只列魔法物品——`ChoiceModal.tsx` 的 `multi_player_pick` 在 `purpose === 'return'` 时按 `printedCardType === 'magic_item'` 过滤，神仆不再可点；牺牲分支仍可选任意在场牌，空候选显示提示。SSR 冒烟新增 #69 断言（魔法物品在、神仆不在），1291 tests、1938 次渲染；入口 `index-BeiF3jmw.js`
+- [x] T7.12 反馈 #72（2026-12-03 23:04:57 部署）：已激活的齿轮牌当回合离场（回手/弃牌/牺牲）后再进场，不得再次激活——按 BGA 规格（激活标记存于牌行 `card_type_arg`，回合切换才清 0），`engine.ts` 的 `cardLeavingPlay` 不再删该牌 `activatedThisTurn` 记录；新增 rules-audit 回归（赛琳娜的法典回手光明之树再打出 → `already_activated`）。1331 tests；入口 `index-C2YaCLzO.js`
+- [ ] T9.1 反馈 #79：徽章「本回合获得晶化权且元素晶化 +1」与「伊欧的藏宝袋」应覆盖天平/生命药剂等所有晶化方式，多次叠加同样（待复现后统一加成入口）
+- [ ] T9.2 反馈 #80：每操作一步背景图放大一格（待确认；#92 反馈者自称无法复现，不据此关闭）
+- [ ] T9.3 反馈 #81：邪术望远镜「依次选择牌堆顶顺序」弹窗卡图过大（前端）
+- [ ] T9.4 反馈 #82：特权标记与先手标记重合，先手标记换位置（前端）
+- [ ] T9.5 反馈 #84/#85：轮到本人选骰显示「到你选择季节骰子」，对手选骰显示「等待对手选择骰子」（前端）
+- [ ] T9.6 反馈 #86：时光之靴后退只有 1 格，应为 1–3 格（引擎 + 前端）
+- [ ] T9.7 反馈 #93/#95（并 #36）：每位玩家显示固定座位号 1/2/3（前端）
+- [ ] T9.8 反馈 #94：多人局允许一人认输、其余继续（引擎 + 入口；与 #37 相关）
+- [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
+- [ ] T8.6 **需框架班**：反馈 #87 增加「暂离」状态（他人可见「xx 暂时离开」，任意操作解除），或并入聊天快捷用语
 - [ ] T8.1 **需框架班**：四季 `fullBleed` 牌桌没有聊天入口（反馈 #21）。`apps/web/src/pages/MatchPage.tsx:590` 只在 `!fullBleed` 时渲染 `<Chat/>`；建议右下角聊天气泡/抽屉，复用现有 socket chat，不动四季 Panel
 - [ ] T8.2 **需框架班**：四季顶栏缺「认输」入口（反馈 #37）。引擎 2 人局已支持 `resign`（`resignable` 仅 2 人局为真），建议 MatchPage 顶栏按钮 + 二次确认，复用现有 resign 动作
 - [x] T8.4 **已完成（2026-12-03 12:0x，框架班复核整合）**：Angel-develop `7bb2333..1803e06` 落地。按文件归属拆分：框架侧（`apps/server/src/replay.ts`、`http.ts` 的 `/api/matches/:id/replay`、`matches.ts` 的 `buildReplay`、`db.ts` 的 `match_replay_frames`、`games/types.ts` 的 `replay` 契约、`vitest.config.ts`）进宿主 `a28525f`；插件侧（`ReplayControls.tsx`、`replay-payment.css`、`Panel.tsx`/`TableCard.tsx`/`ReserveBank.tsx`、`engine.ts` 支付预检、`rules/undo.ts`、协议 `seasons.ts`/`index.ts`）由快照同步到 `bgx_seasons` @ `679e4d3`。验证：1326 tests、SSR 1938 次、线上回放实测（30 步、1 回合、座位切换、旧局 409）。
@@ -783,3 +794,15 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **下次从哪继续**：#72 齿轮离场清理 `activatedThisTurn` 范围小、可先复现；#71 查 choice 分支生成；#73 补日志前先核对实际结算；#70 需构造进场触发链。
 - **待确认**：无。
 - 2026-12-03 11:57 · **整合 Angel-develop `1803e06`（回放 + 支付预检）并部署**。`git fetch origin Angel-develop`（f47aa07..1803e06，2 个提交）；用 `git diff 7bb2333 1803e06` 生成 25 文件补丁，在宿主 `git apply -3` 全量干净应用（冲突 0）。框架侧：新增 `replay.ts`（gzip 快照、日志/回合索引、撤回删帧、旧局按动作+终局校验重建、`replay_incompatible` 409）、`GET /api/matches/:id/replay`、`buildReplay`、`match_replay_frames` 表、`GameEngine.replay` 契约；插件侧：`ReplayControls`（轮抽起点/前后步进/跳回合/切座位/退出）、`payment-preflight`（逐次财富之手、卡上元素来源分组、技能费用不可用原因）、`undo` 帧剪除。测试：`pnpm --filter @bgx/server test` 1326 通过（含 replay 4、payment-preflight、privacy 4）、web build + SSR smoke 1938。部署 `index-CCV8Nv-b.js` / `index-BarTsM4B.css`（11:57:17 起 active）。线上实测：2 人局轮抽→组牌→选骰→认输后 `replay` 200（totalSteps 30、rounds 1），逐帧 UI 与座位切换正常；旧局 `jWmzlz2d` → 409 `replay_incompatible`。仓库：宿主 `a28525f` + 指针 `e1177f6`；插件 main `679e4d3`（`6d0532d` 镜像同步 + 以 `-s ours` 记录 Angel-develop 血缘，树保持镜像布局）。
+
+### 2026-12-03 23:04 · 反馈 #72 齿轮牌离场后再进场仍算已激活
+
+- **起因**：反馈 #72（DB id 72，2026-12-03 00:36:20）说齿轮牌激活后进入弃牌区或回手，再次打出可当回合再次激活；台账旧摘要写成「应重置」，与原意相反，已改正。
+- **规则取证**：`docs/seasons_bga_rules_spec.md` §A.9（第 181–190 行）——BGA 的「已激活」复用卡牌行 `card_type_arg`，回合间推进（state 25）才清 0，离场不重置。旁证：卡 desc 用「齿轮：」标注激活效果。
+- **根因**：`apps/server/src/games/seasons/engine.ts:5172` 的 `cardLeavingPlay` 在牌离场时把该 uid 的激活记录从 `activatedThisTurn` 删除，于是回手/牺牲/弃置后重新进场可再次激活。
+- **改动**：`cardLeavingPlay` 返回 `activatedThisTurn: player.activatedThisTurn`（不再过滤），注释说明 BGA 语义；`finishEndTurn` 仍按回合清空。`rules-audit.test.ts` 新增回归：`players[0].played=[ref(54),ref(32,9032)]`、`activatedThisTurn=['9032']` → `selenias_codex` 回手 9032 → 再 `summon` → `activate` 返回 `already_activated`。
+- **验证**：`pnpm --filter @bgx/server test -- --run` → 18 files / **1331 tests**（新增 1）。无前端改动，未跑 build/smoke；无布局改动，未跑截图。
+- **部署**：`deploy-local.sh` 23:04:57 完成，`/healthz` OK、`/api/games` seasons 首位；入口 `index-C2YaCLzO.js` / `index-CmaGxpU0.css`。
+- **台账**：#72 已修复；DB 新反馈 #77–#95 共 13 条已按原 id 入账（#92 为反馈者撤回 #80 的测试请求，记完成；#80 保持待确认）。§9 新增 T9.1–T9.8 与 T8.5/T8.6。
+- **下次从哪继续**：T9.6（#86 时光之靴后退 1–3）与 T9.1（#79 晶化 +1 覆盖天平/生命药剂）可先复现；前端项 #81/#82/#84/#85/#93/#95 可集中一轮做。
+- **待确认**：#77（官方→基础卡组）需用户确认命名，且文案在框架文件；#94 多人认输的计分/继续流程需定义。
