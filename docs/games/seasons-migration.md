@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌已整合上线**（2026-12-02 23:25 部署，2026-12-03 04:02 修复 #69 后再部署；`bgx.service` active；**1291 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 反馈 #69 已修并部署（入口 `index-BeiF3jmw.js`，2026-12-03 04:02）。下一班按 `TO_DS.md` 剩余：#6/#8/#9/#10/#11/#28（部分）、#21/#36/#37/#45（未处理）、H01/H04/H05 验证优化；新反馈 #70–#73 未处理，优先 #72（齿轮离场重置）。`#13/#30/#62/#64/#66` 按用户要求关闭、保留现实现，不重开；`#47` 跨季终局已按用户裁定实现。反馈管线已在 T8.3 切到 Seasons main 并由框架班实跑通过（cron 带 `SEASONS_REPO`，宿主不再生成副本） |
+| 当前任务 | 已整合并部署 GPT 的 Angel-develop `1803e06`（回放 + 支付预检，入口 `index-CCV8Nv-b.js`，2026-12-03 11:57）。反馈 #69 已修并部署（入口 `index-BeiF3jmw.js`，2026-12-03 04:02）。下一班按 `TO_DS.md` 剩余：#6/#8/#9/#10/#11/#28（部分）、#21/#36/#37/#45（未处理）、H01/H04/H05 验证优化；新反馈 #70–#73 未处理，优先 #72（齿轮离场重置）。`#13/#30/#62/#64/#66` 按用户要求关闭、保留现实现，不重开；`#47` 跨季终局已按用户裁定实现。反馈管线已在 T8.3 切到 Seasons main 并由框架班实跑通过（cron 带 `SEASONS_REPO`，宿主不再生成副本） |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
 | 最后更新 | 2026-12-03 04:10 |
@@ -209,6 +209,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T7.11 反馈 #69（2026-12-03 04:02 部署）：长颈阿姆萨格「收回」候选只列魔法物品——`ChoiceModal.tsx` 的 `multi_player_pick` 在 `purpose === 'return'` 时按 `printedCardType === 'magic_item'` 过滤，神仆不再可点；牺牲分支仍可选任意在场牌，空候选显示提示。SSR 冒烟新增 #69 断言（魔法物品在、神仆不在），1291 tests、1938 次渲染；入口 `index-BeiF3jmw.js`
 - [ ] T8.1 **需框架班**：四季 `fullBleed` 牌桌没有聊天入口（反馈 #21）。`apps/web/src/pages/MatchPage.tsx:590` 只在 `!fullBleed` 时渲染 `<Chat/>`；建议右下角聊天气泡/抽屉，复用现有 socket chat，不动四季 Panel
 - [ ] T8.2 **需框架班**：四季顶栏缺「认输」入口（反馈 #37）。引擎 2 人局已支持 `resign`（`resignable` 仅 2 人局为真），建议 MatchPage 顶栏按钮 + 二次确认，复用现有 resign 动作
+- [x] T8.4 **已完成（2026-12-03 12:0x，框架班复核整合）**：Angel-develop `7bb2333..1803e06` 落地。按文件归属拆分：框架侧（`apps/server/src/replay.ts`、`http.ts` 的 `/api/matches/:id/replay`、`matches.ts` 的 `buildReplay`、`db.ts` 的 `match_replay_frames`、`games/types.ts` 的 `replay` 契约、`vitest.config.ts`）进宿主 `a28525f`；插件侧（`ReplayControls.tsx`、`replay-payment.css`、`Panel.tsx`/`TableCard.tsx`/`ReserveBank.tsx`、`engine.ts` 支付预检、`rules/undo.ts`、协议 `seasons.ts`/`index.ts`）由快照同步到 `bgx_seasons` @ `679e4d3`。验证：1326 tests、SSR 1938 次、线上回放实测（30 步、1 回合、座位切换、旧局 409）。
 - [x] T8.3 **框架班已完成（2026-12-02 23:58）**：反馈管线切到唯一 Seasons main。
   - `scripts/feedback-paths.mjs` 解析归属（seasons → `bgx_seasons/docs/games/seasons-feedback.md`，bgx → 宿主 `docs/bgx-feedback.md`）；`export-seasons-feedback.mjs` 用 `node:sqlite` 只读导出，输出路径必须等于 canonical target（宿主副本不会再被重建）；`sync-feedback.sh` 只在导出有变化时 `git commit --only` + `push origin HEAD:main`，且要求目标仓库在 `main`。
   - cron 恢复：`*/10 * * * * SEASONS_REPO=<boardgamex/bgx_seasons> scripts/sync-feedback.sh`；`env -i` 模拟 cron 实跑「反馈未变化 → 不提交、退出 0」。
@@ -781,3 +782,4 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **台账**：#69 转已修复；#70–#73 记未处理（灵魂牢笼触发、神仆罗网第三选项、齿轮离场重置、水晶泰坦日志）。
 - **下次从哪继续**：#72 齿轮离场清理 `activatedThisTurn` 范围小、可先复现；#71 查 choice 分支生成；#73 补日志前先核对实际结算；#70 需构造进场触发链。
 - **待确认**：无。
+- 2026-12-03 11:57 · **整合 Angel-develop `1803e06`（回放 + 支付预检）并部署**。`git fetch origin Angel-develop`（f47aa07..1803e06，2 个提交）；用 `git diff 7bb2333 1803e06` 生成 25 文件补丁，在宿主 `git apply -3` 全量干净应用（冲突 0）。框架侧：新增 `replay.ts`（gzip 快照、日志/回合索引、撤回删帧、旧局按动作+终局校验重建、`replay_incompatible` 409）、`GET /api/matches/:id/replay`、`buildReplay`、`match_replay_frames` 表、`GameEngine.replay` 契约；插件侧：`ReplayControls`（轮抽起点/前后步进/跳回合/切座位/退出）、`payment-preflight`（逐次财富之手、卡上元素来源分组、技能费用不可用原因）、`undo` 帧剪除。测试：`pnpm --filter @bgx/server test` 1326 通过（含 replay 4、payment-preflight、privacy 4）、web build + SSR smoke 1938。部署 `index-CCV8Nv-b.js` / `index-BarTsM4B.css`（11:57:17 起 active）。线上实测：2 人局轮抽→组牌→选骰→认输后 `replay` 200（totalSteps 30、rounds 1），逐帧 UI 与座位切换正常；旧局 `jWmzlz2d` → 409 `replay_incompatible`。仓库：宿主 `a28525f` + 指针 `e1177f6`；插件 main `679e4d3`（`6d0532d` 镜像同步 + 以 `-s ours` 记录 Angel-develop 血缘，树保持镜像布局）。

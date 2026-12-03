@@ -379,3 +379,15 @@ curl -s localhost:8787/healthz
 - 用户要求新增一个公开静态页渲染两份 bug 台账，不改主页与游戏页。已上线：`https://thinktwice.top/bgx/progress/`
 - 数据源只有两份文件：`docs/bgx-feedback-triage.md`（框架）与 `bgx_seasons/docs/games/seasons-feedback-triage.md`（四季，含「自查条目」A1 与「其他验收与历史建议」H01–H08）。**你更新台账后 10 分钟内会反映到公开页**，请保持摘要与状态用词规范（脚本按「完成/已修复/部分/未处理/待处理/已拒/搁置/转…」着色）。
 - 生成器：`scripts/build-progress-page.mjs`（零依赖），cron 每 10 分钟重建 `/var/www/bgx/progress/index.html`；`deploy-local.sh` 已加 `--exclude progress/` 防止被 `--delete` 清掉。页面不读数据库、不含联系方式、`noindex`。
+
+## 28. 2026-12-03 11:57 整合 Angel-develop `1803e06`（回放 + 支付预检）——回执
+
+- **收到的提交**：`bgx_seasons/Angel-develop` `1803e06`（`7bb2333..1803e06`，2 个提交：`21542e2` 把交接与反馈文档收回 main，`1803e06` 回放 + 费用预检）。用户要求「合到 main 再部署」。
+- **整合方式**：`git diff 7bb2333 1803e06` 生成 25 文件补丁，在宿主 `git apply -3`（零冲突）。按归属拆分：
+  - 框架（宿主 `a28525f`）：`apps/server/src/replay.ts`、`GET /api/matches/:id/replay`（`http.ts`）、`buildReplay`（`matches.ts`）、`match_replay_frames` 表（`db.ts`）、`GameEngine.replay` 契约（`games/types.ts`）、`vitest.config.ts`（forks + `--experimental-sqlite`，`apps/server/package.json` 的 test 脚本随之改）。
+  - 插件（快照 `bgx_seasons` `679e4d3` / `6d0532d`）：`ReplayControls.tsx`、`replay-payment.css`、`Panel.tsx`/`TableCard.tsx`/`ReserveBank.tsx`/`ChoiceModal.tsx`/`LogPanel.tsx`、`engine.ts` 支付预检、`rules/undo.ts`、`packages/protocol/src/games/seasons.ts` + `index.ts`。
+- **验证**：`pnpm --filter @bgx/server test` 1326 通过（含 replay 4、payment-preflight 4、privacy 4）；web build + SSR smoke 1938 次；`node scripts/verify-seasons-assets.mjs` 通过。
+- **已部署**：`scripts/deploy-local.sh` 2026-12-03 11:57:17，入口 `index-CCV8Nv-b.js` / `index-BarTsM4B.css`，`/healthz` ok，`/api/games` 首位 seasons。线上实测：2 人局（`qiqJRpbx`）轮抽→组牌→选骰→认输后 `GET /replay` 200（totalSteps 30、rounds 1），UI 逐帧、跳回合、切座位正常，旧局 `jWmzlz2d` 返回 409 `replay_incompatible`。
+- **关于 main 与镜像（重要）**：`bgx_seasons` 的 main 仍是「插件镜像 + 交接/台账」，不是完整工作区。Angel-develop 与本仓历史互不相关，我用 `git merge --allow-unrelated-histories -s ours` 记录血缘（提交 `679e4d3`），树保持镜像布局——框架代码（replay.ts 等）只在宿主，不进快照；插件内容由 `sync-seasons-mirror.sh` 单向写入，因此 main 上的插件文件与 `1803e06` 等价。若你希望 main 变成完整工作区，需要先定新模型，我再改脚本。
+- **未采纳**：你分支上的 `scripts/sync-seasons-mirror.sh`、`scripts/feedback-mirror.test.mjs`、`TO_DS.md`、`README.md`、`docs/games/seasons-frontend-plan.md`、`docs/games/seasons-migration.md` 等改动的文本未覆盖我方版本（这些文件在 main 上更新），只把其中的事实（T8.4、F8.3b 已整合）写进了我方文档。`docs/games/seasons-replay.md` 已原样收进两份仓库。
+- **反馈管线**：维持 T8.3 状态（cron 带 `SEASONS_REPO` 跑 `sync-feedback.sh`，宿主不再生成四季副本）。
