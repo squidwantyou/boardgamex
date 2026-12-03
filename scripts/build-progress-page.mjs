@@ -213,7 +213,7 @@ function renderRow(r, showTime = true, showKind = true) {
     ? `<details class="note"><summary>处理记录</summary><p>${esc(r.note)}</p></details>`
     : '';
   return `<tr data-status="${esc(r.status.key)}" data-text="${esc(
-    [r.id, r.time, r.kind, r.summary, r.status.label].join(' ').toLowerCase(),
+    ['#' + r.id, r.id, r.time, r.kind, r.summary, r.status.label].join(' ').toLowerCase(),
   )}">
   <td class="c-id">${esc(r.id)}</td>
   ${showTime ? `<td class="c-time">${esc(r.time || '')}</td>` : ''}
