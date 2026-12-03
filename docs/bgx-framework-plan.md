@@ -44,6 +44,7 @@
 - [ ] **B9 新大厅皮肤 `/bgx/preview`**（2026-12-03 13:00 挂载，等用户验收）：主人要求「重新设计一个优雅的、美观的框架 UI」，参照 aestudio.studio/goshuin 的和纸书页风，宽屏布局、删掉标注的啰嗦元素、规则与设置折叠、标题重写、CSS 主题化。
       · 现状：`apps/web/src/pages/Preview.tsx` + `apps/web/src/pages/lobby/useLobby.ts`（从旧 `Lobby.tsx` 抽出的共用逻辑）+ `apps/web/src/styles/preview.css`（`[data-theme='paper']` 变量块，追加主题即换肤）；`App.tsx` 在 `/preview` 下不渲染全局 Header/footer。
       · 已做：双栏 hero（左文案 + 右深靛蓝竖排画幅）、米色三列棋种（01/02/03 朱红序号，选中下划线）、折叠的规则与设置、细线房间行、动效（入场浮起、悬停时名字右移+朱红下划线长出、房间行左侧朱红、加号旋转、画幅角饰伸长）与 `prefers-reduced-motion` 兜底。
+      · 2026-12-03 13:10 追加：按用户要求把 `/bgx/progress/`（公开进度页）与玩家反馈弹窗也换成同一套和纸皮肤——进度页样式内联在 `apps/web/public/progress/index.html`，反馈弹窗改用 `apps/web/src/styles/feedback.css` 的 `.fx-*` 作用域，旧大厅/对局页行为不变。
       · 待办：用户验收后再决定是否替换 `/` 旧大厅（替换时保留 `?old=1` 回退一版）；B9 未完成前两套大厅并存。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。

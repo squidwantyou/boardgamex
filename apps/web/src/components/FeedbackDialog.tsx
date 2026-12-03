@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, errorMessage } from '../lib/api';
 import { useDialog } from '../hooks/useDialog';
+import '../styles/feedback.css';
 
 const CATEGORIES = [
   { id: 'bug', label: '有问题' },
@@ -88,38 +89,41 @@ export function FeedbackDialog({ matchId, gameId = 'seasons', onClose }: Feedbac
   }
 
   return createPortal(
-    <div className="fb-backdrop" onPointerDown={onClose}>
+    <div className="fx-backdrop" onPointerDown={onClose}>
       <div
         ref={ref}
-        className="fb-dialog"
+        className="fx-sheet"
         role="dialog"
         aria-modal="true"
         aria-label={copy.title}
         onPointerDown={(event) => event.stopPropagation()}
       >
         {sent ? (
-          <div className="fb-done">
-            <h3>收到，谢谢！</h3>
+          <div className="fx-done">
+            <p className="fx-label">Feedback</p>
+            <h3>收到，谢谢。</h3>
             <p>{copy.doneHint}</p>
-            <button type="button" className="btn btn-primary" onClick={onClose}>
+            <button type="button" className="fx-btn fx-btn-primary" onClick={onClose}>
               {copy.done}
             </button>
           </div>
         ) : (
           <>
-            <header className="fb-head">
+            <header>
+              <p className="fx-label">Feedback</p>
               <h3>{copy.title}</h3>
-              <p>
+              <p className="fx-intro">
                 {copy.intro}
                 {count !== null && count > 0 ? ` 已有 ${count} 条反馈。` : ''}
               </p>
             </header>
-            <div className="fb-cats" role="group" aria-label="反馈类型">
+            <div className="fx-rule" aria-hidden />
+            <div className="fx-cats" role="group" aria-label="反馈类型">
               {CATEGORIES.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  className={`fb-chip${category === item.id ? ' fb-chip-on' : ''}`}
+                  className={`fx-chip${category === item.id ? ' is-on' : ''}`}
                   aria-pressed={category === item.id}
                   onClick={() => setCategory(item.id)}
                 >
@@ -129,7 +133,7 @@ export function FeedbackDialog({ matchId, gameId = 'seasons', onClose }: Feedbac
             </div>
             <textarea
               ref={areaRef}
-              className="fb-text"
+              className="fx-text"
               value={message}
               maxLength={2000}
               rows={6}
@@ -137,21 +141,21 @@ export function FeedbackDialog({ matchId, gameId = 'seasons', onClose }: Feedbac
               onChange={(event) => setMessage(event.target.value)}
             />
             <input
-              className="fb-contact"
+              className="fx-contact"
               value={contact}
               maxLength={120}
               placeholder="联系方式（可选，方便追问）"
               onChange={(event) => setContact(event.target.value)}
             />
-            {error && <p className="fb-error">{error}</p>}
-            <footer className="fb-actions">
-              <span className="fb-muted">{message.length}/2000</span>
-              <button type="button" className="btn btn-ghost" onClick={onClose}>
+            {error && <p className="fx-error">{error}</p>}
+            <footer className="fx-actions">
+              <span className="fx-count">{message.length}/2000</span>
+              <button type="button" className="fx-btn fx-btn-ghost" onClick={onClose}>
                 取消
               </button>
               <button
                 type="button"
-                className="btn btn-primary"
+                className="fx-btn fx-btn-primary"
                 disabled={sending || message.trim().length === 0}
                 onClick={submit}
               >

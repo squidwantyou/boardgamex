@@ -1,0 +1,253 @@
+/*
+ * 玩家反馈弹窗——「和纸」皮肤，与 /preview、/progress 同一套语汇。
+ *
+ * 只作用于 .fx-* 类名，不碰全局 .btn / .dialog，所以旧大厅（深色）和对局页都不会被牵连。
+ * 颜色写死在这里（不做主题变量），因为弹窗只有一套外观；要改色改这一段即可。
+ */
+
+.fx-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(24, 22, 20, 0.42);
+  backdrop-filter: blur(2px);
+  animation: fx-fade 0.22s ease both;
+}
+
+.fx-sheet {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 30px 32px 24px;
+  background: #faf8f2;
+  color: #232120;
+  border: 1px solid #c9bfac;
+  border-radius: 1px;
+  box-shadow: 0 40px 90px -55px rgba(35, 33, 32, 0.85);
+  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  animation: fx-rise 0.28s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.fx-sheet :focus-visible {
+  outline: 1px solid #a8453a;
+  outline-offset: 2px;
+}
+
+.fx-label {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: #a8453a;
+}
+
+.fx-sheet h3 {
+  margin: 8px 0 0;
+  font-family: 'Songti SC', 'SimSun', 'Noto Serif CJK SC', Georgia, serif;
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
+.fx-intro {
+  margin: 12px 0 0;
+  color: #6f6a61;
+  font-size: 12.5px;
+  line-height: 1.8;
+}
+
+.fx-rule {
+  height: 1px;
+  margin: 22px 0;
+  background: #ddd5c5;
+}
+
+.fx-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fx-chip {
+  padding: 6px 12px;
+  border: 1px solid #c9bfac;
+  border-radius: 1px;
+  background: transparent;
+  color: #6f6a61;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    color 0.22s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease;
+}
+
+.fx-chip:hover {
+  border-color: #232120;
+  color: #232120;
+}
+
+.fx-chip.is-on {
+  background: #232120;
+  border-color: #232120;
+  color: #faf8f2;
+}
+
+.fx-text,
+.fx-contact {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #c9bfac;
+  border-radius: 1px;
+  background: #fffdf8;
+  color: #232120;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+  outline: none;
+  transition: border-color 0.22s ease;
+}
+
+.fx-text {
+  min-height: 132px;
+  resize: vertical;
+}
+
+.fx-text:focus,
+.fx-contact:focus {
+  border-color: #a8453a;
+}
+
+.fx-text::placeholder,
+.fx-contact::placeholder {
+  color: #a39b8d;
+}
+
+.fx-error {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: #a8453a;
+}
+
+.fx-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.fx-count {
+  margin-right: auto;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #a39b8d;
+  font-variant-numeric: tabular-nums;
+}
+
+.fx-btn {
+  padding: 10px 18px;
+  border: 1px solid #232120;
+  border-radius: 1px;
+  font-family: inherit;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  transition:
+    background-color 0.24s ease,
+    color 0.24s ease,
+    border-color 0.24s ease;
+}
+
+.fx-btn-ghost {
+  background: transparent;
+  border-color: #c9bfac;
+  color: #4a463f;
+}
+
+.fx-btn-ghost:hover {
+  border-color: #232120;
+  color: #232120;
+}
+
+.fx-btn-primary {
+  background: #232120;
+  border-color: #232120;
+  color: #faf8f2;
+}
+
+.fx-btn-primary:hover:not(:disabled) {
+  background: #a8453a;
+  border-color: #a8453a;
+}
+
+.fx-btn-primary:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.fx-done {
+  padding: 8px 0 4px;
+}
+
+.fx-done p {
+  margin: 12px 0 22px;
+  color: #6f6a61;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+@keyframes fx-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fx-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .fx-backdrop {
+    padding: 12px;
+    place-items: end center;
+  }
+  .fx-sheet {
+    padding: 24px 20px 18px;
+    max-height: calc(100vh - 24px);
+  }
+  .fx-sheet h3 {
+    font-size: 22px;
+  }
+  .fx-actions {
+    flex-wrap: wrap;
+  }
+  .fx-count {
+    width: 100%;
+    margin: 0 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-backdrop,
+  .fx-sheet {
+    animation-duration: 0.001ms !important;
+  }
+}

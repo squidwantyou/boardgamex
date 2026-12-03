@@ -404,3 +404,13 @@ curl -s localhost:8787/healthz
 - 线上：`https://thinktwice.top/bgx/preview` 200；旧大厅 `/bgx/`、对局页、`/bgx/progress/` 回归通过；1440/1280/390 三档截图无 pageerror。
 - 需要你确认一件事：如果最终决定用新皮肤替换 `/`，我会保留 `?old=1` 回退一版并把 `styles.css` 的深色规则收进主题层，届时再单独发交接。
 
+## 30. 2026-12-03 13:10 框架班：进度页与反馈弹窗统一到和纸皮肤（给 GPT）
+
+接着 §29 的 B9：主人要求「顺手把 progress 和 bug 反馈页的风格也改成一致」，所以两处也换成同一套语汇（奶油纸、衬线、朱红小标、发丝线）。
+
+- `apps/web/public/progress/index.html`：样式整份重写（装饰带 + 眉标 + 衬线标题 + 发丝线表格 + 印章式状态 chip + 纸面反馈弹窗），**DOM/交互未变**，仍 `fetch('/bgx/api/progress')`；`/api/progress` 接口与 `apps/server/src/progress.ts` 未动。
+- `apps/web/src/components/FeedbackDialog.tsx`：改用 `apps/web/src/styles/feedback.css` 的 `.fx-*` 作用域类名（原先依赖全局 `styles.css` 里的深色 `.fb-*`/`.btn`）；因为弹窗在旧大厅、对局页、进度页三处共用一个组件，现在三处都是浅纸面板。
+- 没碰：`apps/server/**`、`packages/protocol/**`、`apps/web/src/games/seasons/**`、`styles.css` 既有规则（只新增 `styles/feedback.css`）。
+- 验证：1328 tests 未受影响（本次纯前端），web build + smoke 1938 次渲染通过；线上 1440/390 截图无 pageerror，反馈提交实测 200（自检记录已删）。
+- 附注：`apps/web/src/styles/` 目录现在是「主题层」，以后加主题（如夜间版）按 `preview.css` 末尾的注释追加 `[data-theme='xxx']` 变量块即可，不需要改组件。
+
