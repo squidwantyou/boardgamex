@@ -22,13 +22,15 @@ function NotFound() {
 
 export function App() {
   const location = useLocation();
-  // /preview 是独立的大厅新版皮肤：不套框架的 Header 与页脚。
-  const bare = location.pathname.startsWith('/preview');
+  // 新版大厅（/）与 /preview 共用一套独立皮肤：不套框架的 Header 与页脚。
+  // 旧大厅留在 /classic，出问题可以一秒钟退回去。
+  const bare = location.pathname.startsWith('/preview') || location.pathname === '/';
   return (
     <div className={bare ? 'app app-bare' : 'app'}>
       {!bare && <Header />}
       <Routes>
-        <Route path="/" element={<Lobby />} />
+        <Route path="/" element={<Preview />} />
+        <Route path="/classic" element={<Lobby />} />
         <Route path="/m/:matchId" element={<MatchPage />} />
         <Route path="/p/:userId" element={<ProfilePage />} />
         <Route path="/preview" element={<Preview />} />

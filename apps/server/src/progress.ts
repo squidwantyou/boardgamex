@@ -264,7 +264,18 @@ function loadSource(
     }
   }
 
-  const kept = groups.filter((group) => group.rows.length > 0);
+  // 台账按时间正序维护，页面上按「最新的在上面」展示：编号是数字的组倒序，其余（H01…）保持原顺序。
+  const kept = groups
+    .filter((group) => group.rows.length > 0)
+    .map((group) => ({
+      ...group,
+      rows: group.rows.every((row) => /^#?\d+$/.test(row.id))
+        ? [...group.rows].sort(
+            (a, b) =>
+              Number.parseInt(b.id.replace(/^#/, ''), 10) - Number.parseInt(a.id.replace(/^#/, ''), 10),
+          )
+        : group.rows,
+    }));
   const counts = emptyCounts();
   for (const group of kept) for (const row of group.rows) counts[row.status.key] += 1;
   const total = Object.values(counts).reduce((sum, value) => sum + value, 0);

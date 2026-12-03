@@ -153,7 +153,7 @@ export function Preview() {
                   {me.name}
                 </Link>
               )}
-              <Link to="/" className="pv-nav-keep">
+              <Link to="/classic" className="pv-nav-keep">
                 旧版大厅
               </Link>
             </nav>

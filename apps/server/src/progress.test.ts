@@ -69,11 +69,13 @@ describe('buildProgress', () => {
     expect(framework.id).toBe('framework');
     expect(framework.missing).toBe(false);
     const frameworkRows = framework.groups[0]!.rows;
-    expect(frameworkRows.map((row) => row.id)).toEqual(['42', '43', '44']);
-    expect(frameworkRows[0]!.status.key).toBe('done');
+    // 展示顺序是「最新在上」：台账正序存，页面倒序给。
+    expect(frameworkRows.map((row) => row.id)).toEqual(['44', '43', '42']);
+    expect(frameworkRows[2]!.status.key).toBe('done');
     expect(frameworkRows[1]!.status.key).toBe('todo');
-    expect(frameworkRows[2]!.status.key).toBe('rejected');
-    expect(frameworkRows[0]!.note).toContain('轮询重渲染');
+    expect(frameworkRows[0]!.status.key).toBe('rejected');
+    expect(frameworkRows[2]!.note).toContain('轮询重渲染');
+    expect(data.sources[1]!.groups[0]!.rows.map((row) => row.id)).toEqual(['22', '21', '20']);
 
     const seasons = data.sources[1]!;
     expect(seasons.missing).toBe(false);

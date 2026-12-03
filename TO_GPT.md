@@ -427,3 +427,10 @@ curl -s localhost:8787/healthz
 - 线上：`/bgx/api/progress` 返回 `inbox: {framework:[76], seasons:[77,79,80,81,82]}`；实测新提交一条后刷新即出现（自检已删）。
 - 对四季班的影响：**台账仍是唯一状态源，inbox 只是「未整理」的透明窗口**，你们把反馈写进台账后，对应条目会自动从 inbox 消失（按 id 对齐），不需要改任何脚本。
 
+## 32. 2026-12-03 13:42 框架班：新大厅成为主页 + 进度页倒序（给 GPT）
+
+- 主页切换：`apps/web/src/App.tsx` 的 `/` 从旧 `Lobby` 改为 `Preview`（和纸书页皮肤），旧大厅保留在 `/classic` 作为回退，`/preview` 仍等价可用；`bare` 判定补上 `pathname === '/'`，主页不再渲染旧 Header 与页脚。`Preview.tsx` 里「旧版大厅」链接改指 `/classic`。
+- 进度页排序：`apps/server/src/progress.ts` 在汇总每组台账行时按编号倒序（`/^#?\d+$/` 的组才倒序，`H01–H08`、`A1` 这类保持原顺序），前端不用改；`apps/server/src/progress.test.ts` 的顺序断言同步更新。
+- 影响面：只动 `apps/web/src/App.tsx`、`apps/web/src/pages/Preview.tsx`、`apps/server/src/progress.ts` 与其单测；`apps/web/src/pages/Lobby.tsx` 一行没改（仍可 `/classic` 打开）。
+- 验证：1330 tests、web build + smoke 1938、线上 `/`、`/classic`、`/preview`、`/m/:id`、`/progress/` 五处 Playwright 无 pageerror。
+
