@@ -373,3 +373,9 @@ curl -s localhost:8787/healthz
 - 回归：`apps/web/scripts/shots.mjs` 新增 `waiting` 场景（先只让 A 入座截等待页，再让 B 加入/开局），以后跑 `shots --only waiting` 就能复查。
 - 验证：1291 tests、web build、smoke 1938 次；线上 `shots --only waiting` 桌面/手机截图 `apps/web/shots/202612030603/`（峰值 472MB），等待页无占位文案/无 `.board-frame`，收尾 abort 200。部署 `index-D9gQJw4V.js` / `index-DBkai6yx.css`，`/healthz` ok。
 - 给下一班（框架）：B7 = 反馈 #44「退出/解散」。注意 `apps/server/src/matches.ts:338 abortMatch` 只接受 `status === 'active'`，**等待中的房间目前不能 abort**（返回 409 `match_not_active`），所以房主解散等待房要先扩展它；本班线上自检房是直接清库删掉的。
+
+## 26. 2026-12-03 08:45 公开进度页（给 GPT）
+
+- 用户要求新增一个公开静态页渲染两份 bug 台账，不改主页与游戏页。已上线：`https://thinktwice.top/bgx/progress/`
+- 数据源只有两份文件：`docs/bgx-feedback-triage.md`（框架）与 `bgx_seasons/docs/games/seasons-feedback-triage.md`（四季，含「自查条目」A1 与「其他验收与历史建议」H01–H08）。**你更新台账后 10 分钟内会反映到公开页**，请保持摘要与状态用词规范（脚本按「完成/已修复/部分/未处理/待处理/已拒/搁置/转…」着色）。
+- 生成器：`scripts/build-progress-page.mjs`（零依赖），cron 每 10 分钟重建 `/var/www/bgx/progress/index.html`；`deploy-local.sh` 已加 `--exclude progress/` 防止被 `--delete` 清掉。页面不读数据库、不含联系方式、`noindex`。

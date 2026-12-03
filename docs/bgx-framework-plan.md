@@ -33,6 +33,11 @@
 - [x] **B6 等待页占位块（#43）**（2026-12-03 06:03 完成，部署 `index-D9gQJw4V.js`）：`MatchPage.tsx` waiting 分支不再渲染大绿 `.board-frame`；`apps/web/scripts/shots.mjs` 新增 `waiting` 场景（先进 A、截完等待页再让 B 加入）作回归。线上 waiting 桌面/手机截图 `apps/web/shots/202612030603/`，页面无占位文案与 `.board-frame`，开局后棋盘不受影响。
 - [ ] **B7 房间退出/解散按钮（#44）**：房主「解散」复用已有 `POST /api/matches/:id/abort`（仅房主）；非房主「退出」需要新增 `POST /api/matches/:id/leave`（离开但不结束房间，`matches.ts` + 协议 + 房间页按钮 + 二次确认）。
       · 2026-12-03 06:03 发现：`matches.ts:338 abortMatch` 目前 `status !== 'active'` 直接 409 `match_not_active`，**等待中的房间不能 abort**（线上自检房只能靠 24h `deleteStaleMatches` 或直接改库清掉）。B7 做房主解散时必须让 abort 接受 `waiting`（事件/状态机一并考虑），否则「解散」在等待页仍不可用。
+- [x] **B8 公开进度页**（2026-12-03 08:45 完成，用户要求）：把两份 bug 台账渲染成公开静态页 `/bgx/progress/`，不改现有主页与游戏页。
+      · 实现：`scripts/build-progress-page.mjs`（零依赖，Node 内置模块）解析 `docs/bgx-feedback-triage.md` 与 `bgx_seasons/docs/games/seasons-feedback-triage.md` 的 markdown 表格 → 单文件 HTML（内联 CSS/JS，深色主题，状态色块、搜索、按状态过滤、手机卡片式布局）。
+      · 更新：cron `*/10 * * * *` 重建 `/var/www/bgx/progress/index.html`（原子替换）；`deploy-local.sh` 的 web rsync 加 `--exclude 'progress/'` 并在部署末尾重建一次。
+      · 隐私：只渲染台账里的摘要与状态，不含玩家联系方式；页面 `noindex`；台账文件是唯一输入，脚本不读数据库、不联网。
+      · 验收：`https://thinktwice.top/bgx/progress/` 200；首屏显示「81 条记录，完成 62 · 部分 9 · 未处理 9 · 已拒/搁置 1」；桌面/手机 Playwright 截图各一张，无 pageerror。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
 

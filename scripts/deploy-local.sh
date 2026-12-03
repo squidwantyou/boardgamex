@@ -26,7 +26,8 @@ echo "==> 构建 web"
 NODE_OPTIONS=--max-old-space-size=512 pnpm --filter @bgx/web build
 
 echo "==> 部署前端 → $WEB_DIR"
-sudo rsync -a --delete --chmod=D755,F644 apps/web/dist/ "$WEB_DIR/"
+# progress/ 是 cron 每 10 分钟重建的公开台账页，不属于前端构建产物，别被 --delete 清掉
+sudo rsync -a --delete --exclude 'progress/' --chmod=D755,F644 apps/web/dist/ "$WEB_DIR/"
 
 echo "==> 部署服务端 → $APP_DIR"
 sudo rsync -a --delete --chmod=D755,F644 \
@@ -45,4 +46,7 @@ curl -fsS "http://127.0.0.1:8787/healthz"
 echo
 curl -fsS "http://127.0.0.1:8787/api/games" | head -c 120
 echo
+echo "==> 重建公开进度页"
+node scripts/build-progress-page.mjs
+
 echo "==> 完成：$(date '+%Y-%m-%d %H:%M:%S')"

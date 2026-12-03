@@ -80,6 +80,7 @@
 | `sync-feedback.sh` | cron 每 10 分钟：Seasons 反馈只导出到 Seasons 仓库，BGX 反馈留在宿主；各自提交推送 | 框架 |
 | `export-seasons-feedback.mjs` | 导出反馈（`--game=seasons|bgx`）；目标路径由 `feedback-paths.mjs` 决定 | 框架 |
 | `feedback-paths.mjs` | 反馈归属解析：seasons → bgx_seasons 仓库，bgx → 宿主；`SEASONS_REPO` 可覆盖 | 框架 |
+| `build-progress-page.mjs` | 把两份 bug 台账渲染成公开静态页 `/var/www/bgx/progress/index.html`（cron 每 10 分钟；deploy 后也跑一次） | 框架 |
 | `sync-seasons-mirror.sh` | 四季插件主仓 → `bgx_seasons` 快照的单向同步；默认 `--check`（有差异退出 1），`--write --prune` 写入并重建 MANIFEST；**两班收工前都要跑** | 框架 |
 | `verify-seasons-assets.mjs` | 校验四季卡图/素材哈希 | 季节 |
 | `qa-seasons-browser.mjs` / `start-seasons-local.mjs` / `extract-seasons-markers.mjs` / `rebuild-seasons-full-faces.mjs` | 四季素材与本地联调工具 | 季节 |
