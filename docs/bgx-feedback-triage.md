@@ -12,6 +12,11 @@
 | 42 | 12-02 10:52 | 有问题 | 大厅反馈框输入时无法保持焦点 | 框架 | 已修复（12-02 12:53 部署 `index-BQsTR7Xt.js`，线上 Playwright 连续两次轮询后焦点仍在 textarea、文本完整） | 根因：`apps/web/src/hooks/useDialog.ts` 的 effect 依赖 `[onClose]`，大厅每 `POLL_MS` 轮询重渲染传入新的内联 `onClose` → effect 重跑 → cleanup 归还焦点给触发按钮、再聚焦第一个可聚焦元素，正在输入的 textarea 被抢焦点。修法：`onClose` 存入 `closeRef`（`useEffect` 只同步 ref），挂载/卸载 effect 依赖改 `[]`；Esc 走 `closeRef.current()`。所有用 `useDialog` 的弹窗（四季卡牌详情/术语/引导、反馈框）一并受益 |
 | 43 | 12-02 10:54 | 有问题 | 房间等待页占位块（绿方块「房主开始后，棋盘会出现在这里」）未开局时不该显示 | 框架 | 已修复（12-03 06:03 部署 `index-D9gQJw4V.js`，线上 Playwright 等待页无 `.board-frame`、无占位文案，截图 `apps/web/shots/202612030603/`） | 出在 `apps/web/src/pages/MatchPage.tsx` 的 waiting 分支：未开局时直接不渲染 `board-frame`（开局后棋盘容器不变）。另给 `apps/web/scripts/shots.mjs` 加 `waiting` 场景（先进 A、截完等待页再让 B 加入）作为回归 |
 | 44 | 12-02 10:54 | 有问题 | 房间只有「加入」，缺「退出」；房主缺「解散」 | 框架 | 待处理 | 需要服务端配合：`POST /api/matches/:id/leave`（非房主退出，房间继续）与 `POST /api/matches/:id/abort`（已有，仅房主，用于解散）；前端在房间页加两个按钮并做二次确认。注意别动真实玩家的活跃对局 |
+| 76 | 12-03 12:14 | 有问题 | 四季「官方卡組」的译名应改为「基礎卡組」 | 四季 | 转四季班 | 12-04 06:05 框架班 inbox 整理转出；与 #91 为同一条 |
+| 88 | 12-03 17:00 | 有问题 | 大厅游戏桌列表看不出是什么游戏 | 框架 | 已修复（12-04 06:03 部署 `index-DRtZ8bQP.js`，线上 Playwright 1280/390 房间行小字均为「四季物语 · 玩家名」，截图 `apps/web/shots/202612040605/lobby-b10-*.png`） | 根因：B9 换新大厅时房间行只保留房主与玩家名；修法：`Preview.tsx` 小字改为 `{match.gameName} · {names}` |
+| 89 | 12-03 17:01 | 有问题 | 大厅没有报告 bug 按钮与开发进度链接 | 框架 | 已修复（12-04 06:03 部署 `index-DRtZ8bQP.js`，线上房间列表下新增「报告问题 · 开发进度」；点报告问题弹「网站反馈」并成功提交自检反馈（已删），进度链接新标签打开 `/bgx/progress/`；截图 `apps/web/shots/202612040605/`） | 根因：B9 换新大厅时漏掉旧 `Lobby` hero 的两个入口；修法：`Preview.tsx` 房间列表下加 `.pv-contact`，复用 `FeedbackDialog gameId='bgx'`，链接用 `${import.meta.env.BASE_URL}progress/` |
+| 90 | 12-03 17:18 | 有问题 | `/p/:id` 个人主页仍是旧风格；希望全站一键换主题并记住 | 框架 | 待处理 | 属个人主页与主题系统，排 B11（下一框架项） |
+| 91 | 12-03 17:20 | 其他 | 要求把 #76 归入 bgx_seasons 的反馈列表 | 四季 | 转四季班 | 与 #76 重复，一并转出 |
 
 ## 新增条目的格式
 

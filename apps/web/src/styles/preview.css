@@ -766,6 +766,31 @@ body.pv-body {
   color: var(--pv-accent);
 }
 
+.pv-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 18px 0 30px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--pv-muted);
+}
+.pv-contact-link {
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--pv-line-strong);
+  background: none;
+  color: var(--pv-ink-soft);
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+.pv-contact-link:hover {
+  color: var(--pv-accent);
+  border-color: var(--pv-accent);
+}
+
 /* ---------- 页脚 ---------- */
 .pv-foot {
   display: flex;

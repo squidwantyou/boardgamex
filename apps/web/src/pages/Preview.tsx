@@ -1,6 +1,7 @@
-import { useEffect, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { GameOptionDefinition } from '@bgx/protocol';
+import { FeedbackDialog } from '../components/FeedbackDialog';
 import { Toast } from '../components/Toast';
 import { timeAgo } from '../lib/format';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -97,6 +98,7 @@ export function Preview() {
     busyId,
     toast,
   } = useLobby();
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   // 预览页是浅色纸主题，页面底色也要跟着换（全局 body 是深色）。
   usePageMeta('BGX · 棋局', '开一桌四季物语，或黑白棋、炸飞机。不用注册，入席即开局。');
@@ -316,7 +318,9 @@ export function Preview() {
                       </span>
                       <span className="pv-room-name">
                         {isHost ? '我的房间' : `${match.hostName} 的房间`}
-                        <small>{names || '还没有人入座'}</small>
+                        <small>
+                          {match.gameName} · {names || '还没有人入座'}
+                        </small>
                       </span>
                       <span className="pv-seats" aria-label={`${match.playerCount} / ${match.maxPlayers} 席`}>
                         {Array.from({ length: match.maxPlayers }).map((_, seat) => (
@@ -343,6 +347,22 @@ export function Preview() {
             </ul>
           </section>
 
+          <p className="pv-contact">
+            遇到问题，或想给框架提建议？
+            <button type="button" className="pv-contact-link" onClick={() => setFeedbackOpen(true)}>
+              报告问题
+            </button>
+            <span aria-hidden>·</span>
+            <a
+              className="pv-contact-link"
+              href={`${import.meta.env.BASE_URL}progress/`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              开发进度
+            </a>
+          </p>
+
           <footer className="pv-foot">
             <span>BGX · 棋局</span>
             <a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer">
@@ -352,6 +372,9 @@ export function Preview() {
         </div>
       </div>
       <Toast toast={toast} />
+      {feedbackOpen && (
+        <FeedbackDialog gameId="bgx" onClose={() => setFeedbackOpen(false)} />
+      )}
     </div>
   );
 }

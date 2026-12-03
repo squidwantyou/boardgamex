@@ -6,7 +6,7 @@
 
 ## §0 开班必读
 
-> 最后更新：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-D9gQJw4V.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
+> 最后更新：2026-12-04 06:20 · 新增 B10（新大厅回归 #88/#89）与 B11（#90）；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-D9gQJw4V.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
 > **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
 0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
@@ -41,12 +41,16 @@
       · 验收：`https://thinktwice.top/bgx/progress/` 200；首屏显示「81 条记录，完成 62 · 部分 9 · 未处理 9 · 已拒/搁置 1」；桌面/手机 Playwright 截图各一张，无 pageerror。
       · 补充（2026-12-03 11:38，用户要求）：BGX 主页 hero 区加「修了哪些 bug、还剩什么？看开发进度」链接，新标签打开 `/bgx/progress/`；链接用 `${import.meta.env.BASE_URL}progress/`，不写死 `/bgx`。
       · 补充（2026-12-03 11:25，用户要求）：删掉每张卡片底部「台账文件更新于…」那行；在两张卡片右上各加「报告问题」入口，弹窗直接 `POST /bgx/api/feedback`（框架 → `gameId=bgx`，四季 → `gameId=seasons`），字段为类型/描述/可选联系方式，成功显示「收到，谢谢！」。线上实测两条入口各提交一次（写库 id 74/75）后已按自检清理。
-- [ ] **B9 新大厅皮肤 `/bgx/preview`**（2026-12-03 13:00 挂载，等用户验收）：主人要求「重新设计一个优雅的、美观的框架 UI」，参照 aestudio.studio/goshuin 的和纸书页风，宽屏布局、删掉标注的啰嗦元素、规则与设置折叠、标题重写、CSS 主题化。
+- [x] **B9 新大厅皮肤 `/bgx/preview`**（2026-12-03 13:00 挂载，等用户验收）：主人要求「重新设计一个优雅的、美观的框架 UI」，参照 aestudio.studio/goshuin 的和纸书页风，宽屏布局、删掉标注的啰嗦元素、规则与设置折叠、标题重写、CSS 主题化。
       · 现状：`apps/web/src/pages/Preview.tsx` + `apps/web/src/pages/lobby/useLobby.ts`（从旧 `Lobby.tsx` 抽出的共用逻辑）+ `apps/web/src/styles/preview.css`（`[data-theme='paper']` 变量块，追加主题即换肤）；`App.tsx` 在 `/preview` 下不渲染全局 Header/footer。
       · 已做：双栏 hero（左文案 + 右深靛蓝竖排画幅）、米色三列棋种（01/02/03 朱红序号，选中下划线）、折叠的规则与设置、细线房间行、动效（入场浮起、悬停时名字右移+朱红下划线长出、房间行左侧朱红、加号旋转、画幅角饰伸长）与 `prefers-reduced-motion` 兜底。
       · 2026-12-03 13:10 追加：按用户要求把 `/bgx/progress/`（公开进度页）与玩家反馈弹窗也换成同一套和纸皮肤——进度页样式内联在 `apps/web/public/progress/index.html`，反馈弹窗改用 `apps/web/src/styles/feedback.css` 的 `.fx-*` 作用域，旧大厅/对局页行为不变。
       · 2026-12-03 13:35 追加：`/api/progress` 增加 `inbox`（最近 7 天原始反馈，按 feedback.id 对台账行号去重，对不上号时用文本相似度），进度页每张卡片底部显示「新收到 · 待整理」——玩家不必等夜间班整理就能看到自己的反馈。
       · 2026-12-03 13:42：主人验收通过，`/` 已切换为新大厅（`Preview`），旧大厅保留在 `/classic` 作回退；`/preview` 仍是等价入口。同时进度页台账改为「最新在上」（`progress.ts` 按编号倒序，非数字编号组保持原序）。
+- [x] **B10 新大厅补回反馈/进度入口与棋种（#88/#89）**（2026-12-04 06:03 完成，部署 `index-DRtZ8bQP.js`）：B9 把主页换成 `Preview` 时，旧 `Lobby` hero 的「报告问题」「看开发进度」两个入口没带过来，房间行也丢了棋种，玩家当天就报了 #88/#89。
+      · 实现：`apps/web/src/pages/Preview.tsx` 房间行小字改为「棋种 · 玩家名」；房间列表下新增 `.pv-contact`「遇到问题…报告问题 · 开发进度」，反馈弹窗复用 `components/FeedbackDialog.tsx`（`gameId='bgx'`），进度链接用 `${import.meta.env.BASE_URL}progress/`；`apps/web/src/styles/preview.css` 加 `.pv-contact*`。
+      · 验收：1337 tests、web build、smoke 1938；线上桌面 1280/手机 390 房间行显示「四季物语 · 玩家名」，点「报告问题」弹「网站反馈」并提交自检反馈（id 97，已删），「开发进度」新标签打开 `/bgx/progress/`；截图 `apps/web/shots/202612040605/lobby-b10-{desktop,mobile}.png`、`feedback-dialog-b10-desktop.png`。
+- [ ] **B11 个人主页换肤与全站主题切换（#90）**：`/p/:id` 仍是旧深色样式；希望「一键切换整个网站的页面风格」并记住选择。需先定主题作用域（新大厅 `[data-theme='paper']`、等待态 `bgx-paper`、牌桌深色），再加全站偏好存储（localStorage + 首屏判定），避免把牌桌也强行刷成纸色。
       · 待办：`/classic` 观察一到两周无人使用后可以删掉（删前先跑一次 `git log` 确认没人回退过）。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
