@@ -1,0 +1,357 @@
+import { useEffect, type ChangeEvent } from 'react';
+import { Link } from 'react-router-dom';
+import type { GameOptionDefinition } from '@bgx/protocol';
+import { Toast } from '../components/Toast';
+import { timeAgo } from '../lib/format';
+import { usePageMeta } from '../hooks/usePageMeta';
+import { useLobby } from './lobby/useLobby';
+import '../styles/preview.css';
+
+const SEAT_CN = ['一', '二', '三', '四', '五', '六'];
+
+function OptionRow({
+  def,
+  value,
+  disabled,
+  onChange,
+}: {
+  def: GameOptionDefinition;
+  value: unknown;
+  disabled: boolean;
+  onChange: (patch: Record<string, unknown>) => void;
+}) {
+  const isMulti = def.type === 'multi';
+  const selected = Array.isArray(value) ? value : value ? [String(value)] : [];
+
+  if (isMulti) {
+    return (
+      <div className="pv-option">
+        <span className="pv-option-label">{def.label}</span>
+        <div className="pv-checks">
+          {def.choices.map((choice) => {
+            const checked = selected.includes(choice.value);
+            const locked = Boolean(choice.disabled && !checked);
+            return (
+              <label className="pv-check" key={choice.value} title={locked ? choice.description : undefined}>
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={disabled || locked}
+                  onChange={() => {
+                    const next = checked
+                      ? selected.filter((item) => item !== choice.value)
+                      : [...selected, choice.value];
+                    onChange({ [def.id]: next });
+                  }}
+                />
+                <span>{choice.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pv-option">
+      <label className="pv-option-label" htmlFor={`pv-option-${def.id}`}>
+        {def.label}
+      </label>
+      <select
+        id={`pv-option-${def.id}`}
+        value={typeof value === 'string' ? value : ''}
+        disabled={disabled}
+        onChange={(event: ChangeEvent<HTMLSelectElement>) => onChange({ [def.id]: event.target.value })}
+      >
+        {def.choices.map((choice) => (
+          <option key={choice.value} value={choice.value} disabled={choice.disabled && choice.value !== value}>
+            {choice.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+export function Preview() {
+  const {
+    me,
+    sorted,
+    loaded,
+    pollError,
+    refresh,
+    pickerGames,
+    selectedGame,
+    setSelectedGame,
+    selectedUi,
+    createOptions,
+    setCreateOptions,
+    creating,
+    create,
+    code,
+    setCode,
+    joinByCode,
+    joining,
+    enter,
+    busyId,
+    toast,
+  } = useLobby();
+
+  // 预览页是浅色纸主题，页面底色也要跟着换（全局 body 是深色）。
+  usePageMeta('BGX · 棋局', '开一桌四季物语，或黑白棋、炸飞机。不用注册，入席即开局。');
+
+  // 视口进入时让下方段落浮起（首屏已有 CSS 入场动画，这里只管折叠线以下）。
+  useEffect(() => {
+    const nodes = Array.from(document.querySelectorAll<HTMLElement>('.pv-reveal'));
+    if (typeof IntersectionObserver === 'undefined') {
+      nodes.forEach((node) => node.classList.add('is-in'));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add('is-in');
+          observer.unobserve(entry.target);
+        }
+      },
+      { rootMargin: '0px 0px -6% 0px', threshold: 0.06 },
+    );
+    nodes.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    document.body.classList.add('pv-body');
+    return () => document.body.classList.remove('pv-body');
+  }, []);
+
+  const options = selectedUi?.meta.options ?? [];
+  const gameTitle = selectedUi?.meta.title ?? '桌游';
+
+  return (
+    <div className="pv" data-theme="paper">
+      <div className="pv-frame">
+        <div className="pv-band" aria-hidden />
+        <div className="pv-page">
+          <header className="pv-top">
+            <Link to="/preview" className="pv-brand" aria-label="BGX 大厅">
+              <span className="pv-seal" aria-hidden>
+                BG
+              </span>
+              <span className="pv-brand-name">BGX</span>
+              <span className="pv-brand-sub">棋局</span>
+            </Link>
+            <nav className="pv-nav">
+              <a href="#pv-rooms" className="pv-nav-keep">
+                公开房间
+              </a>
+              {me && (
+                <Link to={`/p/${me.id}`} className="pv-nav-keep pv-me">
+                  <span className="pv-me-dot" aria-hidden />
+                  {me.name}
+                </Link>
+              )}
+              <Link to="/" className="pv-nav-keep">
+                旧版大厅
+              </Link>
+            </nav>
+          </header>
+
+          <section className="pv-hero">
+            <div className="pv-hero-copy">
+              <p className="pv-label">Online Board Games</p>
+              <h1 className="pv-h1">
+                <span>入席，</span>
+                <span>开局。</span>
+              </h1>
+
+              <div className="pv-actions">
+                <button
+                  type="button"
+                  className="pv-btn pv-btn-primary"
+                  onClick={() => void create('public')}
+                  disabled={creating !== null}
+                >
+                  {creating === 'public' ? '正在开桌…' : `开一桌${gameTitle}`}
+                </button>
+                <button
+                  type="button"
+                  className="pv-btn pv-btn-ghost"
+                  onClick={() => void create('private')}
+                  disabled={creating !== null}
+                >
+                  {creating === 'private' ? '正在开桌…' : '私密房间 ↗'}
+                </button>
+              </div>
+
+              <form className="pv-code" onSubmit={joinByCode}>
+                <input
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  placeholder="输入房间号"
+                  maxLength={32}
+                  aria-label="房间号"
+                />
+                <button type="submit" disabled={joining || !code.trim()}>
+                  {joining ? '进入中' : '进入 ↗'}
+                </button>
+              </form>
+            </div>
+
+            <aside className="pv-art" aria-hidden>
+              <div className="pv-art-inner">
+                <span className="pv-art-vertical">一桌一局</span>
+                <span className="pv-art-aside">
+                  <span className="pv-art-rule" />
+                  <span className="pv-art-latin">Board Game Salon</span>
+                  <span className="pv-art-caption">四季物语 · 黑白棋 · 炸飞机</span>
+                </span>
+              </div>
+            </aside>
+          </section>
+
+          <section className="pv-games-block pv-reveal" aria-labelledby="pv-games-title">
+            <div className="pv-games-head">
+              <p className="pv-label">Games</p>
+              <h2 id="pv-games-title">选一桌</h2>
+            </div>
+            <div className="pv-games-panel">
+              {pickerGames.map((item, index) => (
+                <div key={item.id} className={`pv-game${selectedGame === item.id ? ' is-active' : ''}`}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedGame(item.id)}
+                    aria-pressed={selectedGame === item.id}
+                  >
+                    <span className="pv-game-idx">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="pv-game-name">{item.name}</span>
+                    <span className="pv-game-note">{selectedGame === item.id ? '已选' : '点选'}</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <details className="pv-fold pv-reveal">
+            <summary>《{gameTitle}》· 规则与设置</summary>
+            <div className="pv-fold-body">
+              <ul className="pv-rules">
+                {(selectedUi?.meta.rules ?? []).map((rule) => (
+                  <li key={rule}>{rule}</li>
+                ))}
+              </ul>
+              {options.length > 0 && (
+                <div className="pv-options">
+                  {options.map((def) => (
+                    <OptionRow
+                      key={def.id}
+                      def={def}
+                      value={createOptions[def.id] ?? def.default}
+                      disabled={creating !== null}
+                      onChange={(patch) =>
+                        setCreateOptions((prev) => ({ ...prev, ...patch }) as typeof prev)
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </details>
+
+          <section className="pv-rooms pv-reveal" id="pv-rooms" aria-labelledby="pv-rooms-title">
+            <div className="pv-rooms-head">
+              <div>
+                <p className="pv-label">Open Tables</p>
+                <h2 className="pv-rooms-title" id="pv-rooms-title">
+                  公开房间
+                </h2>
+              </div>
+              <button type="button" className="pv-refresh" onClick={() => void refresh()}>
+                刷新 ↻
+              </button>
+            </div>
+
+            {pollError && (
+              <p className="pv-error" role="status">
+                连接中断，重试中
+              </p>
+            )}
+
+            {!loaded && <p className="pv-empty">读取中…</p>}
+
+            {loaded && sorted.length === 0 && (
+              <div className="pv-empty">
+                还没有开桌。
+                <br />
+                <button type="button" onClick={() => void create('public')} disabled={creating !== null}>
+                  开一桌 ↗
+                </button>
+              </div>
+            )}
+
+            <ul className="pv-room-list">
+              {sorted.map((match) => {
+                const joined = me ? match.players.some((p) => p.userId === me.id) : false;
+                const isHost = me ? match.hostId === me.id : false;
+                const full = match.playerCount >= match.maxPlayers;
+                const waiting = match.status === 'waiting';
+                const label = waiting
+                  ? joined
+                    ? '回到房间 ↗'
+                    : full
+                      ? '旁观 ↗'
+                      : '入座 ↗'
+                  : joined
+                    ? '回到对局 ↗'
+                    : '旁观 ↗';
+                const names = match.players.map((p) => p.name).join(' · ');
+                return (
+                  <li key={match.id}>
+                    <div className="pv-room">
+                      <span className={`pv-room-state${waiting ? '' : ' is-live'}`}>
+                        <i className="pv-dot" aria-hidden />
+                        {waiting ? '等人中' : '进行中'}
+                      </span>
+                      <span className="pv-room-name">
+                        {isHost ? '我的房间' : `${match.hostName} 的房间`}
+                        <small>{names || '还没有人入座'}</small>
+                      </span>
+                      <span className="pv-seats" aria-label={`${match.playerCount} / ${match.maxPlayers} 席`}>
+                        {Array.from({ length: match.maxPlayers }).map((_, seat) => (
+                          <i
+                            key={seat}
+                            className={`pv-seat${seat < match.playerCount ? ' is-taken' : ''}`}
+                            title={`座位${SEAT_CN[seat] ?? seat + 1}`}
+                          />
+                        ))}
+                      </span>
+                      <span className="pv-room-age">{timeAgo(match.createdAt)}</span>
+                      <button
+                        type="button"
+                        className="pv-room-go"
+                        disabled={busyId === match.id || !me}
+                        onClick={() => void enter(match)}
+                      >
+                        {busyId === match.id ? '进入中…' : label}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <footer className="pv-foot">
+            <span>BGX · 棋局</span>
+            <a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer">
+              京ICP备2025114848号-1
+            </a>
+          </footer>
+        </div>
+      </div>
+      <Toast toast={toast} />
+    </div>
+  );
+}

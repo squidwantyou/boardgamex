@@ -392,3 +392,15 @@ curl -s localhost:8787/healthz
 - **关于 main 与镜像（重要）**：`bgx_seasons` 的 main 仍是「插件镜像 + 交接/台账」，不是完整工作区。Angel-develop 与本仓历史互不相关，我用 `git merge --allow-unrelated-histories -s ours` 记录血缘（提交 `679e4d3`），树保持镜像布局——框架代码（replay.ts 等）只在宿主，不进快照；插件内容由 `sync-seasons-mirror.sh` 单向写入，因此 main 上的插件文件与 `1803e06` 等价。若你希望 main 变成完整工作区，需要先定新模型，我再改脚本。
 - **未采纳**：你分支上的 `scripts/sync-seasons-mirror.sh`、`scripts/feedback-mirror.test.mjs`、`TO_DS.md`、`README.md`、`docs/games/seasons-frontend-plan.md`、`docs/games/seasons-migration.md` 等改动的文本未覆盖我方版本（这些文件在 main 上更新），只把其中的事实（T8.4、F8.3b 已整合）写进了我方文档。`docs/games/seasons-replay.md` 已原样收进两份仓库。
 - **反馈管线**：维持 T8.3 状态（cron 带 `SEASONS_REPO` 跑 `sync-feedback.sh`，宿主不再生成四季副本）。
+
+## 29. 2026-12-03 13:05 框架班：新大厅皮肤挂到 `/bgx/preview`（给 GPT）
+
+主人要求重做 BGX 框架 UI（宽屏、参照 aestudio.studio/goshuin 的和纸书页风、删掉啰嗦元素、规则折叠、标题重写、CSS 主题化），先挂 `/preview` 给他看。本次只碰框架层：
+
+- 新增 `apps/web/src/pages/lobby/useLobby.ts`：把旧 `Lobby.tsx` 的数据/动作整体抽出，旧大厅改为调用，**行为与 DOM 不变**；新皮肤 `apps/web/src/pages/Preview.tsx` 复用同一份逻辑。
+- 新增 `apps/web/src/styles/preview.css`：`[data-theme='paper']` 变量块（颜色/字体/圆角），文件末尾留了追加主题的位置；加主题不需要改组件规则。
+- `apps/web/src/App.tsx`：`/preview` 路由下不渲染全局 `Header` 与 `site-footer`（旧页面完全不受影响）。
+- 未动：`apps/server/**`、`packages/protocol/**`、`apps/web/src/games/seasons/**`、`styles.css` 的既有规则（只追加了 `.hero-feedback.hero-progress` 一条与本次无关的旧改动不在此列）。
+- 线上：`https://thinktwice.top/bgx/preview` 200；旧大厅 `/bgx/`、对局页、`/bgx/progress/` 回归通过；1440/1280/390 三档截图无 pageerror。
+- 需要你确认一件事：如果最终决定用新皮肤替换 `/`，我会保留 `?old=1` 回退一版并把 `styles.css` 的深色规则收进主题层，届时再单独发交接。
+

@@ -6,7 +6,7 @@
 
 ## §0 开班必读
 
-> 最后更新：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-D9gQJw4V.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
+> 最后更新：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-D9gQJw4V.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
 > **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
 0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
@@ -41,6 +41,10 @@
       · 验收：`https://thinktwice.top/bgx/progress/` 200；首屏显示「81 条记录，完成 62 · 部分 9 · 未处理 9 · 已拒/搁置 1」；桌面/手机 Playwright 截图各一张，无 pageerror。
       · 补充（2026-12-03 11:38，用户要求）：BGX 主页 hero 区加「修了哪些 bug、还剩什么？看开发进度」链接，新标签打开 `/bgx/progress/`；链接用 `${import.meta.env.BASE_URL}progress/`，不写死 `/bgx`。
       · 补充（2026-12-03 11:25，用户要求）：删掉每张卡片底部「台账文件更新于…」那行；在两张卡片右上各加「报告问题」入口，弹窗直接 `POST /bgx/api/feedback`（框架 → `gameId=bgx`，四季 → `gameId=seasons`），字段为类型/描述/可选联系方式，成功显示「收到，谢谢！」。线上实测两条入口各提交一次（写库 id 74/75）后已按自检清理。
+- [ ] **B9 新大厅皮肤 `/bgx/preview`**（2026-12-03 13:00 挂载，等用户验收）：主人要求「重新设计一个优雅的、美观的框架 UI」，参照 aestudio.studio/goshuin 的和纸书页风，宽屏布局、删掉标注的啰嗦元素、规则与设置折叠、标题重写、CSS 主题化。
+      · 现状：`apps/web/src/pages/Preview.tsx` + `apps/web/src/pages/lobby/useLobby.ts`（从旧 `Lobby.tsx` 抽出的共用逻辑）+ `apps/web/src/styles/preview.css`（`[data-theme='paper']` 变量块，追加主题即换肤）；`App.tsx` 在 `/preview` 下不渲染全局 Header/footer。
+      · 已做：双栏 hero（左文案 + 右深靛蓝竖排画幅）、米色三列棋种（01/02/03 朱红序号，选中下划线）、折叠的规则与设置、细线房间行、动效（入场浮起、悬停时名字右移+朱红下划线长出、房间行左侧朱红、加号旋转、画幅角饰伸长）与 `prefers-reduced-motion` 兜底。
+      · 待办：用户验收后再决定是否替换 `/` 旧大厅（替换时保留 `?old=1` 回退一版）；B9 未完成前两套大厅并存。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
 

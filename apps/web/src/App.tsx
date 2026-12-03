@@ -1,6 +1,7 @@
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { Header } from './components/Header';
 import { Lobby } from './pages/Lobby';
+import { Preview } from './pages/Preview';
 import { MatchPage } from './pages/MatchPage';
 import { ProfilePage } from './pages/ProfilePage';
 
@@ -20,16 +21,21 @@ function NotFound() {
 }
 
 export function App() {
+  const location = useLocation();
+  // /preview 是独立的大厅新版皮肤：不套框架的 Header 与页脚。
+  const bare = location.pathname.startsWith('/preview');
   return (
-    <div className="app">
-      <Header />
+    <div className={bare ? 'app app-bare' : 'app'}>
+      {!bare && <Header />}
       <Routes>
         <Route path="/" element={<Lobby />} />
         <Route path="/m/:matchId" element={<MatchPage />} />
         <Route path="/p/:userId" element={<ProfilePage />} />
+        <Route path="/preview" element={<Preview />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
-      <footer className="site-footer">
+      {!bare && (
+        <footer className="site-footer">
         <span>BGX · 单服务器部署</span>
         <span className="footer-dot" aria-hidden>
           ·
@@ -37,7 +43,8 @@ export function App() {
         <a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer">
           京ICP备2025114848号-1
         </a>
-      </footer>
+        </footer>
+      )}
     </div>
   );
 }

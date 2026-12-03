@@ -64,6 +64,9 @@
 | `pages/Lobby.tsx` | 大厅：游戏卡、建房、房间号加入、公开房列表、框架反馈入口 | 框架 |
 | `pages/MatchPage.tsx` | 对局页：连接、快照/增量、动作发送、聊天、认输、再来一局、`fullBleed` 布局 | 框架（谨慎：所有游戏都跑它） |
 | `pages/ProfilePage.tsx` | 玩家主页 | 框架 |
+| `pages/lobby/useLobby.ts` | 大厅的数据与动作（games/matches 轮询、建房、房间号加入、选中棋种、toast）；旧大厅与 `/preview` 共用 | 框架（改动会同时影响两套大厅） |
+| `pages/Preview.tsx` | 新大厅皮肤（`/preview`，和纸书页风）；只在 `/preview` 路由挂载，旧版大厅不受影响 | 框架 |
+| `styles/preview.css` | 新大厅皮肤的主题变量与组件样式；靠 `[data-theme]` 换肤，不与全局 `styles.css` 交叉 | 框架 |
 | `components/` | `Header`、`AuthDialog`、`Chat`、`Toast`、`GameOptions`、`FeedbackDialog`（框架反馈，`gameId='bgx'`） | 框架 |
 | `hooks/` | `useMe`、`useDialog`、`useToast`、`usePageMeta` | 框架 |
 | `lib/api.ts` / `lib/socket.ts` / `lib/format.ts` | fetch 封装、Socket.IO 客户端、格式化 | 框架 |
