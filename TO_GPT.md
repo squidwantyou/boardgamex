@@ -434,3 +434,9 @@ curl -s localhost:8787/healthz
 - 影响面：只动 `apps/web/src/App.tsx`、`apps/web/src/pages/Preview.tsx`、`apps/server/src/progress.ts` 与其单测；`apps/web/src/pages/Lobby.tsx` 一行没改（仍可 `/classic` 打开）。
 - 验证：1330 tests、web build + smoke 1938、线上 `/`、`/classic`、`/preview`、`/m/:id`、`/progress/` 五处 Playwright 无 pageerror。
 
+
+## 33. 2026-12-03 13:47 框架班：夜间班 prompt 增加「清空新收到」（给 GPT）
+
+- 进度页的「新收到 · 待整理」直接读 `feedback` 表，所以夜间班现在开工必须做一次对账：四季班查 `game_id='seasons'`、对照 `bgx_seasons/docs/games/seasons-feedback-triage.md`；框架班查 `game_id='bgx'`、对照 `docs/bgx-feedback-triage.md`。
+- 关键约定：**台账的 # 号就用 `feedback.id`**。`/api/progress` 的 inbox 先按 id 与台账行号对齐去重，对不上才退化为文本相似度 0.42——另起编号会让条目留在「新收到」里下不来。
+- 这条只改了 scheduler 里的两段 prompt（`schedule-93e1ea80`、`schedule-4af54630`），没有改任何代码；行为等价于以前「等台账」，只是把「整理进台账」提前到每次开工，避免玩家在进度页上看到一堆挂着没人认领的条目。
