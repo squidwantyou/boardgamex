@@ -54,6 +54,20 @@ h1{margin:0;padding-top:0;font-family:var(--serif);font-weight:400;font-size:40p
 .stat.s-rejected b{color:var(--rejected)}.stat.s-moved b{color:var(--moved)}
 .stat.total b{color:var(--accent)}
 .group{margin-top:22px}
+.inbox{margin-top:26px}
+.inbox h3{font-family:var(--serif);font-weight:400;font-size:17px;margin:0 0 4px;display:flex;align-items:baseline;gap:10px}
+.inbox h3 .count{font-family:var(--sans);font-size:11px;letter-spacing:.16em;color:var(--accent)}
+.inbox-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.inbox-list li{display:grid;grid-template-columns:120px 74px 1fr;gap:16px;align-items:baseline;padding:13px 0;border-bottom:1px solid var(--line)}
+.inbox-meta{font-family:var(--sans);font-size:10.5px;letter-spacing:.1em;color:var(--muted);font-variant-numeric:tabular-nums}
+.inbox-kind{font-family:var(--sans);font-size:10.5px;letter-spacing:.1em;color:var(--accent)}
+.inbox-text{margin:0;font-family:var(--serif);font-size:15px;line-height:1.75;color:var(--ink);overflow-wrap:anywhere}
+.inbox-hint{margin:0 0 6px;font-size:11.5px;color:var(--muted)}
+@media (max-width:720px){
+  .inbox-list li{grid-template-columns:1fr;gap:4px}
+  .inbox-meta{order:2}
+  .inbox-kind{display:none}
+}
 .group h3{margin:0 0 6px;font-family:var(--serif);font-size:17px;font-weight:400;color:var(--ink)}
 .count{font-family:var(--sans);color:var(--muted);font-size:11px;margin-left:8px;letter-spacing:.1em}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -229,6 +243,29 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
       '<table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></section>';
   }
 
+  function inboxBlock(list) {
+    if (!list || !list.length) return '';
+    var items = list.map(function (item) {
+      var when = '';
+      if (item.time) {
+        var d = new Date(item.time);
+        if (!isNaN(d.getTime())) {
+          var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+          when = (d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        }
+      }
+      return '<li>' +
+        '<span class="inbox-meta">' + esc(when) + '</span>' +
+        '<span class="inbox-kind">' + esc(item.category || '') + '</span>' +
+        '<p class="inbox-text">' + esc(item.message || '') + '</p>' +
+        '</li>';
+    }).join('');
+    return '<section class="inbox">' +
+      '<h3>新收到 <span class="count">待整理 ' + list.length + '</span></h3>' +
+      '<p class="inbox-hint">玩家刚提交、还没并进上面台账的反馈；整理后会移到表格里。</p>' +
+      '<ul class="inbox-list">' + items + '</ul></section>';
+  }
+
   function sourceCard(s) {
     var bars = ORDER.filter(function (key) { return s.counts[key] > 0; }).map(function (key) {
       return '<span class="stat s-' + key + '"><b>' + s.counts[key] + '</b>' + LABEL[key] + '</span>';
@@ -243,7 +280,7 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
       '<div class="head-right"><div class="stats">' + bars +
       '<span class="stat total"><b>' + s.total + '</b>合计</span></div>' +
       '<button type="button" class="report-btn" data-game="' + game + '">' + label + '</button></div></header>' +
-      groups + '</section>';
+      groups + inboxBlock(s.inbox) + '</section>';
   }
 
   function apply() {
@@ -260,7 +297,8 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
     var t = data.totals;
     document.getElementById('lead').innerHTML =
       '这是两份 bug 台账的公开视图，数据由 BGX 后端实时解析：<b>' + data.total + '</b> 条记录，完成 ' + t.done +
-      ' · 部分 ' + t.partial + ' · 未处理 ' + t.todo + (t.rejected ? ' · 已拒/搁置 ' + t.rejected : '') + '。';
+      ' · 部分 ' + t.partial + ' · 未处理 ' + t.todo + (t.rejected ? ' · 已拒/搁置 ' + t.rejected : '') +
+      (data.inbox && data.inbox.total ? ' · <b>' + data.inbox.total + '</b> 条新反馈待整理' : '') + '。';
     document.getElementById('nav').innerHTML = data.sources.map(function (s) {
       return '<a href="#src-' + esc(s.id) + '">' + esc(s.title) + ' <b>' + s.total + '</b></a>';
     }).join('');

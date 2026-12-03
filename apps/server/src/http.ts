@@ -27,7 +27,7 @@ import {
 import { hashPassword, verifyPassword } from './password.js';
 import { config } from './config.js';
 import { getPlayerProfile } from './profiles.js';
-import { buildProgress } from './progress.js';
+import { attachInbox, buildProgress, readRecentFeedback } from './progress.js';
 
 const createMatchBody = z.object({
   gameId: z.string().min(1).max(32),
@@ -179,7 +179,8 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
   // 公开开发进度页的数据源：实时解析两份 bug 台账，允许被浏览器/CDN 缓存 60 秒。
   app.get('/api/progress', async (_request, reply) => {
     reply.header('cache-control', 'public, max-age=60');
-    return buildProgress();
+    const payload = buildProgress();
+    return attachInbox(payload, await readRecentFeedback());
   });
 
   app.get('/api/feedback/count', async (request) => {

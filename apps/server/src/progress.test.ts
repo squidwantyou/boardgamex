@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildProgress } from './progress.js';
+import { attachInbox, buildProgress, type ProgressInboxItem } from './progress.js';
 
 const FRAMEWORK_MD = `# BGX 框架反馈台账
 
@@ -89,5 +89,40 @@ describe('buildProgress', () => {
     expect(data.sources[0]!.total).toBe(0);
     expect(data.sources[1]!.missing).toBe(false);
     expect(data.total).toBe(6);
+  });
+
+  it('attaches recent feedback that is not yet in the ledger', () => {
+    process.env.PROGRESS_INBOX = 'off';
+    const data = buildProgress();
+    const items: ProgressInboxItem[] = [
+      { id: 90, gameId: 'seasons', time: '2026-12-03T05:20:00.000Z', category: '有问题', message: '掷骰阶段看不到六面' },
+      { id: 91, gameId: 'bgx', time: '2026-12-03T05:21:00.000Z', category: '建议', message: '大厅想要夜间模式' },
+      { id: 92, gameId: 'bgx', time: '2026-12-03T05:22:00.000Z', category: '有问题', message: '等待页绿方块应隐藏' },
+    ];
+    const withInbox = attachInbox(data, items, 12);
+    expect(withInbox.inbox.total).toBe(2);
+    expect(withInbox.inbox.seasons.map((item) => item.id)).toEqual([90]);
+    expect(withInbox.inbox.framework.map((item) => item.id)).toEqual([91]);
+    expect(withInbox.sources[1]!.inbox!.map((item) => item.message)).toEqual(['掷骰阶段看不到六面']);
+    expect(withInbox.total).toBe(data.total);
+
+    // 编号相同即视为已整理，哪怕文字被改写。
+    const byId = attachInbox(data, [
+      { id: 43, gameId: 'bgx', time: '2026-12-03T05:30:00.000Z', category: '有问题', message: '换了个说法的同一条' },
+    ]);
+    expect(byId.inbox.framework).toHaveLength(0);
+  });
+
+  it('caps the inbox per source', () => {
+    process.env.PROGRESS_INBOX = 'off';
+    const data = buildProgress();
+    const items: ProgressInboxItem[] = Array.from({ length: 5 }, (_, index) => ({
+      id: 100 + index,
+      gameId: 'seasons' as const,
+      time: '2026-12-03T05:00:00.000Z',
+      category: '其他',
+      message: '完全不同的一条反馈 ' + index,
+    }));
+    expect(attachInbox(data, items, 2).inbox.seasons).toHaveLength(2);
   });
 });

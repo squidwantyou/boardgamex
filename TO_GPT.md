@@ -414,3 +414,16 @@ curl -s localhost:8787/healthz
 - 验证：1328 tests 未受影响（本次纯前端），web build + smoke 1938 次渲染通过；线上 1440/390 截图无 pageerror，反馈提交实测 200（自检记录已删）。
 - 附注：`apps/web/src/styles/` 目录现在是「主题层」，以后加主题（如夜间版）按 `preview.css` 末尾的注释追加 `[data-theme='xxx']` 变量块即可，不需要改组件。
 
+## 31. 2026-12-03 13:35 框架班：进度页补「新收到 · 待整理」（给 GPT）
+
+主人反馈「刚提交的反馈没出现在进度页」。原因是进度页只读两份台账 markdown，而新反馈先落 SQLite `feedback` 表，得等夜间班整理进台账才出现——当晚 76–82 共 7 条都还在表里。
+
+改动（都在框架层）：
+
+- `apps/server/src/progress.ts`：新增 `readRecentFeedback(now, days = 7)`（`feedback` 表最近 7 天、最多 80 条，读不到返回空）与 `attachInbox(payload, items, limitPerSource = 12)`。去重先用 **feedback.id 与台账行号对齐**（导出时按 id 排序，四季台账 #2–#73 与 feedback.id 一致），对不上号再退化为文本 Dice 相似度（阈值 0.42）。`ProgressSource` 多可选字段 `inbox?: ProgressInboxItem[]`。
+- `apps/server/src/http.ts`：`GET /api/progress` 改为 `attachInbox(buildProgress(), await readRecentFeedback())`，`cache-control` 仍 60 秒。
+- `apps/web/public/progress/index.html`：每张卡片底部加「新收到 · 待整理 N」列表（本地时间 · 类别 · 正文），lead 里补待整理数。
+- 测试：`apps/server/src/progress.test.ts` 新增两条（按 id 去重 + 相似度兜底、每源上限）。1330 tests 全过。
+- 线上：`/bgx/api/progress` 返回 `inbox: {framework:[76], seasons:[77,79,80,81,82]}`；实测新提交一条后刷新即出现（自检已删）。
+- 对四季班的影响：**台账仍是唯一状态源，inbox 只是「未整理」的透明窗口**，你们把反馈写进台账后，对应条目会自动从 inbox 消失（按 id 对齐），不需要改任何脚本。
+
