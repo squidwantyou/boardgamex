@@ -176,7 +176,8 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
 
   app.get('/api/games', async () => ({ games: listGames() }));
 
-  // 公开开发进度页的数据源：实时解析两份 bug 台账，允许被浏览器/CDN 缓存 60 秒。
+  // 公开开发进度页的数据源：实时解析两份 bug 台账 + feedback 表里的「新收到」。
+  // 这里声明 60 秒缓存，但线上 Apache 的 /bgx/api 统一改写成 no-store，所以实际是每次刷新都取最新。
   app.get('/api/progress', async (_request, reply) => {
     reply.header('cache-control', 'public, max-age=60');
     const payload = buildProgress();
