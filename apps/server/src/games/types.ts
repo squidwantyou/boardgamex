@@ -50,6 +50,7 @@ export interface GameEngine<
     describe(state: S): {
       actionSeq: number;
       logCount: number;
+      stepVersion?: 2;
       round?: { key: number; year: number; month: number; logIndex: number };
     };
     project(state: S, seat: number, logCount: number): V;

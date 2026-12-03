@@ -390,6 +390,8 @@ describe('audit: lock chains and source integrity', () => {
     expect(state.drawCount).toBe(4);
     if (freeSlots) expect(state.pendingChoice?.key).toBe('divine_chalice');
     else {
+      expect(state.pendingChoice?.key).toBe('free_summon_unavailable');
+      state = choose(state, 'discard');
       expect(state.pendingChoice).toBeNull();
       expect(state.discard).toHaveLength(4);
     }

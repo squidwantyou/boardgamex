@@ -44,4 +44,5 @@ async function build(name, circular) {
   await build('first-player', true);
   await build('raven-copy', true);
   await build('deadbolt', false);
+  fs.copyFileSync(path.join(root, 'docs/reference/陷阱.jpg'), path.join(target, 'user-trap.jpeg'));
 })().catch((error) => { console.error(error); process.exitCode = 1; });

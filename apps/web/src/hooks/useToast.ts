@@ -13,7 +13,7 @@ export function useToast() {
   const show = useCallback((text: string, tone: ToastState['tone'] = 'info') => {
     window.clearTimeout(timer.current);
     setToast({ id: Date.now(), text, tone });
-    timer.current = window.setTimeout(() => setToast(null), 3400);
+    timer.current = window.setTimeout(() => setToast(null), 3000);
   }, []);
 
   useEffect(() => () => window.clearTimeout(timer.current), []);

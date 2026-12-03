@@ -286,7 +286,9 @@ describe('feedback: actual income and Fairy source accounting', () => {
     state.players[1]!.cardMarks = { [ref(41).u]: { lockSource: 999 } };
     state = act(state, { type: 'activate', cardUid: ref(43).u });
     expect(state.players[0]!.crystals).toBe(20);
-    expect(logs(state, 0)).not.toContain('盗窃妖精');
+    expect(state.log.filter((entry) => entry.msg.includes('盗窃妖精'))
+      .flatMap((entry) => entry.resolution?.changes ?? []).filter((change) => change.resource === 'crystals')).toEqual([]);
+    expect(logs(state, 0)).not.toContain('额外收益');
   });
   for (const id of [3, 28, 29, 42, 43, 50, 67, 93]) for (const locked of [false, true]) {
     it(`entry reward ${id}: exact income and Minion attribution (locked=${locked})`, () => {
@@ -335,10 +337,9 @@ describe('feedback: actual income and Fairy source accounting', () => {
     if (id === 35) state.players[0]!.played[0] = { ...ref(35), stored: { water: 6 } };
     if (id === 37) state.players[0]!.played.push(ref(1), ref(2), ref(3));
     state = act(state, { type: 'activate', cardUid: ref(id).u });
-    if (id === 26) state = choose(state, ['water', 'air', 'fire', 'earth']);
     if (id === 35) state = choose(state, 'water');
     if (id === 37) {
-      for (const card of [ref(1), ref(2), ref(3)]) state = choose(state, { uid: card.u });
+      state = choose(state, [ref(1).u, ref(2).u, ref(3).u]);
     }
     expect(state.players[0]!.crystals).toBe(20);
     expect(logs(state, 0)).toContain('水晶 +0（受「伊欧的爪牙」影响');
@@ -394,7 +395,7 @@ describe('feedback: actual income and Fairy source accounting', () => {
     state.season!.dice[1]!.rewards = { crystals: 4 };
     state = act(state, { type: 'end-turn' });
     expect(state.players[1]!.crystals).toBe(20);
-    expect(state.log.some((entry) => entry.msg.includes('骰子效果') &&
+    expect(state.log.some((entry) => entry.resolution?.timing === 'dice' &&
       entry.msg.includes('水晶 +0') && entry.msg.includes('伊欧的爪牙'))).toBe(true);
   });
   it('formatter distinguishes a real zero reward from an income blocked by Minion', () => {

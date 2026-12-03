@@ -83,6 +83,15 @@ export function replayIndex(row: MatchRow, engine: AnyGamePlugin, playerCount: n
   let roundKey: number | undefined;
   for (const frame of frames) {
     const meta = JSON.parse(frame.metadata) as Description;
+    if (meta.stepVersion === 2) {
+      if (meta.round && meta.round.key !== roundKey) {
+        roundKey = meta.round.key;
+        rounds.push({ round: rounds.length + 1, year: meta.round.year, month: meta.round.month, step: steps.length });
+      }
+      steps.push({ seq: frame.seq, logCount: meta.logCount, round: rounds.length || null });
+      previousCount = meta.logCount;
+      continue;
+    }
     const firstCount = Math.min(previousCount + 1, meta.logCount);
     for (let count = firstCount; count <= meta.logCount; count++) {
       if (meta.round && meta.round.key !== roundKey && count > meta.round.logIndex) {

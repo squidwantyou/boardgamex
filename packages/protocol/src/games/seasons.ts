@@ -387,12 +387,13 @@ export interface SeasonsCardView extends CardRef {
   usedAbilityKeys?: string[];
   /** Own-seat activation preflight failures, keyed by ability key or "default". */
   activationErrors?: Record<string, string>;
+  summonError?: string;
   /** Extension card's banked jewel tokens. */
   jewels?: number;
   jewelElements?: Element[];
   /** Number of Raven tokens placed on this source magic item. */
   ravenTokens?: number;
-  /** Urmian Psychic Cage's one-shot trap is still armed. */
+  /** Urmian's Trap token is present, including while its response is pending. */
   trapArmed?: boolean;
   /** Source UID of an Argosian Tangleweed lock. */
   lockedBy?: number;
@@ -507,6 +508,29 @@ export interface SeasonsLogEntry {
   msg: string;
   /** Legacy private entries are suppressed for everyone; new logs are public and uniform. */
   seats?: number[];
+  /** Public-only, versioned resolution data. Never contains an action payload or hidden card IDs. */
+  resolution?: {
+    v: 1;
+    action?: number;
+    actor?: number;
+    source?: { seat: number; cardId?: number; cardUid?: number; label: string };
+    timing?: 'entry' | 'activation' | 'dice' | 'choice' | 'round_end' | 'season' | 'action';
+    changes?: SeasonsLogChange[];
+  };
+  /** Internal resource entries are folded only by an explicit resolution boundary. */
+  automatic?: boolean;
+}
+
+export interface SeasonsLogChange {
+  seat: number;
+  resource: 'crystals' | 'gauge' | 'capacity' | 'energy' | 'transmute' | 'badge' | 'mark';
+  delta: number;
+  total: number;
+  element?: Element;
+  zone?: 'reserve' | 'card';
+  mark?: 'trap' | 'lock' | 'copy' | 'jewel';
+  cardId?: number;
+  cardUid?: number;
 }
 
 export interface SeasonsPlayerScore {

@@ -28,11 +28,12 @@ test('mirror drift checks ignore host feedback and preserve the Seasons-owned do
       fs.rmSync(actual, { recursive: true, force: true });
     });
     for (const directory of [
-      'scripts', 'docs/games', 'apps/server/src/games/seasons', 'apps/web/src/games/seasons',
-      'apps/web/src/assets/seasons', 'bgx_seasons/.git', 'bgx_seasons/apps', 'bgx_seasons/docs/games',
+      'scripts', 'docs/games', 'docs/audit', 'docs/reference', 'apps/server/src/games/seasons', 'apps/web/src/games/seasons',
+      'apps/web/src/assets/seasons', 'bgx_seasons/.git', 'bgx_seasons/apps', 'bgx_seasons/docs/games', 'bgx_seasons/scripts',
     ]) fs.mkdirSync(path.join(root, directory), { recursive: true });
     const script = path.join(root, 'scripts/sync-seasons-mirror.sh');
     fs.copyFileSync(path.join(scripts, 'sync-seasons-mirror.sh'), script);
+    fs.copyFileSync(script, path.join(root, 'bgx_seasons/scripts/sync-seasons-mirror.sh'));
     for (const file of ['seasons-feedback.md', 'seasons-feedback-triage.md']) {
       fs.writeFileSync(path.join(root, 'docs/games', file), 'stale host copy');
       fs.writeFileSync(path.join(root, 'bgx_seasons/docs/games', file), 'canonical Seasons data');

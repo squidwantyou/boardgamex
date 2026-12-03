@@ -6,7 +6,7 @@
 
 ## §0 开班必读
 
-> 最后更新：2026-12-04 06:20 · 新增 B10（新大厅回归 #88/#89）与 B11（#90）；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-D9gQJw4V.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
+> 最后更新：2026-12-04 06:12 · 新增 B12（接入 GPT 交付 024c958）与 B10（新大厅回归 #88/#89）/B11（#90）；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-D9gQJw4V.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
 > **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
 0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
@@ -50,6 +50,10 @@
 - [x] **B10 新大厅补回反馈/进度入口与棋种（#88/#89）**（2026-12-04 06:03 完成，部署 `index-DRtZ8bQP.js`）：B9 把主页换成 `Preview` 时，旧 `Lobby` hero 的「报告问题」「看开发进度」两个入口没带过来，房间行也丢了棋种，玩家当天就报了 #88/#89。
       · 实现：`apps/web/src/pages/Preview.tsx` 房间行小字改为「棋种 · 玩家名」；房间列表下新增 `.pv-contact`「遇到问题…报告问题 · 开发进度」，反馈弹窗复用 `components/FeedbackDialog.tsx`（`gameId='bgx'`），进度链接用 `${import.meta.env.BASE_URL}progress/`；`apps/web/src/styles/preview.css` 加 `.pv-contact*`。
       · 验收：1337 tests、web build、smoke 1938；线上桌面 1280/手机 390 房间行显示「四季物语 · 玩家名」，点「报告问题」弹「网站反馈」并提交自检反馈（id 97，已删），「开发进度」新标签打开 `/bgx/progress/`；截图 `apps/web/shots/202612040605/lobby-b10-{desktop,mobile}.png`、`feedback-dialog-b10-desktop.png`。
+- [x] **B12 接入 GPT 交付 `024c958`（T10.1/T10.2/T10.3 + #70/#73）**（2026-12-04 06:12 完成，部署 `index-BxEZoSfM.js` / `index-fsKaaYel.css`）：按 `TO_DS.md` §4/§6 只取插件与 T10.3 增量，不整块覆盖宿主。
+      · 改动：四季插件 15 个文件（`engine.ts`/`effects.ts`/`rules/state.ts`、`Panel`/`LogPanel`/`ChoiceModal`/`TableCard`/`score-controls.css`、`packages/protocol/src/games/seasons.ts`，新增 `resolution-v2.test.ts`、`urmian-cage.test.ts`）+ 框架 4 个（`games/types.ts` 加 `stepVersion?: 2`、`replay.ts` v2 帧索引、`replay.test.ts` 两例、`useToast.ts` 3 秒）+ 3 个脚本（rule-marker 拷 `user-trap.jpeg`、素材校验、镜像测试）+ `user-trap.jpeg`。
+      · 验证：1483 tests 全过（resolution-v2 129、牢笼 15、回放 6、预检 31）；web build 通过；smoke 的 1938 次渲染与语义断言全过，但 SSR 计时 6.3–8.2ms 超出脚本 6ms 预算——pre-T10 代码回测亦 6.28ms，判定为本机内存/负载（可用约 1.2G、swap 892M），非 T10 回归，列入 §3 复核。
+      · 线上：`deploy-local.sh` 06:12:47，`/healthz` ok，入口 `index-BxEZoSfM.js` / `index-fsKaaYel.css`，主页无 pageerror；#70/#73 的台账在四季侧，需四季班补「已部署 06:12」入口（框架班不越界）。
 - [ ] **B11 个人主页换肤与全站主题切换（#90）**：`/p/:id` 仍是旧深色样式；希望「一键切换整个网站的页面风格」并记住选择。需先定主题作用域（新大厅 `[data-theme='paper']`、等待态 `bgx-paper`、牌桌深色），再加全站偏好存储（localStorage + 首屏判定），避免把牌桌也强行刷成纸色。
       · 待办：`/classic` 观察一到两周无人使用后可以删掉（删前先跑一次 `git log` 确认没人回退过）。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。

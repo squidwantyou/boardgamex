@@ -994,7 +994,7 @@ describe('seasons die rewards', () => {
 
     // 后位玩家尚未结算
     expect(after.players[1]).toEqual(before.players[1]);
-    expect(after.log.at(-1)?.msg).toContain('骰子效果');
+    expect(after.log.at(-1)?.resolution?.timing).toBe('dice');
   });
 
   it('能量装不下时挂 energy_swap，由玩家决定保留哪些元素', () => {
@@ -1291,9 +1291,11 @@ describe('Magma Core summon triggers', () => {
         origin: 'normal',
         actionSeq: state.actionSeq + 1,
       });
-    const log = res.state.log.find((entry) => entry.msg.includes('熔岩之心') && entry.msg.includes(`UID ${summonUid}`))?.msg ?? '';
-    expect(log).toContain(`#${normalMagicItem.id}`);
-    expect(log).toContain(`UID ${summonUid}`);
+    const log = res.state.log.find((entry) => entry.resolution?.source?.cardId === 72);
+    expect(log?.msg).toContain(normalMagicItem.nameZh);
+    expect(log?.msg).toContain('1{{fire}}');
+    expect(log?.resolution?.source?.cardUid).toBeDefined();
+    expect(log?.msg).not.toContain('UID');
 
     const replay = seasons.reduce(
       res.state,
@@ -1356,8 +1358,7 @@ describe('Magma Core summon triggers', () => {
       ),
       turnOwner: 0,
     };
-    const payment = apply(state, 0, { type: 'activate', cardUid: freeUid });
-    const started = apply(payment, 0, { type: 'resolve-choice', choice: state.players[0]!.energies });
+    const started = apply(state, 0, { type: 'activate', cardUid: freeUid });
     expect(started.pendingChoice?.key).toBe('potion_dreams');
     expect(started.pendingCards?.some((card) => card.u === 7790)).toBe(true);
     const result = resolveCardChoice(started, 0, 7790);
@@ -1442,15 +1443,8 @@ describe('Magma Core summon triggers', () => {
     const started = seasons.reduce(state, 0, { type: 'activate', cardUid: 7901 }, ctx);
     expect(started.ok, started.ok ? '' : `${started.code}: ${started.message}`).toBe(true);
     if (!started.ok) return;
-    expect(started.state.pendingChoice?.key).toBe('magma_core_shield');
-    expect(started.state.players[0]?.played.some((card) => card.u === 7901)).toBe(true);
-    expect(started.state.players[0]?.energies.fire).toBe(9);
-    const result = seasons.reduce(
-      started.state,
-      0,
-      { type: 'resolve-choice', choice: 'sacrifice' },
-      ctx,
-    );
+    expect(started.state.pendingChoice).toBeNull();
+    const result = started;
     expect(result.ok, result.ok ? '' : `${result.code}: ${result.message}`).toBe(true);
     if (!result.ok) return;
     expect(result.state.players[0]?.played.some((card) => card.u === 7901)).toBe(false);
@@ -1540,12 +1534,7 @@ describe('Magma Core summon triggers', () => {
       const started = seasons.reduce(state, 0, { type: 'activate', cardUid: 7931 }, ctx);
       expect(started.ok, started.ok ? '' : `${started.code}: ${started.message}`).toBe(true);
       if (!started.ok) return;
-      const resolution = seasons.reduce(
-        started.state,
-        0,
-        { type: 'resolve-choice', choice: 'sacrifice' },
-        ctx,
-      );
+      const resolution = started;
       expect(resolution.ok, resolution.ok ? '' : `${resolution.code}: ${resolution.message}`).toBe(
         true,
       );
@@ -2263,7 +2252,7 @@ describe('seasons turn flow', () => {
     expect(next.players[0]?.energies.water).toBe(1);
     expect(next.players[0]?.energies.air).toBe(3);
     expect(next.players[0]?.transmutedThisTurn).toBe(false);
-    expect(next.log.at(-1)?.msg).toContain('晶化 2水、1风');
+    expect(next.log.at(-1)?.msg).toContain('晶化 2{{water}}、1{{air}}');
   });
 
   it('批量晶化：护符卡上的能量也可以晶化', () => {
@@ -2745,13 +2734,7 @@ describe('seasons activate', () => {
     if (!first.ok) return;
     expect(first.state.pendingChoice?.kind).toBe('sacrifice_cards');
 
-    let current = first.state;
-    for (const uid of [7001, 7002, 7000]) {
-      const res = seasons.reduce(current, 0, { type: 'resolve-choice', choice: uid }, ctx);
-      expect(res.ok).toBe(true);
-      if (!res.ok) return;
-      current = res.state;
-    }
+    const current = apply(first.state, 0, { type: 'resolve-choice', choice: [7001, 7002, 7000] });
     const me = current.players[0]!;
     expect(me.maxEnergy).toBe(40);
     expect(me.energies).toEqual({ water: 0, air: 0, fire: 0, earth: 0 });
@@ -3033,29 +3016,12 @@ describe('seasons activate (batch 2)', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.state.players[0]?.played).toHaveLength(0);
-    expect(res.state.pendingChoice?.kind).toBe('element_multi');
-    expect(res.state.pendingChoice?.options.elements).toEqual([
-      { element: 'water', count: 5 },
-      { element: 'air', count: 5 },
-      { element: 'fire', count: 5 },
-      { element: 'earth', count: 5 },
-    ]);
-    const done = seasons.reduce(
-      res.state,
-      0,
-      { type: 'resolve-choice', choice: ['water', 'air', 'fire', 'earth'] },
-      ctx,
-    );
-    expect(done.ok).toBe(true);
-    if (!done.ok) return;
-    expect(done.state.players[0]?.crystals).toBe(10 + 20 * 4);
-    expect(done.state.players[0]?.energies.water).toBe(0);
-    expect(done.state.players[0]?.energies.air).toBe(0);
-    expect(done.state.players[0]?.energies.fire).toBe(0);
-    expect(done.state.players[0]?.energies.earth).toBe(0);
+    expect(res.state.pendingChoice).toBeNull();
+    expect(res.state.players[0]?.crystals).toBe(10 + 20 * 4);
+    expect(res.state.players[0]?.energies).toEqual({ water: 0, air: 0, fire: 0, earth: 0 });
   });
 
-  it('生命药剂：重复或没有能量的元素被拒绝', () => {
+  it('生命药剂：自动完成后不接受重复提交或额外确认', () => {
     const state = activateReady(['生命药剂']);
     const res = seasons.reduce(state, 0, { type: 'activate', cardUid: 7000 }, ctx);
     expect(res.ok).toBe(true);
@@ -3068,7 +3034,7 @@ describe('seasons activate (batch 2)', () => {
     );
     expect(dup.ok).toBe(false);
     if (dup.ok) return;
-    expect(dup.code).toBe('invalid_choice');
+    expect(dup.code).toBe('no_pending_choice');
     const empty = seasons.reduce(
       res.state,
       0,
@@ -3309,13 +3275,7 @@ describe('seasons activate (batch 3)', () => {
     expect(res.state.pendingChoice?.kind).toBe('sacrifice_cards');
     expect(res.state.pendingChoice?.options.remaining).toBe(3);
 
-    let next = res.state;
-    for (const uid of [7100, 7101, 7000]) {
-      const step = seasons.reduce(next, 0, { type: 'resolve-choice', choice: [uid] }, ctx);
-      expect(step.ok).toBe(true);
-      if (!step.ok) return;
-      next = step.state;
-    }
+    const next = apply(res.state, 0, { type: 'resolve-choice', choice: [7100, 7101, 7000] });
     expect(next.players[0]?.crystals).toBe(25);
     expect(next.players[0]?.played).toHaveLength(0);
     expect(next.discard).toHaveLength(3);
@@ -3477,12 +3437,7 @@ describe('seasons mirror and dreams', () => {
     const started = seasons.reduce(state, 0, { type: 'activate', cardUid: 7000 }, ctx);
     expect(started.ok).toBe(true);
     if (!started.ok) return;
-    expect(started.state.pendingChoice?.key).toBe('dream_payment');
-    expect(started.state.players[0]?.energies).toEqual(state.players[0]?.energies);
-    const paid = seasons.reduce(started.state, 0,
-      { type: 'resolve-choice', choice: state.players[0]!.energies }, ctx);
-    expect(paid.ok).toBe(true);
-    if (!paid.ok) return;
+    const paid = started;
     expect(paid.state.pendingChoice?.kind).toBe('card_pick');
     expect(paid.state.players[0]?.energies).toEqual({
       water: 0,
@@ -4350,12 +4305,12 @@ describe('seasons extension card rules', () => {
     expect(started.pendingChoice?.kind).toBe('sacrifice_cards');
     const afterShield = apply(started, 0, {
       type: 'resolve-choice',
-      choice: [7082],
+      choice: [7082, 7081, 7080],
     });
-    expect(afterShield.players[0]!.crystals).toBe(20);
+    expect(afterShield.players[0]!.crystals).toBe(35);
     expect(afterShield.discard.some((card) => card.u === 7082)).toBe(true);
     expect(afterShield.players[0]!.played.some((card) => card.u === 7082)).toBe(false);
-    expect(afterShield.pendingChoice?.options.remaining).toBe(2);
+    expect(afterShield.pendingChoice).toBeNull();
   });
 
   it('暗影诡计把交牌目标限制为场上魔法牌最少的对手，并允许选择手牌', () => {
@@ -4487,11 +4442,7 @@ describe('seasons badges', () => {
       badgeType: 2,
     });
     expect(doubled.players[0]!.transmuteBonus).toBe(2);
-    const pending = apply(doubled, 0, { type: 'activate', cardUid: 7000 });
-    const done = apply(pending, 0, {
-      type: 'resolve-choice',
-      choice: ['water', 'air', 'fire', 'earth'],
-    });
+    const done = apply(doubled, 0, { type: 'activate', cardUid: 7000 });
     // 20 个能量 × (4 + 2) ，起始 10 水晶
     expect(done.players[0]!.crystals).toBe(10 + 20 * 6);
   });
@@ -4499,11 +4450,7 @@ describe('seasons badges', () => {
   it('反馈 #79：伊欧的藏宝袋与徽章 2 对生命药剂叠加生效', () => {
     const base = activateReady(['生命药剂', '伊欧的藏宝袋']);
     const withBadge = apply(base, 0, { type: 'use-badge', badgeType: 2 });
-    const pending = apply(withBadge, 0, { type: 'activate', cardUid: 7000 });
-    const done = apply(pending, 0, {
-      type: 'resolve-choice',
-      choice: ['water', 'air', 'fire', 'earth'],
-    });
+    const done = apply(withBadge, 0, { type: 'activate', cardUid: 7000 });
     // 藏宝袋 +1、徽章 +1 → 每个元素 6 水晶
     expect(done.players[0]!.crystals).toBe(10 + 20 * 6);
   });
@@ -4784,7 +4731,7 @@ describe('seasons die of malice', () => {
     expect(pending?.choosingSeat).toBe(0);
     const resolved = apply(allPicked, 0, { type: 'resolve-choice', choice: { id: 'normal' } });
     expect(resolved.pendingChoice).toBeNull();
-    expect(resolved.log.some((entry) => entry.msg.includes('骰子效果'))).toBe(true);
+    expect(resolved.log.some((entry) => entry.resolution?.timing === 'dice')).toBe(true);
   });
 
   it('场上有 2 张捣蛋魔骰：可重掷 2 次，中途可放弃', () => {
@@ -4801,7 +4748,7 @@ describe('seasons die of malice', () => {
     const stopped = apply(first, 0, { type: 'resolve-choice', choice: { id: 'normal' } });
     expect(stopped.pendingChoice).toBeNull();
     expect(stopped.players[0]!.crystals).toBe(first.players[0]!.crystals);
-    expect(stopped.log.some((entry) => entry.msg.includes('骰子效果'))).toBe(true);
+    expect(stopped.log.some((entry) => entry.resolution?.timing === 'dice')).toBe(true);
   });
 
   it('连续重掷两次：每次 +2 水晶，结束后只结算一次骰面', () => {
@@ -4815,7 +4762,7 @@ describe('seasons die of malice', () => {
     // 两次重掷各 +2；最终骰面若带水晶奖励再叠加一次。
     const dieCrystals = second.season?.dice.find((die) => die.pickedBy === 0)?.rewards.crystals ?? 0;
     expect(second.players[0]!.crystals).toBe(before + 4 + dieCrystals);
-    expect(second.log.filter((entry) => entry.msg.includes('骰子效果')).length).toBe(1);
+    expect(second.log.filter((entry) => entry.resolution?.timing === 'dice').length).toBe(1);
   });
 
   it('第一张捣蛋魔骰直接放弃：剩余次数一并跳过', () => {

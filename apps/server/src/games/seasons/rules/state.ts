@@ -1,4 +1,4 @@
-import { ELEMENTS, type CardRef, type Element, type SeasonsLogEntry } from '@bgx/protocol/games/seasons';
+import { ELEMENTS, type CardRef, type Element, type SeasonsLogChange, type SeasonsLogEntry } from '@bgx/protocol/games/seasons';
 import type { SeasonsPlayerState, SeasonsState } from '../engine.js';
 import { shuffleWithSeed } from './random.js';
 import { cardById } from '../cards/registry.js';
@@ -12,7 +12,160 @@ export function pushLog(
   seats?: number[],
 ): SeasonsLogEntry[] {
   if (seats) return log;
-  return [...log, { t, msg, seq: (log.at(-1)?.seq ?? log.length) + 1, ...(seats ? { seats } : {}) }];
+  return [...log, { t, msg: elementLogText(msg), seq: (log.at(-1)?.seq ?? log.length) + 1 }];
+}
+
+/** Convert known resource syntax only; quoted card names and crystal words stay intact. */
+export function elementLogText(message: string): string {
+  const names: Record<string, Element> = { 水: 'water', 风: 'air', 火: 'fire', 土: 'earth' };
+  return message.split(/(「[^」]*」|\{\{(?:water|air|fire|earth)\}\})/u).map((part) => {
+    if (part.startsWith('「') || part.startsWith('{{')) return part;
+    return part.replace(/[水风火土](?=元素|能量|[×+、→]|$)|(?<=\d(?: 个)?)[水风火土](?!晶)|(?<=[、+→]\s*)[水风火土](?!晶)/gu,
+      (name) => `{{${names[name]}}}`).replace(/(\{\{(?:water|air|fire|earth)\}\})(?:元素|能量)/gu, '$1');
+  }).join('');
+}
+
+export function energyLogText(energies: Partial<Record<Element, number>>): string {
+  return ELEMENTS.filter((element) => energies[element]).map((element) =>
+    `${energies[element]}{{${element}}}`).join('、') || '无元素';
+}
+
+function changeText(change: SeasonsLogChange): string {
+  if (change.resource === 'energy') return `${change.zone === 'card'
+    ? `「${cardById(change.cardId!)?.nameZh}」牌上` : '储存区'} ${change.delta > 0 ? '+' : ''}${change.delta}{{${change.element}}}`;
+  if (change.resource === 'transmute') return change.total ? '获得晶化权' : '晶化权结束';
+  return `${({ crystals: '水晶', gauge: '召唤等级', capacity: '储存上限', badge: '徽章使用', mark: '标记' } as Record<string, string>)[change.resource]} ${
+    change.delta > 0 ? '+' : ''}${change.delta} → ${change.total}`;
+}
+
+function describesChange(text: string, change: SeasonsLogChange, sourceSeat: number): boolean {
+  if (change.seat !== sourceSeat) {
+    return text.includes(`${seatName(change.seat)}：${changeText(change)}`);
+  }
+  if (text.includes(changeText(change))) return true;
+  if (change.resource === 'energy' && change.zone === 'card') return false;
+  const signed = `${change.delta > 0 ? '\\+' : ''}${change.delta}`;
+  if (change.resource === 'energy') {
+    const token = `\\{\\{${change.element}\\}\\}`;
+    if (new RegExp(`(?<!\\d)${signed}${token}`).test(text)) return true;
+    const verb = change.delta < 0 ? '支付|弃置|弃掉|消耗|失去|存入|储存' : '获得|收回|取回|增加';
+    return new RegExp(`(?:${verb})[^；。]*?(?<!\\d)${Math.abs(change.delta)}${token}`).test(text);
+  }
+  if (change.resource === 'transmute') return text.includes(change.total ? '获得晶化权' : '晶化权结束');
+  const label = { crystals: '水晶', gauge: '召唤等级', capacity: '储存上限',
+    badge: '徽章使用', mark: '标记' }[change.resource];
+  return new RegExp(`${label}\\s*${signed}(?!\\d)|(?<!\\d)${signed}\\s*${label}`).test(text);
+}
+
+/** Catch direct immutable updates at a resolution boundary without recording deltas twice. */
+export function logMissingPlayerChanges(before: SeasonsState, after: SeasonsState): SeasonsState {
+  const key = (change: SeasonsLogChange) =>
+    `${change.seat}:${change.resource}:${change.zone ?? ''}:${change.cardUid ?? ''}:${change.element ?? ''}`;
+  const recorded = new Map<string, number>();
+  for (const entry of after.log.slice(before.log.length)) for (const change of entry.resolution?.changes ?? []) {
+    recorded.set(key(change), (recorded.get(key(change)) ?? 0) + change.delta);
+  }
+  const differences = logPlayerChanges(before, { ...after, log: before.log }).log.slice(before.log.length);
+  let log = after.log;
+  for (const entry of differences) {
+    const changes = (entry.resolution?.changes ?? []).flatMap((change) => {
+      const delta = change.delta - (recorded.get(key(change)) ?? 0);
+      return delta ? [{ ...change, delta }] : [];
+    });
+    if (!changes.length) continue;
+    log = pushLog(log, 'effect', `${seatName(changes[0]!.seat)}：${changes.map(changeText).join('；')}`);
+    log[log.length - 1] = { ...log[log.length - 1]!, automatic: true, resolution: { v: 1, changes } };
+  }
+  return { ...after, log };
+}
+
+/** Only public, durable markers belong in the audit stream, never pending/private flags. */
+export function logPublicMarks(before: SeasonsState, after: SeasonsState): SeasonsState {
+  let log = [...after.log];
+  for (const player of after.players) {
+    const old = before.players[player.seat]!;
+    for (const uid of new Set([...old.played, ...player.played].map((card) => card.u))) {
+      const card = player.played.find((item) => item.u === uid) ?? old.played.find((item) => item.u === uid)!;
+      const a = old.played.some((item) => item.u === uid) ? old.cardMarks?.[uid] : undefined;
+      const b = player.played.some((item) => item.u === uid) ? player.cardMarks?.[uid] : undefined;
+      const values = (mark: typeof a): Record<NonNullable<SeasonsLogChange['mark']>, number> => ({
+        trap: Number(Boolean(mark?.trapArmed || mark?.trapPending)),
+        lock: Number(Boolean(mark?.lockSource)),
+        copy: Number(Boolean(mark?.ravenTarget && !mark.ravenTargetLost)),
+        jewel: mark?.jewels ?? 0,
+      });
+      const previous = values(a), current = values(b);
+      for (const key of ['trap', 'lock', 'copy', 'jewel'] as const) {
+        if (previous[key] === current[key]) continue;
+        const change: SeasonsLogChange = { seat: player.seat, resource: 'mark', mark: key,
+          cardId: card.i, cardUid: uid, delta: current[key] - previous[key], total: current[key] };
+        let existing = -1;
+        for (let index = log.length - 1; index >= before.log.length; index--) {
+          if (log[index]!.resolution?.source?.cardUid === uid) { existing = index; break; }
+        }
+        if (existing >= 0) {
+          const entry = log[existing]!;
+          log[existing] = { ...entry, resolution: { v: 1, ...entry.resolution,
+            changes: [...(entry.resolution?.changes ?? []), change] } };
+        } else {
+          const label = cardById(card.i)?.nameZh ?? '场牌';
+          log = pushLog(log, 'effect', `${seatName(player.seat)}「${label}」：${
+            { trap: '陷阱标记', lock: '钢锁封印', copy: '复制标记', jewel: '珠宝标记' }[key]} ${
+            change.delta > 0 ? '+' : ''}${change.delta} → ${change.total}`);
+          log[log.length - 1] = { ...log[log.length - 1]!, resolution: { v: 1,
+            source: { seat: player.seat, cardId: card.i, cardUid: uid, label }, timing: 'action', changes: [change] } };
+        }
+      }
+    }
+  }
+  return { ...after, log };
+}
+
+/** Explicit boundaries own compaction; unrelated/nested card effects remain separate entries. */
+export function resolveLog(
+  before: SeasonsState, after: SeasonsState,
+  source: NonNullable<NonNullable<SeasonsLogEntry['resolution']>['source']>,
+  timing: NonNullable<SeasonsLogEntry['resolution']>['timing'],
+  summary?: string,
+  compactOwn = false,
+): SeasonsState {
+  const suffix = after.log.slice(before.log.length);
+  let log = before.log;
+  let group: SeasonsLogEntry[] = [];
+  const flush = () => {
+    if (!group.length) return;
+    const changes = group.flatMap((entry) => entry.resolution?.changes ?? []);
+    const manual = group.filter((entry) => !entry.automatic);
+    const manualText = manual.map((entry) => entry.msg).join('；');
+    const missing = manual.length ? group.filter((entry) => entry.automatic).flatMap((entry) =>
+      (entry.resolution?.changes ?? []).filter((change) => !describesChange(manualText, change, source.seat))
+        .map((change) => `${change.seat === source.seat ? '' : `${seatName(change.seat)}：`}${changeText(change)}`)) : [];
+    const detail = summary ?? [...(manual.length ? manual : group).map((entry) =>
+      entry.msg.replace(new RegExp(`^(?:座位|玩家) ${source.seat + 1}\\s*`), '')
+        .replace(`「${source.label}」：`, '').replace(`「${source.label}」`, '').replace(/^：\s*/, '')), ...missing].join('；');
+    const msg = `${seatName(source.seat)}「${source.label}」：${detail}`;
+    log = pushLog(log, manual[0]?.t ?? 'effect', msg);
+    log[log.length - 1] = { ...log[log.length - 1]!,
+      resolution: { v: 1, source, timing, ...(changes.length ? { changes } : {}) } };
+    group = [];
+  };
+  for (const entry of suffix) {
+    const nested = entry.resolution?.source;
+    const sameSource = compactOwn && nested?.seat === source.seat &&
+      (nested.cardUid === source.cardUid || nested.cardUid === undefined) &&
+      (nested.label === source.label || nested.label === `${source.label}·发动费用`);
+    if ((nested && !sameSource) || ['month', 'season', 'score', 'draft', 'organize', 'summon'].includes(entry.t) ||
+      entry.msg.includes('结束回合')) {
+      flush();
+      log = [...log, { ...entry, seq: (log.at(-1)?.seq ?? log.length) + 1 }];
+    } else group.push(entry);
+  }
+  flush();
+  if (!suffix.length && summary) {
+    log = pushLog(log, 'effect', `${seatName(source.seat)}「${source.label}」：${summary}`);
+    log[log.length - 1] = { ...log[log.length - 1]!, resolution: { v: 1, source, timing } };
+  }
+  return { ...after, log };
 }
 
 export function seatName(seat: number): string {
@@ -44,8 +197,8 @@ export function crystalGainText(player: SeasonsPlayerState, amount: number): str
 export function gainCrystals(state: SeasonsState, seat: number, amount: number, source: string): SeasonsState {
   const player = state.players[seat]!;
   const next = patchPlayer(state, seat, (owner) => ({ crystals: owner.crystals + amount }));
-  return { ...next, log: pushLog(next.log, 'effect',
-    `${seatName(seat)}「${source}」：${crystalGainText(player, amount)}`) };
+  return resolveLog(state, next, { seat, label: source }, 'action',
+    `${crystalGainText(player, amount)} → ${next.players[seat]!.crystals}`);
 }
 
 /** Public logs never contain private card identities, even for the owner. */
@@ -157,23 +310,45 @@ export function logPlayerChanges(before: SeasonsState, after: SeasonsState, sour
     if (!old) continue;
     const prefix = `${seatName(player.seat)}${source ? `「${source}」` : ''}：`;
     const parts: string[] = [];
+    const changes: SeasonsLogChange[] = [];
+    const record = (resource: SeasonsLogChange['resource'], delta: number, total: number,
+      extra: Partial<SeasonsLogChange> = {}) => changes.push({ seat: player.seat, resource, delta, total, ...extra });
     if (player.crystals !== old.crystals) parts.push(`水晶 ${signed(player.crystals - old.crystals)} → ${player.crystals}`);
+    if (player.crystals !== old.crystals) record('crystals', player.crystals - old.crystals, player.crystals);
     if (player.gauge !== old.gauge) parts.push(`召唤等级 ${signed(player.gauge - old.gauge)} → ${player.gauge}`);
+    if (player.gauge !== old.gauge) record('gauge', player.gauge - old.gauge, player.gauge);
     if (player.maxEnergy !== old.maxEnergy) parts.push(`储存上限 ${old.maxEnergy} → ${player.maxEnergy}`);
+    if (player.maxEnergy !== old.maxEnergy) record('capacity', player.maxEnergy - old.maxEnergy, player.maxEnergy);
+    if (player.canTransmute !== old.canTransmute) {
+      parts.push(player.canTransmute ? '获得晶化权' : '晶化权结束');
+      record('transmute', player.canTransmute ? 1 : -1, player.canTransmute ? 1 : 0);
+    }
+    if (player.badgesUsed !== old.badgesUsed) {
+      parts.push(`徽章使用 ${old.badgesUsed} → ${player.badgesUsed}`);
+      record('badge', player.badgesUsed - old.badgesUsed, player.badgesUsed);
+    }
     for (const element of ELEMENTS) {
       const delta = player.energies[element] - old.energies[element];
       if (delta) parts.push(`储存区 ${signed(delta)}{{${element}}}`);
+      if (delta) record('energy', delta, player.energies[element], { element, zone: 'reserve' });
     }
-    for (const card of player.played) {
+    for (const uid of new Set([...old.played, ...player.played].map((card) => card.u))) {
+      const card = player.played.find((item) => item.u === uid) ?? old.played.find((item) => item.u === uid)!;
       const previous = old.played.find((item) => item.u === card.u);
-      if (!previous) continue;
+      const current = player.played.find((item) => item.u === card.u);
       const changes = ELEMENTS.flatMap((element) => {
-        const delta = (card.stored?.[element] ?? 0) - (previous.stored?.[element] ?? 0);
+        const delta = (current?.stored?.[element] ?? 0) - (previous?.stored?.[element] ?? 0);
+        if (delta) record('energy', delta, current?.stored?.[element] ?? 0,
+          { element, zone: 'card', cardId: card.i, cardUid: card.u });
         return delta ? [`${signed(delta)}{{${element}}}`] : [];
       });
       if (changes.length) parts.push(`「${cardById(card.i)?.nameZh}」牌上 ${changes.join('、')}`);
     }
-    if (parts.length) log = pushLog(log, 'effect', prefix + parts.join('；'));
+    if (parts.length) {
+      log = pushLog(log, 'effect', prefix + parts.join('；'));
+      log[log.length - 1] = { ...log[log.length - 1]!, automatic: true,
+        resolution: { v: 1, changes } };
+    }
   }
   return { ...after, log };
 }

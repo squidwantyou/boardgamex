@@ -7,14 +7,14 @@ import type {
 import { ELEMENTS } from '@bgx/protocol/games/seasons';
 import type { CardInstance, SeasonsState } from '../engine.js';
 import { addEnergyCapped, ELEMENT_NAME_ZH, energySum } from '../rules/play.js';
-import { activeShields, crystalGainText, crystalsAfterGain, drawOne, drawToHand, gainCrystals, logCardDiscard, patchPlayer, printedCardType, pushLog, seatName } from '../rules/state.js';
+import { activeShields, crystalGainText, crystalsAfterGain, drawOne, drawToHand, gainCrystals, logCardDiscard, logMissingPlayerChanges, patchPlayer, printedCardType, pushLog, resolveLog, seatName } from '../rules/state.js';
 import { cardById } from './registry.js';
 import { SEASONS_CARDS } from '@bgx/protocol/games/seasons-cards-all';
 
 /**
  * 召唤时效果注册表。
  *
- * 只收「不需要玩家选择」的效果；需要 choice 的效果（抽 N 留 1、选能量、
+ * 只收「不需要玩家选择」的进场指令，包括永久卡进场装标记；需要 choice 的效果（抽 N 留 1、选能量、
  * 牺牲/回手等）留给 T2.2b-2 与 T3.4 的弹窗流程，未实现前 summon 会先拒绝，
  * 避免扣完费用才发现效果无法执行。
  */
@@ -41,12 +41,13 @@ function logEffect(
   };
 }
 
-/** 卡牌声明里与 on_summon 相关的效果（triggers 含 on_summon 或以 on_summon 为主触发）。 */
+/** Entry instructions also apply to the Cage, whose main trigger is permanent. */
 export function summonEffectOf(def: SeasonsCardDef): SeasonsCardEffect | null {
   const effect = def.effect;
   if (!effect) return null;
   const triggers = effect.triggers ?? [];
-  if (effect.trigger !== 'on_summon' && !triggers.includes('on_summon')) return null;
+  if (effect.trigger !== 'on_summon' && !triggers.includes('on_summon') &&
+    summonEffectKey(effect) !== 'urmian_psychic_cage') return null;
   return effect;
 }
 
@@ -90,27 +91,7 @@ export const SUMMON_EFFECTS: Readonly<Record<string, SummonEffectHandler>> = {
   },
 
   // 神圣圣杯（召唤位不足）：抽 4 张全部弃掉。
-  divine_chalice: (state, seat, card) => {
-    const me = state.players[seat];
-    if (!me || me.gauge > me.played.length) return state;
-    const drawn: CardRef[] = [];
-    let next = state;
-    for (let i = 0; i < 4; i++) {
-      const [drawnState, top] = drawOne(next);
-      next = drawnState;
-      if (top) drawn.push(top);
-    }
-    if (drawn.length === 0) return state;
-    return logCardDiscard(logEffect(
-      {
-        ...next,
-        discard: [...next.discard, ...drawn],
-      },
-      seat,
-      card,
-      `召唤位不足，抽 ${drawn.length} 张并全部弃掉`,
-    ), seat, drawn, nameOf(card), false, '候选牌');
-  },
+  divine_chalice: (state) => state,
 
   // 空气护符：召唤计量条前进 N 格
   summon_gauge: (state, seat, _card, effect) => {
@@ -863,7 +844,7 @@ export function summonChoiceFor(
   if (key === 'divine_chalice') {
     // 此时圣杯尚未计入 played，免费召唤要再占 1 个槽位。
     const me = state.players[seat];
-    if (!me || me.gauge <= me.played.length + 1) return null;
+    if (!me) return null;
     return {
       kind: 'card_pick',
       key: 'divine_chalice',
@@ -905,5 +886,6 @@ export function runSummonEffect(
   if (!effect) return state;
   const handler = SUMMON_EFFECTS[summonEffectKey(effect)];
   if (!handler) return state;
-  return handler(state, seat, card, effect);
+  return resolveLog(state, logMissingPlayerChanges(state, handler(state, seat, card, effect)),
+    { seat, cardId: card.i, cardUid: card.u, label: def.nameZh }, 'entry');
 }

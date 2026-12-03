@@ -132,6 +132,45 @@ describe('completed match replay', () => {
     expect(() => buildReplay(bad, 'guest', 0, 0)).toThrow(/不能可靠回放/);
     expect(db.prepare('SELECT COUNT(*) AS n FROM match_replay_frames WHERE match_id = ?').get(bad)?.n).toBe(0);
   });
+  it('v2 uses one real frame per atomic action, including draft actions with no new log', () => {
+    const id = start();
+    const before = JSON.parse(getMatchRow(id)!.state) as SeasonsState;
+    action(id, 0, { type: 'draft-pick', cardUid: before.players[0]!.draftHand[0]!.u });
+    finish(id);
+    const frames = db.prepare('SELECT seq, metadata FROM match_replay_frames WHERE match_id = ? ORDER BY seq')
+      .all(id) as Array<{ seq: number; metadata: string }>;
+    const index = replayIndex(getMatchRow(id)!, getGame('seasons'), 2);
+    expect(index.steps).toHaveLength(frames.length);
+    expect(index.steps.map((step) => step.seq)).toEqual(frames.map((frame) => frame.seq));
+    expect(index.steps[1]!.logCount).toBe(index.steps[0]!.logCount);
+    const draft = buildReplay(id, 'guest', 1, 0).view.game as SeasonsGameView;
+    expect(draft.players[0]!.drafted).toHaveLength(1);
+    expect(draft.players[1]!.drafted).toBeNull();
+    for (let i = 0; i < frames.length; i++) {
+      expect(index.steps[i]!.logCount).toBe(JSON.parse(frames[i]!.metadata).logCount);
+      expect(JSON.parse(frames[i]!.metadata).stepVersion).toBe(2);
+    }
+  });
+  it('legacy saved snapshots retain their per-log index without pretending to have intermediate states', () => {
+    const id = start();
+    finish(id);
+    const frames = db.prepare('SELECT seq, metadata FROM match_replay_frames WHERE match_id = ? ORDER BY seq')
+      .all(id) as Array<{ seq: number; metadata: string }>;
+    let count = 0;
+    let expected = 0;
+    for (const frame of frames) {
+      const metadata = JSON.parse(frame.metadata);
+      delete metadata.stepVersion;
+      expected += Math.max(1, metadata.logCount - count);
+      count = metadata.logCount;
+      db.prepare('UPDATE match_replay_frames SET metadata = ? WHERE match_id = ? AND seq = ?')
+        .run(JSON.stringify(metadata), id, frame.seq);
+    }
+    const index = replayIndex(getMatchRow(id)!, getGame('seasons'), 2);
+    expect(index.steps).toHaveLength(expected);
+    expect(index.steps.length).toBeGreaterThan(frames.length);
+    expect(buildReplay(id, 'guest', expected - 1, 1).view.game).toHaveProperty('phase', 'ended');
+  });
   it('undo removes abandoned frames and duplicate network sends cannot duplicate replay steps', () => {
     const id = start();
     finish(id, true);

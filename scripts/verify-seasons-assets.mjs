@@ -60,4 +60,8 @@ for (const name of ['first-player', 'score-crystal', 'score-card', 'penalty-0', 
   const meta = await sharp(path.join(assets, 'markers', `${name}.png`)).metadata();
   if (!meta.width || !meta.height) throw new Error(`Invalid marker ${name}`);
 }
+for (const name of ['user-deadbolt', 'user-raven-copy', 'user-trap']) {
+  const meta = await sharp(path.join(assets, 'markers', `${name}.jpeg`)).metadata();
+  if (!meta.width || !meta.height) throw new Error(`Invalid supplied marker ${name}`);
+}
 console.log('PASS: 94 workbook-matched table/detail faces, 120 dice faces, card back, Replica and active markers.');

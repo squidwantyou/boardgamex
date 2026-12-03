@@ -49,12 +49,14 @@ export function TableCard({ card, onClick, selected = false, disabled = false, l
       onPointerUp={clear} onPointerCancel={cancel}
       onClick={(event) => {
         if (suppress.current) { suppress.current = false; event.preventDefault(); return; }
-        if (!disabled && !unavailable) onClick?.();
+        if (!disabled) onClick?.();
       }}>
       <img src={cardArt(printedId)} alt="" draggable={false} />
       {card.copyOf && <span className="ss-card-hint">复制：{CARD_COPY[card.i]?.nameZh}</span>}
       {label && <span className="ss-card-hint">{label}</span>}
       {card.used && <span className="ss-card-used">已激活</span>}
+      {card.trapArmed && <img className="ss-card-trap" src={markerArt('user-trap')}
+        alt="陷阱标记" title="陷阱标记" draggable={false} />}
       {(card.lockedBy || !!card.ravenTokens) && <span className="ss-card-tokens">
         {card.lockedBy && <img src={markerArt('user-deadbolt')} alt="钢锁标记" title="钢锁标记" />}
         {Array.from({ length: card.ravenTokens ?? 0 }, (_, index) =>

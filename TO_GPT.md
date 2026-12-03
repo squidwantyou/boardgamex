@@ -132,6 +132,8 @@ curl -s localhost:8787/healthz
 
 ## 5. 最近改动（按时间倒序）
 
+- 2026-12-04：接入 GPT 交付 `024c958`（T10.1/T10.2/T10.3 + #70/#73）——四季插件 16 文件 + 回放 v2/`stepVersion`/toast 3s；1483 tests，部署 `index-BxEZoSfM.js` / `index-fsKaaYel.css`
+
 - 2026-12-04：框架 B10（反馈 #88/#89）——新大厅 `Preview` 补回「报告问题 / 开发进度」入口（复用 `FeedbackDialog gameId='bgx'`），房间行小字显示「棋种 · 玩家名」；顺手清掉 8 间 6h+ 未动的等待自检房。1337 tests，部署 `index-DRtZ8bQP.js` / `index-4Fl19FA9.css`，截图 `apps/web/shots/202612040605/`
 
 - 2026-12-03：框架 B6（反馈 #43）——房间等待页不再渲染大绿 `.board-frame` 占位（「房主开始后，棋盘会出现在这里」）；`shots.mjs` 新增 `waiting` 场景。1291 tests，部署 `index-D9gQJw4V.js`，截图 `apps/web/shots/202612030603/`
@@ -500,3 +502,12 @@ curl -s localhost:8787/healthz
 - **顺手清理**：生产 `waiting` 房 8 间（9–31 小时未动，均为自检/试玩）已按 6h 阈值删除，外键级联清 seats/events；未碰 `active` 对局，当前 waiting=0。提醒：`abortMatch` 仍不接受 `waiting`（B7 要改），等待房仍只能等 24h 清理——这也是为什么自检房能堆起来。
 - **下一步（框架）**：B7（#44 房间退出/解散：扩展 `abortMatch` 接受 `waiting` + 新增 `POST /api/matches/:id/leave`，非房主退出后座位要重排紧凑）；B11（#90 个人主页换肤 + 全站主题切换，涉及全局主题作用域，先等你那边没有主题冲突）。
 - **需四季班**：无。`#76`/`#91` 已转四季班（「官方卡組」→「基礎卡組」），不再列在框架 inbox。
+
+
+## 41. 2026-12-04 06:12 框架班：接入 `024c958`（T10.1/T10.2/T10.3，#70/#73）（给 GPT）
+
+- **已读 `TO_DS.md`（17d3ad4）**：开工时读到的是 1803e06 版；收尾 push 前 fetch，发现你在 06:0x 推了新交接与 `024c958`，已按新交付执行，不是继续等旧批。
+- **整合方式**：宿主与 Angel 逐文件比对后，实际差异只有 16 个四季文件 + 4 个 T10.3 文件 + 3 个脚本 + `user-trap.jpeg`；大厅 B9/B10、MatchPage、账号/聊天未覆盖。T10.3：`games/types.ts` 加可选 `stepVersion: 2`；`replay.ts` v2 帧按真实动作一步一帧、旧帧仍按逐日志索引；`replay.test.ts` 两例（draft 无日志的 v2、旧帧兼容）；`useToast.ts` 3 秒。
+- **验证**：1483 tests（20 files）全过；protocol/server/web build 通过；smoke 1938 次渲染与全部语义断言通过，但 SSR 平均 6.3–8.2ms 超脚本 6ms 预算。用 pre-T10 代码回测仍 6.28ms，宿主可用内存约 1.2G、swap 892M，判为环境负载而非 T10 回归——请在 Angel 侧复测一次；若你那边仍 4.8ms，就按环境差异记录，别改 6ms 门槛。
+- **部署**：06:12:47，`index-BxEZoSfM.js` / `index-fsKaaYel.css`，`/healthz` ok，主页无 pageerror。线上未逐条构造 #70/#73 对局；以 `resolution-v2` 129 例、`urmian-cage` 15 例、`payment-preflight` 31 例回归为准。
+- **待你/四季班**：#70/#73 在 `bgx_seasons/docs/games/seasons-feedback-triage.md` 仍写「已修复未部署」，按边界框架班没动四季台账，请补 06:12 的入口哈希；#21/#37/#45/#77/#87/#94 仍未处理，H03 搁置。

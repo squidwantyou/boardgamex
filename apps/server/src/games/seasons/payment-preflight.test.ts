@@ -117,7 +117,14 @@ describe('preflight before irreversible activation chains', () => {
     const state = ready();
     state.players[0]!.played = [ref(24), ref(63)];
     state.players[0]!.hand = [ref(222), ref(73)];
-    unchanged(state, { type: 'activate', cardUid: ref(24).u });
+    state.deck = state.deck.filter((card) => card.i !== 73);
+    state.discard = state.discard.filter((card) => card.i !== 73);
+    const offered = act(state, { type: 'activate', cardUid: ref(24).u });
+    expect(offered.pendingChoice?.key).toBe('dream_unavailable');
+    expect(offered.players).toEqual(state.players);
+    expect(offered.log).toEqual(state.log);
+    const cancelled = act(offered, { type: 'resolve-choice', choice: 'cancel' });
+    expect(cancelled.players).toEqual(state.players);
   });
   it('Dream Potion checks capacity after the actual sacrifice, including shield replacement', () => {
     const state = ready();
@@ -138,19 +145,17 @@ describe('preflight before irreversible activation chains', () => {
     state.players[0]!.crystals = 9;
     expect(seasons.reduce(state, 0, { type: 'activate', cardUid: ref(37).u }, ctx).ok).toBe(true);
   });
-  it('a later sacrifice cannot strand a chain that depends on sacrificing the shield first', () => {
+  it('simultaneous Skull costs cannot be funded by later Shield income', () => {
     const state = ready();
     state.players[0]!.played = [ref(37), ref(63), ref(22)];
     state.players[1]!.played = [ref(92, 9192)];
     state.players[0]!.crystals = 3;
+    unchanged(state, { type: 'activate', cardUid: ref(37).u });
+    state.players[0]!.crystals = 9;
     const pending = act(state, { type: 'activate', cardUid: ref(37).u });
-    const before = structuredClone(pending);
-    expect(seasons.reduce(pending, 0, { type: 'resolve-choice', choice: { uid: ref(22).u } }, ctx).ok).toBe(false);
-    expect(pending).toEqual(before);
-    const shield = act(pending, { type: 'resolve-choice', choice: { uid: ref(63).u } });
-    expect(shield.players[0]!.crystals).toBe(10);
-    const second = act(shield, { type: 'resolve-choice', choice: { uid: ref(22).u } });
-    const final = act(second, { type: 'resolve-choice', choice: { uid: ref(37).u } });
+    expect(seasons.reduce(pending, 0, { type: 'resolve-choice', choice: [ref(22).u] }, ctx).ok).toBe(false);
+    const final = act(pending, { type: 'resolve-choice', choice: [ref(63).u, ref(22).u, ref(37).u] });
+    expect(final.players[0]!.crystals).toBe(25);
     expect(final.pendingChoice).toBeNull();
     expect(final.players[0]!.played).toHaveLength(0);
   });
@@ -171,7 +176,9 @@ describe('preflight before irreversible activation chains', () => {
     state.players[0]!.played = [{ ...ref(77), stored: { water: 4 } }];
     state.deck = [1, 2, 3, 4].map((n) => ref(56, 9000 + n));
     state.discard = [];
-    const next = act(state, { type: 'activate', cardUid: ref(77).u });
+    const offered = act(state, { type: 'activate', cardUid: ref(77).u });
+    expect(offered.pendingChoice?.key).toBe('free_summon_unavailable');
+    const next = act(offered, { type: 'resolve-choice', choice: 'discard' });
     expect(next.pendingChoice).toBeNull();
     expect(next.discard).toHaveLength(4);
     expect(next.players[0]!.played[0]!.stored?.water).toBe(0);

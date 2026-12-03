@@ -73,7 +73,7 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
     ? (options.card as unknown as SeasonsCardView) : null;
   const chooser = game.players.find((player) => player.seat === pending.choosingSeat);
   const amount = typeof options.amount === 'number' ? options.amount : kind === 'element_pick' ? 1 : 0;
-  const keep = typeof options.keep === 'number' ? options.keep : 1;
+  const keep = pending.key === 'dragon_skull' ? 3 : typeof options.keep === 'number' ? options.keep : 1;
   const maxPerElement = (options.maxPerElement ?? {}) as Partial<Record<Element, number>>;
   const allowPartial = options.allowPartial === true;
   const step = typeof options.step === 'string' ? options.step : null;
@@ -226,8 +226,8 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
             key={card.u}
             card={card}
             selected={selectedCards.includes(card.u)}
-            disabled={Array.isArray(options.legalCardUids) && !options.legalCardUids.includes(card.u)}
-            onClick={() => toggleCard(card.u)}
+            onClick={() => Array.isArray(options.legalCardUids) && !options.legalCardUids.includes(card.u)
+              ? submit({ uid: card.u }) : toggleCard(card.u)}
           />
         ))}
         <button
@@ -235,7 +235,7 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
           className="ss-button ss-button-primary"
           disabled={options.variable ? false : selectedCards.length !== keep}
           onClick={() =>
-            submit(kind === 'card_list' ? selectedCards : { uid: selectedCards[0],
+            submit(kind === 'card_list' || pending.key === 'dragon_skull' ? selectedCards : { uid: selectedCards[0],
               ...((pool.find((card) => card.u === selectedCards[0]) as SeasonsCardView & { seat?: number })?.seat !== undefined
                 ? { seat: (pool.find((card) => card.u === selectedCards[0]) as SeasonsCardView & { seat: number }).seat } : {}) })
           }

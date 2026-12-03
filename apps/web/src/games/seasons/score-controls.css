@@ -38,6 +38,12 @@
   box-sizing: border-box; width: 30px; height: 30px; object-fit: contain;
   padding: 5px; background: #fff; border-radius: 50%; filter: contrast(1.2) drop-shadow(0 1px 2px #000);
 }
+.ss-card > .ss-card-trap {
+  position: absolute; top: 3px; left: 50%; transform: translateX(-50%);
+  box-sizing: border-box; width: 28px; height: 28px; padding: 3px;
+  object-fit: contain; background: #fff; border-radius: 50%;
+  box-shadow: 0 1px 3px #0008; pointer-events: none;
+}
 .ss-card-jewels { position: absolute; bottom: 8%; left: 5%; right: 5%; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 2px; background: #151515cc; border-radius: 3px; pointer-events: none; }
 .ss-card-jewels img { width: 21px; height: 21px; object-fit: contain; }
 .ss-die[aria-disabled="true"] { cursor: default; }

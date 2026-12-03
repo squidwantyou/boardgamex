@@ -7,7 +7,8 @@ import { createServer } from 'vite';
 import { seasons } from '../../server/dist/games/seasons/engine.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = path.join(root, 'shots', 'replay-payment-20261203');
+const out = path.join(root, 'shots', 'cage-log-20261204');
+const focused = process.argv.includes('--cage-log-only');
 fs.mkdirSync(out, { recursive: true });
 const rng = { next: () => .5, int: (max) => Math.floor(max / 2), shuffle: (items) => [...items], pick: (items) => items[0] };
 const ref = (i, u = 8000 + i) => ({ i, u });
@@ -55,6 +56,19 @@ function fixture(name) {
     };
     s.players[1].cardMarks = { 9122: { lockSource: 8089 } };
   }
+  if (name === 'cage') {
+    s.players[0].played = [];
+    s.players[0].hand = [ref(85), ref(29)];
+    s.players[0].energies.water = 3;
+  }
+  if (name === 'log-elements-audit') s.log = [
+    { seq: 1, t: 'choice', msg: '座位 1「水之护符」获得：水×2、火×1' },
+    { seq: 2, t: 'effect', msg: '四季秘镜：水×2 → 土×2' },
+    { seq: 3, t: 'effect', msg: '座位 1「篡夺者乌鸦」：支付 水、风、1 水晶' },
+    { seq: 4, t: 'badge', msg: '座位 1 徽章：水+火 → 土+风' },
+    { seq: 5, t: 'effect', msg: '座位 1「生命药剂」：水、火 共 2 个元素 → 水晶 +8' },
+    { seq: 6, t: 'choice', msg: '座位 1 弃掉 3 个水' },
+  ];
   if (name === 'draw' || name === 'draw-bonus') {
     s.pendingCards = [ref(20, 9720), ...(name === 'draw-bonus' ? [ref(22, 9722)] : [])];
     s.pendingChoice = { kind: 'card_list', key: 'die_draw', choosingSeat: 0,
@@ -109,6 +123,22 @@ function fixture(name) {
     s.players[0].played = [ref(20)];
     s.players[0].hand = [ref(31)];
     s.players[0].maxEnergy = 100;
+  }
+  if (name === 'preflight-unfunded') {
+    s.players[0].played = [ref(20)];
+    s.players[0].hand = [ref(31)];
+    s.players[0].energies = { water: 0, air: 0, fire: 0, earth: 0 };
+    s.players[0].crystals = 0;
+  }
+  if (name === 'double-steadfast') {
+    s.players[0].played = [ref(64), ref(64, 8164)];
+    s.players[0].canTransmute = false;
+    s.turnOwner = null; s.currentPicker = 0; s.dicePicked = [];
+    s.season.dice.forEach((die) => { die.pickedBy = null; });
+    const first = seasons.reduce(s, 0, { type: 'draft-dice', dieIndex: 0 }, { now: 0, rng });
+    assert.equal(first.ok, true);
+    const second = seasons.reduce(first.state, 1, { type: 'draft-dice', dieIndex: 1 }, { now: 0, rng });
+    assert.equal(second.ok, true); s = second.state;
   }
   if (name === 'fortune-double') {
     s.players[0].played = [ref(20), ref(20, 8120), ref(78), { ...ref(4), stored: { air: 1 } }];
@@ -174,8 +204,11 @@ const client = `
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 import {SeasonsPanel} from '/src/games/seasons/Panel.tsx';
+import {useToast} from '/src/hooks/useToast.ts';
+import {Toast} from '/src/components/Toast.tsx';
 function App() {
   const [view,setView]=React.useState(null);
+  const {toast,show}=useToast();
   window.auditReset=async(name)=>{
     const response=await fetch('/bgx/__audit/state?scenario='+name);
     setView(await response.json());
@@ -184,10 +217,12 @@ function App() {
   const action=async(action)=>{
     const response=await fetch('/bgx/__audit/action',{method:'POST',body:JSON.stringify(action)});
     const result=await response.json();
-    if(result.error){window.auditError=result.error;throw new Error(result.error)}
+    if(result.error){window.auditError=result.error;show(result.error,'error');return}
     setView(result);
   };
-  return view?React.createElement(SeasonsPanel,{view,mySeat:0,disabled:false,onAction:action}):null;
+  return view?React.createElement(React.Fragment,null,
+    React.createElement(SeasonsPanel,{view,mySeat:0,disabled:false,onAction:action}),
+    React.createElement(Toast,{toast})):null;
 }
 createRoot(document.getElementById('root')).render(React.createElement(App));`;
 const vite = await createServer({ root, cacheDir: path.join(root, 'node_modules/.vite-ui-audit'),
@@ -240,6 +275,7 @@ try {
     await page.goto('http://127.0.0.1:5190/bgx/__audit');
     await page.locator('.ss-identity').first().waitFor();
     await page.waitForFunction(() => [...document.images].filter((image) => image.closest('.ss-card,.ss-identity')).every((image) => image.complete && image.naturalWidth));
+    if (!focused) {
     assert.equal(await page.locator('.ss-log li').count(), 110);
     assert.equal(await page.locator('.ss-log li').first().locator('.ss-log-element').count(), 2);
     assert.match(await page.locator('.ss-log li').first().innerText(), /水之护符/);
@@ -264,7 +300,7 @@ try {
     await page.getByRole('button', { name: '关闭骰面参考' }).click();
     await page.route('**/feedback/count*', (route) => route.fulfill({ json: { count: 63 } }));
     await page.getByRole('button', { name: 'Bug/建议反馈入口', exact: true }).click();
-    const message = page.locator('.fb-text');
+    const message = page.locator('.fx-text');
     await message.waitFor();
     await message.focus();
     await page.keyboard.type('before');
@@ -274,7 +310,25 @@ try {
     await page.keyboard.type(' after');
     assert.equal(await message.inputValue(), 'before after');
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.fb-dialog').count(), 0);
+    assert.equal(await page.locator('.fx-sheet').count(), 0);
+    await page.evaluate(() => window.auditReset('preflight-unfunded'));
+    await page.locator('.ss-hand').getByRole('button', { name: '元素护符', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: '召唤费用不足' }).waitFor();
+    assert.equal(state.log.length, 110);
+    assert.equal(state.players[0].crystals, 0);
+    assert.equal(await page.locator('.ss-summon-choice').count(), 0);
+    await page.waitForTimeout(3100);
+    assert.equal(await page.getByRole('status').filter({ hasText: '召唤费用不足' }).count(), 0);
+    await page.evaluate(() => window.auditReset('double-steadfast'));
+    await page.locator('.ss-inline-choice').getByRole('button', { name: '召唤等级 +1', exact: true }).click();
+    await page.locator('.ss-inline-choice').getByRole('button', { name: '获得晶化权', exact: true }).waitFor();
+    await page.locator('.ss-inline-choice').getByRole('button', { name: '获得晶化权', exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector('.ss-inline-choice'));
+    assert.equal(state.players[0].gauge, 8);
+    assert.equal(state.players[0].canTransmute, true);
+    assert.equal(state.players[0].crystals, 123);
+    await page.screenshot({ path: path.join(out, `double-steadfast-${viewport.width}.png`), fullPage: true });
+    await page.evaluate(() => window.auditReset('play'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.screenshot({ path: path.join(out, `play-${viewport.width}.png`), fullPage: true });
     await page.getByRole('button', { name: '晶化', exact: true }).click();
@@ -293,16 +347,27 @@ try {
     assert.equal(await page.locator('.ss-log li').count(), 110);
     assert.equal(await undoButton.isDisabled(), true);
     for (let index = 0; index < 3; index++) {
+      const anchor = await page.locator('.ss-log').evaluate((node) => {
+        node.scrollTop = 220;
+        const top = node.getBoundingClientRect().top;
+        const row = [...node.querySelectorAll('[data-log-seq]')].find((item) => item.getBoundingClientRect().bottom > top);
+        node.dispatchEvent(new Event('scroll', { bubbles: true }));
+        return { seq: row.dataset.logSeq, offset: row.getBoundingClientRect().top - top };
+      });
       await page.getByRole('button', { name: '晶化', exact: true }).click();
       await page.locator('.ss-batch-panel').getByRole('button', { name: '储备火元素 1', exact: true }).click();
       await page.getByRole('button', { name: '确认晶化', exact: true }).click();
       await page.waitForFunction(() => document.querySelectorAll('.ss-log li').length > 110);
       assert.match(await page.locator('.ss-log li').first().innerText(), /晶化/);
+      const afterOffset = await page.locator(`.ss-log [data-log-seq="${anchor.seq}"]`).evaluate((row) =>
+        row.getBoundingClientRect().top - row.closest('.ss-log').getBoundingClientRect().top);
+      assert.ok(Math.abs(afterOffset - anchor.offset) <= 2, `history anchor moved by ${afterOffset - anchor.offset}`);
       assert.equal(await page.locator('.ss-log li').last().getAttribute('value'), '1');
       await undoButton.click();
       await page.waitForFunction(() => document.querySelectorAll('.ss-log li').length === 110);
       assert.match(await page.locator('.ss-log li').first().innerText(), /水之护符/);
     }
+    await page.locator('.ss-log').evaluate((node) => { node.scrollTop = 0; });
     await page.evaluate(() => window.auditReset('allocate'));
     await page.getByRole('button', { name: '增加水元素', exact: true }).waitFor();
     assert.equal(await page.locator('.ss-element-stepper').count(), 2);
@@ -321,9 +386,6 @@ try {
     await page.locator('.ss-hand').getByRole('button', { name: '元素护符', exact: true }).click();
     await page.getByRole('button', { name: '声明土', exact: true }).click();
     await page.getByRole('button', { name: '确认声明', exact: true }).click();
-    await page.locator('.ss-opbar .ss-reserve').waitFor();
-    await page.locator('.ss-opbar').getByRole('button', { name: '储备土元素 1', exact: true }).click();
-    await page.locator('.ss-opbar').getByRole('button', { name: '确认', exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('.ss-player-row-me .ss-summon-filled').length === 3);
     assert.equal(state.players[0].crystals, 128);
     await page.evaluate(() => window.auditReset('fortune-amulet'));
@@ -332,10 +394,9 @@ try {
     await page.getByRole('button', { name: '声明风', exact: true }).click();
     await page.getByRole('button', { name: '确认声明', exact: true }).click();
     await page.getByRole('button', { name: '减免风', exact: true }).click();
-    await page.locator('.ss-opbar').getByRole('button', { name: '储备土元素 1', exact: true }).click();
-    await page.screenshot({ path: path.join(out, `fortune-amulet-${viewport.width}.png`), fullPage: true });
-    await page.locator('.ss-opbar').getByRole('button', { name: '确认', exact: true }).click();
     await page.waitForFunction(() => !document.querySelector('.ss-summon-choice'));
+    assert.equal(await page.locator('.ss-opbar .ss-reserve').count(), 0);
+    await page.screenshot({ path: path.join(out, `fortune-amulet-${viewport.width}.png`), fullPage: true });
     assert.equal(state.players[0].crystals, 128);
     assert.equal(state.players[0].gauge, 8);
     assert.equal(state.players[0].energies.earth, 1);
@@ -373,11 +434,6 @@ try {
     assert.equal(state.players[0].played.find((card) => card.i === 4).stored.water, 0);
     assert.equal(state.players[0].played.find((card) => card.i === 52).stored, undefined);
     await page.evaluate(() => window.auditReset('life-amulet'));
-    await page.locator('.ss-opbar .ss-reserve').waitFor();
-    assert.equal(await page.locator('.ss-opbar').getByRole('button', { name: '水之护符上的水元素 1', exact: true }).count(), 0);
-    await page.locator('.ss-opbar').getByRole('button', { name: '储备火元素 1', exact: true }).click();
-    await page.locator('.ss-opbar').getByRole('button', { name: '储备火元素 2', exact: true }).click();
-    await page.locator('.ss-inline-choice').getByRole('button', { name: '转换', exact: true }).click();
     await page.waitForFunction(() => !document.querySelector('.ss-inline-choice'));
     assert.equal(state.players[0].crystals, 133);
     assert.equal(state.players[0].played.find((card) => card.i === 4).stored.water, 2);
@@ -426,6 +482,56 @@ try {
     assert.ok(await page.locator('.ss-card-tokens img').evaluateAll((images) => images.every((image) =>
       getComputedStyle(image).borderRadius === '50%' && image.src.includes('user-'))));
     await page.screenshot({ path: path.join(out, `markers-${viewport.width}.png`), fullPage: true });
+    }
+    await page.evaluate(() => window.auditReset('cage'));
+    await page.locator('.ss-hand').getByRole('button', { name: '乌姆的灵魂牢笼', exact: true }).click();
+    const trap = page.locator('.ss-card-trap');
+    await trap.waitFor();
+    await page.waitForFunction(() => {
+      const image = document.querySelector('.ss-card-trap');
+      return image?.complete && image.naturalWidth > 0;
+    });
+    assert.equal(await trap.count(), 1);
+    const trapPixels = await trap.evaluate((image) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d');
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let dark = 0;
+      for (let index = 0; index < pixels.length; index += 4) {
+        if (pixels[index] < 80 && pixels[index + 1] < 80 && pixels[index + 2] < 80) dark++;
+      }
+      return { width: image.naturalWidth, height: image.naturalHeight, dark };
+    });
+    assert.deepEqual([trapPixels.width, trapPixels.height], [399, 294]);
+    assert.ok(trapPixels.dark > 1000);
+    const trapBox = await trap.boundingBox();
+    const cageBox = await trap.locator('..').boundingBox();
+    assert.ok(trapBox.x >= cageBox.x && trapBox.y >= cageBox.y &&
+      trapBox.x + trapBox.width <= cageBox.x + cageBox.width &&
+      trapBox.y + trapBox.height <= cageBox.y + cageBox.height);
+    await page.screenshot({ path: path.join(out, `cage-armed-${viewport.width}.png`), fullPage: true });
+    await page.locator('.ss-hand').getByRole('button', { name: '奥拉夫的祈福雕像', exact: true }).click();
+    await page.getByRole('button', { name: '弃掉刚召唤的牌，不结算效果', exact: true }).waitFor();
+    assert.equal(await trap.count(), 1);
+    await page.screenshot({ path: path.join(out, `cage-pending-${viewport.width}.png`), fullPage: true });
+    await page.getByRole('button', { name: '弃掉刚召唤的牌，不结算效果', exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector('.ss-card-trap'));
+    assert.equal(state.players[0].crystals, 121);
+    assert.ok(state.discard.some((card) => card.i === 29));
+    await page.evaluate(() => window.auditReset('log-elements-audit'));
+    await page.waitForFunction(() => document.querySelectorAll('.ss-log-full li').length === 6);
+    const elementAudit = await page.locator('.ss-log-full li').evaluateAll((rows) => rows.map((row) => ({
+      text: row.textContent, icons: row.querySelectorAll('img.ss-log-element').length,
+    })));
+    assert.deepEqual(elementAudit.map((entry) => entry.icons), [1, 2, 4, 2, 2, 2]);
+    await page.screenshot({ path: path.join(out, `log-elements-audit-${viewport.width}.png`), fullPage: true });
+    if (focused) {
+      checks.push({ viewport, cageRealEntry: true, cageTokenLifecycle: true, legacyElementLogAudit: elementAudit });
+      await page.close();
+      continue;
+    }
     await page.evaluate(() => window.auditReset('log-escape'));
     await page.waitForFunction(() => document.querySelector('.ss-log-full li')?.textContent.includes('<img data-injection'));
     assert.equal(await page.locator('.ss-log-full [data-injection],.ss-log-full script').count(), 0);
@@ -541,7 +647,10 @@ try {
       monolith: true, markers: true, exactSources: true, overflowDiscard: true, score: true,
       roundEndOrder: true, finalDialog: true, feedbackFocusAcrossPoll: true,
       arusSourceGroups: true, crownWorkbookBranches: true, emptyYearEntryClosed: true,
-      repeatedUndoLogs: true, sequentialHandDiscounts: true, replayNavigation: true, replaySeatPrivacy: true });
+      repeatedUndoLogs: true, sequentialHandDiscounts: true, replayNavigation: true, replaySeatPrivacy: true,
+      cageRealEntry: true, cageTokenLifecycle: true, legacyElementLogAudit: elementAudit,
+      historyScrollAnchor: true, doubleSteadfast: true, fixedObjectAutomatic: true,
+      fortuneAutomaticRemainder: true, privatePreflightThreeSeconds: true });
     await page.close();
   }
   assert.deepEqual(errors, []);

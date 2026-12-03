@@ -488,7 +488,7 @@ describe('confirmed continuation and ordering rules', () => {
     expect(otus.players[1]!.energies.fire).toBe(11);
     expect(otus.otusPool).toEqual([]);
     expect(otus.otusUsedThisRound?.[0]).toBe(1);
-    expect(otus.log.filter((entry) => entry.msg.includes('熔岩之心') && entry.msg.includes('UID'))).toHaveLength(1);
+    expect(otus.log.filter((entry) => entry.resolution?.source?.cardId === 72)).toHaveLength(1);
   });
 
   it('Otus applies Ragfield Orb replacement cost like a hand summon', () => {
@@ -523,7 +523,6 @@ describe('confirmed continuation and ordering rules', () => {
     let state = ready([ref(24), ref(6), ref(30)], [ref(8)]);
     state.players[1]!.played = [ref(33, 9033), ref(72, 9072)];
     state = act(state, { type: 'activate', cardUid: ref(24).u });
-    state = choose(state, state.players[0]!.energies);
     state = choose(state, { uid: ref(8).u });
     expect(state.players[0]!.played.some((card) => card.i === 8)).toBe(true);
     expect(state.players[0]!.crystals).toBe(100);
@@ -605,6 +604,9 @@ describe('payment regression matrix', () => {
       const state = { ...initial, players: Array.from({ length: count }, (_, seat) => ({
         ...structuredClone(initial.players[seat % 2]!), seat,
       })) };
+      if (def.id === 54) state.players[0]!.played = [ref(8)];
+      if (def.id === 68) state.players[1]!.played = [ref(8, 9908)];
+      if (def.id === 83) state.players[0]!.hand.push(ref(1, 9991));
       const cost = resolveCost(def, count);
       const paidSources = def.costFlexible
         ? [{ source: 'reserve' as const, element: 'water' as const, slot: 0 }]
@@ -673,7 +675,7 @@ describe('payment regression matrix', () => {
     expect(state.players[0]!.played.find((card) => card.i === 4)?.stored?.water).toBe(1);
     expect(state.players[0]!.crystals).toBe(98);
   });
-  it('Life potion converts the actual reserve, not Water Amulet, and rejects partial or duplicate sources', () => {
+  it('Life potion automatically converts the entire actual reserve, not Water Amulet', () => {
     let state = ready([ref(26), { ...ref(4), stored: { water: 1 } }]);
     state.players[0]!.energies = { water: 1, air: 1, fire: 0, earth: 0 };
     state = act(state, { type: 'activate', cardUid: ref(26).u });
@@ -688,7 +690,7 @@ describe('payment regression matrix', () => {
       choice: { elements: ['water', 'air'], paidSources: [sources[0], sources[0], sources[2]] } }, ctx).ok).toBe(false);
     expect(seasons.reduce(state, 0, { type: 'resolve-choice',
       choice: { elements: ['water', 'air'], paidSources: [sources[1], sources[2]] } }, ctx).ok).toBe(false);
-    state = choose(state, { elements: ['water', 'air'], paidSources: [sources[0], sources[2]] });
+    expect(state.pendingChoice).toBeNull();
     expect(state.players[0]!.energies).toEqual({ water: 0, air: 0, fire: 0, earth: 0 });
     expect(state.players[0]!.played.find((card) => card.i === 4)?.stored?.water).toBe(1);
     expect(state.players[0]!.crystals).toBe(108);
@@ -697,8 +699,6 @@ describe('payment regression matrix', () => {
     let state = ready([ref(26)]);
     state.players[0]!.energies = { water: 0, air: 0, fire: 0, earth: 0 };
     state = act(state, { type: 'activate', cardUid: ref(26).u });
-    expect(state.pendingChoice?.options.amount).toBe(0);
-    state = choose(state, { elements: [], paidSources: [] });
     expect(state.pendingChoice).toBeNull();
     expect(state.players[0]!.crystals).toBe(100);
   });
@@ -707,14 +707,6 @@ describe('payment regression matrix', () => {
     state.players[0]!.energies = { water: 1, air: 1, fire: 0, earth: 0 };
     state = act(state, { type: 'activate', cardUid: ref(id).u });
     if (id === 74) state = choose(state, 'transmute');
-    const sources = [
-      { source: 'reserve' as const, element: 'water' as const, slot: 0 },
-      { source: 'reserve' as const, element: 'air' as const, slot: 0 },
-    ];
-    expect(state.pendingChoice?.options.mode).toBe('pay');
-    expect(seasons.reduce(state, 0, { type: 'resolve-choice', choice: { water: 1, air: 1,
-      paidSources: [sources[0], { source: 'card', element: 'air', cardUid: ref(4).u, slot: 0 }] } }, ctx).ok).toBe(false);
-    state = choose(state, { water: 1, air: 1, paidSources: sources });
     expect(state.players[0]!.energies).toEqual({ water: 0, air: 0, fire: 0, earth: 0 });
     expect(state.players[0]!.played.find((card) => card.i === 4)?.stored?.water).toBe(1);
     expect(state.players[0]!.crystals).toBe(id === 74 ? 108 : 100);
@@ -756,6 +748,7 @@ function drain(state: SeasonsState): SeasonsState {
     const options = pending.options;
     const amount = Number(options.amount ?? 0);
     const choices: unknown[] = [];
+    if (pending.key === 'dragon_skull') choices.push(player.played.slice(0, 3).map((card) => card.u));
     if (pending.kind === 'element_alloc' || pending.kind === 'energy_swap' || pending.kind === 'energy_discard') {
       const total = pending.kind === 'energy_swap' ? Number(options.total) : amount;
       const current = options.current as Record<string, number> | undefined;
@@ -836,6 +829,7 @@ describe('90-card entry and rejection matrix', () => {
   for (const def of SEASONS_CARDS.filter((card) => card.id !== 73)) {
     it(`#${def.id} ${def.nameZh}: legal paid entry, capacity and actor rejection are atomic`, () => {
       const state = ready([ref(5)], [ref(def.id), ref(1, 9991)]);
+      if (def.id === 54) state.players[0]!.played.push(ref(8, 9988));
       state.players[1]!.played = [ref(6, 9992), ref(23, 9993)];
       const before = JSON.stringify(state);
       const wrongActor = seasons.reduce(state, 1, { type: 'summon', cardUid: ref(def.id).u }, ctx);

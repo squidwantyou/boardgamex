@@ -430,7 +430,10 @@ function SeasonsTable({ view, mySeat, disabled, onAction, replaying, replayContr
   const leaveHover = () => setDetailOpen(false);
   const activate = (card: SeasonsCardView) => {
     if (!canPlay || card.lockedBy) return;
-    if (card.activationErrors?.default) return;
+    if (card.activationErrors?.default) {
+      send({ type: 'activate', cardUid: card.u });
+      return;
+    }
     if ([50, 80, 88].includes(card.i)) {
       setActionPayment([]);
       setActionStage({ kind: 'activate', card });
@@ -446,6 +449,10 @@ function SeasonsTable({ view, mySeat, disabled, onAction, replaying, replayContr
   };
   const summon = (card: SeasonsCardView, otus = false) => {
     if (!canPlay) return;
+    if (card.summonError) {
+      send({ type: otus ? 'summon-otus' : 'summon', cardUid: card.u });
+      return;
+    }
     const def = CARD_BY_ID.get(card.i);
     const cost = def ? { ...def.cost, ...def.costByPlayers?.[String(game.playerCount) as '2'] } : undefined;
     const energyCost = cost ? ELEMENTS.reduce((sum, element) => sum + cost[element], 0) : 0;
@@ -472,6 +479,25 @@ function SeasonsTable({ view, mySeat, disabled, onAction, replaying, replayContr
       !item.lockedBy && CARD_BY_ID.get(item.i)?.effect?.abilities?.some((ability) => ability.kind === 'cost_reduction'))
       ? 'discount' : 'pay');
     setActionStage({ kind: 'summon', card, otus });
+  };
+  const finishSummonChoices = (discounts: Element[], declared = declaredElements) => {
+    if (actionStage?.kind !== 'summon' || !me) return;
+    const def = CARD_BY_ID.get(actionStage.card.i);
+    if (!def) return;
+    const printed = { ...def.cost, ...def.costByPlayers?.[String(game.playerCount) as '2'] };
+    const remaining = Object.fromEntries(ELEMENTS.map((element) => [element,
+      (def.costFlexible ? declared.filter((item) => item === element).length : printed[element]) -
+        discounts.filter((item) => item === element).length])) as Record<Element, number>;
+    const needsPaymentChoice = (winterStaff && remaining.earth > 0) || me.played.some((card) => {
+      const abilities = CARD_BY_ID.get(card.i)?.effect?.abilities ?? [];
+      return !card.lockedBy && abilities.some((ability) => ability.kind === 'reserve_slot') &&
+        !abilities.some((ability) => ability.kind === 'sealed_energy') &&
+        ELEMENTS.some((element) => remaining[element] > 0 && (card.stored?.[element] ?? 0) > 0);
+    });
+    if (needsPaymentChoice) { setSummonStep('pay'); return; }
+    send({ type: actionStage.otus ? 'summon-otus' : 'summon', cardUid: actionStage.card.u,
+      discountedElements: discounts, ...(def.costFlexible ? { paidElements: declared } : {}) });
+    cancelAction();
   };
   const organize = (card: SeasonsCardView) => {
     if (!canOrganize) return;
@@ -814,14 +840,14 @@ function SeasonsTable({ view, mySeat, disabled, onAction, replaying, replayContr
                           else {
                             const next = [...discountedElements, element];
                             setDiscountedElements(next);
-                            if (next.length === discountCount) setSummonStep('pay');
+                            if (next.length === discountCount) finishSummonChoices(next);
                           }
                         }}><img src={elementArt(element)} alt={ELEMENT_NAME[element]} /></button>)}
                   </div>
                   {summonStep === 'declare' && <button type="button" className="ss-op-action ss-op-primary"
                     disabled={declaredElements.length < (summonDef?.costFlexible?.min ?? 1) ||
                       declaredElements.length > (summonDef?.costFlexible?.max || 4)}
-                    onClick={() => setSummonStep(discountCount > 0 ? 'discount' : 'pay')}>确认声明</button>}
+                    onClick={() => discountCount > 0 ? setSummonStep('discount') : finishSummonChoices([])}>确认声明</button>}
                   <button type="button" className="ss-op-action" onClick={cancelAction}>取消</button>
                 </div>
               </div>
