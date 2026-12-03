@@ -258,7 +258,9 @@ function renderSource(s, index) {
     </div>
     <div class="head-right">
       <div class="stats">${bars}<span class="stat total"><b>${s.total}</b>合计</span></div>
-      <button type="button" class="report-btn" data-game="${game}">报告问题</button>
+      <button type="button" class="report-btn" data-game="${game}">${
+        game === 'bgx' ? '报告 BGX 问题' : '报告四季问题'
+      }</button>
     </div>
   </header>
   ${s.groups.map(renderGroup).join('\n')}
