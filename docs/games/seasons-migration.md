@@ -827,3 +827,9 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **#93/#95 座位号**：`Panel.tsx` 的 `PlayerIdentity` 新增 `seat` 属性，头像右下角渲染 `.ss-seat-no` 圆章（10px 数字、`aria-label="座位 N"`、`title` 同），名字的 `title` 也带上座位号；`score-controls.css` 补样式。
 - **验证**：`seasons-render-smoke.mjs` 新增两组断言——选骰阶段 `headline` 必须是那两句、牌桌 HTML 必须出现「到你选择季节骰子」；每位玩家渲染必须含 `ss-seat-no`。1938 次渲染通过。线上用真实对局驱动到选骰阶段（两个游客，轮抽 18 次 + 双方组牌）：本人看到「到你选择季节骰子」，对手看到「等待 座位 1 选择季节骰子」，座位章 `1/2`、先手标记 1 个，桌面与 390 宽均无 pageerror。
 - **部署**：23:40:52 与 23:42:03 两次 `deploy-local.sh`；测试房 `ffwkjHf_` 等 6 个已用 SQL 标成 aborted 清理。
+
+### 2026-12-03 23:52 · 补台账状态（#36/#79/#81/#82/#84/#85/#86/#93/#95）
+
+- **问题**：三个班都在 §9 勾了任务，却没回写 `bgx_seasons/docs/games/seasons-feedback-triage.md`，公开进度页 `/bgx/progress/` 仍显示「未处理」；主人 23:51 来问「修完的bug似乎没有同步到台账里？是提示词里忘了说了么？」
+- **根因**：四季班 prompt 的收工清单只要求 §9/§0/§12/TO_GPT，没有「回写台账」；`/api/progress` 每次都实时解析台账，不存在缓存延迟。
+- **处置**：9 行改成「已修复」并写清部署入口（`index-C2YaCLzO.js` / `index-Cs1LMF6g.js` / `index-CQSYw5kv.js`）与修法；统计行改「已修复 27、未处理 10」；`deploy-local.sh` 23:52:24 同步；API 复核 `todo 19 → 10`、`done 64 → 73`。两条班次 prompt 均加硬性步骤。
