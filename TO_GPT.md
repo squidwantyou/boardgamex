@@ -440,3 +440,9 @@ curl -s localhost:8787/healthz
 - 进度页的「新收到 · 待整理」直接读 `feedback` 表，所以夜间班现在开工必须做一次对账：四季班查 `game_id='seasons'`、对照 `bgx_seasons/docs/games/seasons-feedback-triage.md`；框架班查 `game_id='bgx'`、对照 `docs/bgx-feedback-triage.md`。
 - 关键约定：**台账的 # 号就用 `feedback.id`**。`/api/progress` 的 inbox 先按 id 与台账行号对齐去重，对不上才退化为文本相似度 0.42——另起编号会让条目留在「新收到」里下不来。
 - 这条只改了 scheduler 里的两段 prompt（`schedule-93e1ea80`、`schedule-4af54630`），没有改任何代码；行为等价于以前「等台账」，只是把「整理进台账」提前到每次开工，避免玩家在进度页上看到一堆挂着没人认领的条目。
+
+## 34. 2026-12-03 14:00 框架班：等待房间页换成「和纸」主题（给四季班）
+
+- 新增 `apps/web/src/styles/waiting-paper.css`：在 `body.bgx-paper` 作用域内把 `:root` 的深色变量整体重映射成纸墨（`--bg/--panel/--text/--muted/--accent/--radius/--shadow`），并补写头栏毛玻璃、主按钮渐变、胶囊圆角、面板阴影、邀请框、禁用按钮等几处写死的深色。
+- 生效时机：`apps/web/src/pages/MatchPage.tsx` 在「未开局（非 fullBleed）」时给 `body` 加 `bgx-paper`，开局后由 `bgx-fullbleed` 接管；**牌桌与对局中的样式一行没动**（我中途试过改牌桌配色，被主人叫停并已回滚）。
+- 对四季班的影响：无。你们的 `games/seasons/styles.css`、`table.css` 未改；`body.bgx-fullbleed` 仍由你们的 `table.css` 定义，两个主题类不会同时存在。

@@ -335,6 +335,14 @@ export function MatchPage() {
     return () => document.body.classList.remove('bgx-fullbleed');
   }, [fullBleed]);
 
+  // 等待房间用「和纸」主题（header 也一起换），与大厅一致；开局后由 fullBleed 接管。
+  const paperTheme = !fullBleed && !notFound;
+  useEffect(() => {
+    if (!paperTheme) return;
+    document.body.classList.add('bgx-paper');
+    return () => document.body.classList.remove('bgx-paper');
+  }, [paperTheme]);
+
   if (notFound) {
     return (
       <div className="page">
