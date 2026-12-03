@@ -258,6 +258,8 @@ export type SeasonsAction =
       /** @deprecated Prefer paidSources; retained for old clients. */
       paidElements?: Element[];
       paidSources?: SeasonsElementSource[];
+      /** Ordered Fortune Hand discounts, separate from the actual payment sources. */
+      discountedElements?: Element[];
     }
   /** 猫头鹰中央候选：正常支付费用召唤 */
   | {
@@ -266,6 +268,7 @@ export type SeasonsAction =
       /** @deprecated Prefer paidSources; retained for old clients. */
       paidElements?: Element[];
       paidSources?: SeasonsElementSource[];
+      discountedElements?: Element[];
     }
   /** 激活场上一张牌；多激活卡用 abilityKey 指定能力 */
   | { type: 'activate'; cardUid: number; abilityKey?: string; paidSources?: SeasonsElementSource[] }
@@ -337,12 +340,14 @@ export const seasonsActionSchema: z.ZodType<SeasonsAction> = z.union([
     cardUid: cardUidSchema,
     paidElements: z.array(elementSchema).max(4).optional(),
     paidSources: z.array(elementSourceSchema).max(20).optional(),
+    discountedElements: z.array(elementSchema).max(4).optional(),
   }),
   z.object({
     type: z.literal('summon-otus'),
     cardUid: cardUidSchema,
     paidElements: z.array(elementSchema).max(4).optional(),
     paidSources: z.array(elementSourceSchema).max(20).optional(),
+    discountedElements: z.array(elementSchema).max(4).optional(),
   }),
   z.object({
     type: z.literal('activate'),
@@ -380,6 +385,8 @@ export interface SeasonsCardView extends CardRef {
   used?: boolean;
   paid?: Element[];
   usedAbilityKeys?: string[];
+  /** Own-seat activation preflight failures, keyed by ability key or "default". */
+  activationErrors?: Record<string, string>;
   /** Extension card's banked jewel tokens. */
   jewels?: number;
   jewelElements?: Element[];

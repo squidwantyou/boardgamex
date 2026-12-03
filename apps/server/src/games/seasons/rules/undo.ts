@@ -7,7 +7,7 @@ export function canUndo(state: SeasonsState, seat: number | null): boolean {
     state.undo?.seat === seat && state.undo.frames.length > 0;
 }
 
-/** The history is server-only. A newly revealed draw-pile card permanently closes the old history. */
+/** Learning unknown draw/discard information permanently closes the old history. */
 export function reduceWithUndo(
   state: SeasonsState,
   seat: number,
@@ -19,18 +19,20 @@ export function reduceWithUndo(
     const frames = state.undo!.frames;
     const restored = structuredClone(frames[frames.length - 1]!);
     return { ok: true, state: { ...restored, actionSeq: state.actionSeq + 1,
-      undo: { seat, frames: frames.slice(0, -1) } }, events: [{ type: 'undo', seat }] };
+      undo: { seat, frames: frames.slice(0, -1) } },
+      events: [{ type: 'undo', seat, restoredActionSeq: restored.actionSeq }] };
   }
   const result = reduce();
   if (!result.ok) return result;
   const next = result.state;
   const { undo: _history, ...bare } = next;
   const newPending = [next.pendingChoice, ...next.pendingQueue].filter(Boolean);
-  const deckIds = new Set(state.deck.map((card) => card.u));
-  const newlyShown = (next.pendingCards ?? []).some((card) => deckIds.has(card.u)) || newPending.some((pending) =>
+  const hiddenIds = new Set([...state.deck, ...state.discard].map((card) => card.u));
+  const newlyShown = (next.pendingCards ?? []).some((card) => hiddenIds.has(card.u)) ||
+    next.players.some((player) => player.hand.some((card) => hiddenIds.has(card.u))) || newPending.some((pending) =>
     [...(pending!.cards ?? []), ...(Array.isArray(pending!.options.cards) ? pending!.options.cards : []),
       ...(pending!.options.card ? [pending!.options.card] : [])]
-      .some((card) => card && typeof card === 'object' && 'u' in card && deckIds.has(Number(card.u))));
+      .some((card) => card && typeof card === 'object' && 'u' in card && hiddenIds.has(Number(card.u))));
   const barrier = next.phase !== 'play' || state.turnOwner !== seat || next.turnOwner !== seat ||
     state.month !== next.month || action.type === 'end-turn' ||
     (next.drawCount ?? 0) !== (state.drawCount ?? 0) ||

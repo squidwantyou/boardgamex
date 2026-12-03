@@ -7,11 +7,12 @@ import { createServer } from 'vite';
 import { seasons } from '../../server/dist/games/seasons/engine.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = path.join(root, 'shots', 'workbook-20261202');
+const out = path.join(root, 'shots', 'replay-payment-20261203');
 fs.mkdirSync(out, { recursive: true });
 const rng = { next: () => .5, int: (max) => Math.floor(max / 2), shuffle: (items) => [...items], pick: (items) => items[0] };
 const ref = (i, u = 8000 + i) => ({ i, u });
 let state;
+let replayStates = [];
 function fixture(name) {
   let s = seasons.setup(2, { extensions: ['base', 'ext1', 'ext2', 'promo'] }, rng);
   s = { ...s, phase: 'play', month: 0, year: 1, seasonIdx: 0, turnOwner: 0, currentPicker: 0,
@@ -109,6 +110,24 @@ function fixture(name) {
     s.players[0].hand = [ref(31)];
     s.players[0].maxEnergy = 100;
   }
+  if (name === 'fortune-double') {
+    s.players[0].played = [ref(20), ref(20, 8120), ref(78), { ...ref(4), stored: { air: 1 } }];
+    s.players[0].hand = [ref(6)];
+    s.players[0].energies = { water: 1, air: 0, fire: 1, earth: 0 };
+    s.players[0].maxEnergy = 100;
+  }
+  if (name === 'replay-final') {
+    const draft = seasons.setup(2, { extensions: ['base', 'ext1', 'ext2', 'promo'] }, rng);
+    const middle = structuredClone(s);
+    middle.month = 5;
+    s.phase = 'ended';
+    s.result = { winner: 0, draw: false, players: s.players.map((player) => ({
+      seat: player.seat, crystals: player.crystals, cardPoints: 0, effectPoints: 0, handSize: player.hand.length,
+      handPenalty: 0, badgesUsed: 0, badgePenalty: 0, cardsInPlay: player.played.length,
+      energyLeft: 6, score: player.crystals,
+    })) };
+    replayStates = [draft, middle, structuredClone(s)];
+  }
   if (name === 'shield-throne') {
     s.players[0].played = [ref(63)];
     s.players[0].hand = [ref(60), ref(22)];
@@ -142,14 +161,14 @@ function fixture(name) {
   }
   state = s;
 }
-function view() {
-  return { matchId: 'local-audit', gameId: 'seasons', gameName: '四季物语', status: 'active',
-    seq: state.actionSeq, version: 1, players: state.players.map((p) =>
-      ({ seat: p.seat, userId: `p${p.seat}`, name: p.seat ? '对手' : 'Angel', isYou: p.seat === 0 })),
+function view(value = state, seat = 0) {
+  return { matchId: 'local-audit', gameId: 'seasons', gameName: '四季物语', status: value.phase === 'ended' ? 'finished' : 'active',
+    seq: value.actionSeq, version: 1, players: value.players.map((p) =>
+      ({ seat: p.seat, userId: `p${p.seat}`, name: p.seat ? '对手' : 'Angel', isYou: p.seat === seat })),
     hostId: 'p0', minPlayers: 2, maxPlayers: 4, options: {}, visibility: 'private',
-    you: { userId: 'p0', seat: 0, spectator: false }, currentSeat: 0, winner: null,
+    you: { userId: 'p0', seat, spectator: false }, currentSeat: 0, winner: null,
     canResign: true, aborted: false, createdAt: 0, startedAt: 0, endedAt: null,
-    game: seasons.view(state, 0) };
+    game: seasons.view(value, seat) };
 }
 const client = `
 import React from 'react';
@@ -178,6 +197,19 @@ const vite = await createServer({ root, cacheDir: path.join(root, 'node_modules/
     load: (id) => id === '\0seasons-audit' ? client : undefined,
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
+        if (req.url?.includes('/api/matches/local-audit/replay')) {
+          const url = new URL(req.url, 'http://localhost');
+          const step = Number(url.searchParams.get('step'));
+          const seat = Number(url.searchParams.get('seat'));
+          res.setHeader('content-type', 'application/json');
+          const projected = view(replayStates[step], seat);
+          projected.status = 'finished';
+          projected.game.canUndo = false;
+          projected.game.myTurn = false;
+          res.end(JSON.stringify({ view: projected, step, totalSteps: 3, currentRound: step ? 1 : null,
+            rounds: [{ round: 1, year: 1, month: 6, step: 1 }] }));
+          return;
+        }
         if (!req.url?.includes('__audit')) return next();
         res.setHeader('content-type', 'application/json');
         if (req.url.includes('/state')) { fixture(new URL(req.url, 'http://localhost').searchParams.get('scenario')); res.end(JSON.stringify(view())); }
@@ -260,6 +292,17 @@ try {
     assert.equal(state.players[0].played[0].stored.water, 2);
     assert.equal(await page.locator('.ss-log li').count(), 110);
     assert.equal(await undoButton.isDisabled(), true);
+    for (let index = 0; index < 3; index++) {
+      await page.getByRole('button', { name: '晶化', exact: true }).click();
+      await page.locator('.ss-batch-panel').getByRole('button', { name: '储备火元素 1', exact: true }).click();
+      await page.getByRole('button', { name: '确认晶化', exact: true }).click();
+      await page.waitForFunction(() => document.querySelectorAll('.ss-log li').length > 110);
+      assert.match(await page.locator('.ss-log li').first().innerText(), /晶化/);
+      assert.equal(await page.locator('.ss-log li').last().getAttribute('value'), '1');
+      await undoButton.click();
+      await page.waitForFunction(() => document.querySelectorAll('.ss-log li').length === 110);
+      assert.match(await page.locator('.ss-log li').first().innerText(), /水之护符/);
+    }
     await page.evaluate(() => window.auditReset('allocate'));
     await page.getByRole('button', { name: '增加水元素', exact: true }).waitFor();
     assert.equal(await page.locator('.ss-element-stepper').count(), 2);
@@ -276,6 +319,8 @@ try {
     assert.equal(state.players[0].energies.water, 7);
     await page.evaluate(() => window.auditReset('play'));
     await page.locator('.ss-hand').getByRole('button', { name: '元素护符', exact: true }).click();
+    await page.getByRole('button', { name: '声明土', exact: true }).click();
+    await page.getByRole('button', { name: '确认声明', exact: true }).click();
     await page.locator('.ss-opbar .ss-reserve').waitFor();
     await page.locator('.ss-opbar').getByRole('button', { name: '储备土元素 1', exact: true }).click();
     await page.locator('.ss-opbar').getByRole('button', { name: '确认', exact: true }).click();
@@ -283,15 +328,32 @@ try {
     assert.equal(state.players[0].crystals, 128);
     await page.evaluate(() => window.auditReset('fortune-amulet'));
     await page.locator('.ss-hand').getByRole('button', { name: '元素护符', exact: true }).click();
+    await page.getByRole('button', { name: '声明土', exact: true }).click();
+    await page.getByRole('button', { name: '声明风', exact: true }).click();
+    await page.getByRole('button', { name: '确认声明', exact: true }).click();
+    await page.getByRole('button', { name: '减免风', exact: true }).click();
     await page.locator('.ss-opbar').getByRole('button', { name: '储备土元素 1', exact: true }).click();
-    await page.getByRole('checkbox', { name: '减免风元素', exact: true }).check();
     await page.screenshot({ path: path.join(out, `fortune-amulet-${viewport.width}.png`), fullPage: true });
     await page.locator('.ss-opbar').getByRole('button', { name: '确认', exact: true }).click();
-    await page.waitForFunction(() => !document.querySelector('[aria-label="元素护符减免元素"]'));
+    await page.waitForFunction(() => !document.querySelector('.ss-summon-choice'));
     assert.equal(state.players[0].crystals, 128);
     assert.equal(state.players[0].gauge, 8);
     assert.equal(state.players[0].energies.earth, 1);
     assert.equal(state.players[0].energies.air, 1);
+    await page.evaluate(() => window.auditReset('fortune-double'));
+    await page.locator('.ss-hand .ss-card').click();
+    await page.getByRole('button', { name: '减免土', exact: true }).waitFor();
+    assert.equal(await page.locator('.ss-summon-reference').count(), 1);
+    await page.getByRole('button', { name: '减免土', exact: true }).click();
+    assert.match(await page.locator('.ss-summon-options').innerText(), /财富之手 2/);
+    assert.equal(await page.locator('.ss-summon-options .ss-op-element').count(), 1);
+    await page.screenshot({ path: path.join(out, `fortune-double-${viewport.width}.png`), fullPage: true });
+    await page.getByRole('button', { name: '减免土', exact: true }).click();
+    await page.locator('.ss-opbar').getByRole('button', { name: '水之护符上的风元素 1', exact: true }).click();
+    await page.locator('.ss-opbar').getByRole('button', { name: '确认', exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector('.ss-opbar .ss-reserve'));
+    assert.ok(state.players[0].played.some((card) => card.i === 6));
+    assert.equal(state.players[0].played.find((card) => card.i === 4).stored.air, 0);
     assert.deepEqual(seasons.view(state, 0).log, seasons.view(state, null).log);
     await page.evaluate(() => window.auditReset('shield-throne'));
     await page.locator('.ss-inline-choice').getByRole('button', { name: '泽拉神盾', exact: true }).click();
@@ -454,10 +516,32 @@ try {
     await page.waitForFunction(() => document.querySelector('.ss-result-first .ss-result-seat')?.textContent?.includes('对手'));
     assert.equal(await page.locator('.ss-result-row').first().locator('.ss-result-rank').innerText(), '1');
     assert.equal(await page.locator('.ss-result-row').last().locator('.ss-result-rank').innerText(), '2');
+    await page.getByRole('button', { name: '关闭终局结算', exact: true }).click();
+    await page.evaluate(() => window.auditReset('replay-final'));
+    await page.getByRole('button', { name: '回放', exact: true }).click();
+    await page.getByRole('combobox', { name: '跳转回合', exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelector('.ss-replay-position')?.textContent === '1 / 3');
+    assert.equal(await page.locator('.ss-hand .ss-card').count(), 9);
+    assert.equal(await page.getByRole('button', { name: '上一步', exact: true }).isDisabled(), true);
+    await page.getByRole('combobox', { name: '回放视角', exact: true }).selectOption('1');
+    await page.waitForFunction(() => document.querySelector('.ss-player-row-me')?.getAttribute('data-player-seat') === '1');
+    assert.equal(await page.locator('.ss-hand .ss-card').count(), 9);
+    await page.getByRole('combobox', { name: '跳转回合', exact: true }).selectOption('1');
+    await page.waitForFunction(() => document.querySelector('.ss-replay-position')?.textContent === '2 / 3');
+    assert.equal(await page.getByRole('button', { name: '结束回合', exact: true }).isDisabled(), true);
+    await page.screenshot({ path: path.join(out, `replay-${viewport.width}.png`), fullPage: true });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.getByRole('button', { name: '上一步', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('.ss-replay-position')?.textContent === '1 / 3');
+    await page.getByRole('button', { name: '下一步', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('.ss-replay-position')?.textContent === '2 / 3');
+    await page.getByRole('button', { name: '退出回放', exact: true }).click();
+    await page.getByRole('button', { name: '回放', exact: true }).waitFor();
     checks.push({ viewport, history: 110, newestFirst: true, undo: true, dieDraw: true, diceReference: true,
       monolith: true, markers: true, exactSources: true, overflowDiscard: true, score: true,
       roundEndOrder: true, finalDialog: true, feedbackFocusAcrossPoll: true,
-      arusSourceGroups: true, crownWorkbookBranches: true, emptyYearEntryClosed: true });
+      arusSourceGroups: true, crownWorkbookBranches: true, emptyYearEntryClosed: true,
+      repeatedUndoLogs: true, sequentialHandDiscounts: true, replayNavigation: true, replaySeatPrivacy: true });
     await page.close();
   }
   assert.deepEqual(errors, []);

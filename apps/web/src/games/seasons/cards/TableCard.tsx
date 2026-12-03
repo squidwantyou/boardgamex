@@ -26,8 +26,10 @@ export function TableCard({ card, onClick, selected = false, disabled = false, l
   const printedId = card.printedId ?? card.i;
   const open = (x: number, y: number) => { ref.current?.focus(); inspect(printedId, { x, y }); };
   const name = CARD_COPY[printedId]?.nameZh ?? `卡牌 ${printedId}`;
+  const unavailable = card.activationErrors?.default;
   return <span className={`ss-card-wrap${selected ? ' ss-card-selected' : ''}${card.used ? ' ss-card-is-used' : ''}`}>
-    <button ref={ref} type="button" className="ss-card" aria-disabled={disabled || !onClick}
+    <button ref={ref} type="button" className="ss-card" aria-disabled={disabled || !onClick || !!unavailable}
+      title={unavailable}
       aria-label={`${name}${card.used ? '，本回合已激活' : ''}`} aria-pressed={selected}
       onContextMenu={(event) => { event.preventDefault(); clear(); open(event.clientX, event.clientY); }}
       onKeyDown={(event) => {
@@ -47,7 +49,7 @@ export function TableCard({ card, onClick, selected = false, disabled = false, l
       onPointerUp={clear} onPointerCancel={cancel}
       onClick={(event) => {
         if (suppress.current) { suppress.current = false; event.preventDefault(); return; }
-        if (!disabled) onClick?.();
+        if (!disabled && !unavailable) onClick?.();
       }}>
       <img src={cardArt(printedId)} alt="" draggable={false} />
       {card.copyOf && <span className="ss-card-hint">复制：{CARD_COPY[card.i]?.nameZh}</span>}

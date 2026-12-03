@@ -221,6 +221,7 @@ const POTION_HANDLERS: Readonly<Record<string, ActivationHandler>> = {
 
   /** Shield of Zira may replace the hand discard, but other played items cannot. */
   staff_of_winter: {
+    precheck: true,
     request: (context) => {
       const me = context.state.players[context.seat];
       if (!me) return null;

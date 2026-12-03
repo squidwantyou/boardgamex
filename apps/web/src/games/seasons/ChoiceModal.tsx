@@ -26,12 +26,14 @@ function ChoiceCardButton({
   card,
   selected,
   onClick,
+  disabled = false,
 }: {
   card: SeasonsCardView;
   selected: boolean;
   onClick: () => void;
+  disabled?: boolean;
 }) {
-  return <TableCard card={card} selected={selected} onClick={onClick} />;
+  return <TableCard card={card} selected={selected} onClick={onClick} disabled={disabled} />;
 }
 
 interface ChoiceModalProps {
@@ -226,6 +228,7 @@ export function ChoiceModal({ game, mySeat, onSend, paidSources = [], payTokens 
             key={card.u}
             card={card}
             selected={selectedCards.includes(card.u)}
+            disabled={Array.isArray(options.legalCardUids) && !options.legalCardUids.includes(card.u)}
             onClick={() => toggleCard(card.u)}
           />
         ))}

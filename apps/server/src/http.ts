@@ -244,6 +244,17 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     return { match: summary };
   });
 
+  app.get('/api/matches/:id/replay', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const { id } = request.params as { id: string };
+    const query = z.object({
+      step: z.coerce.number().int().min(0).max(1_000_000).default(0),
+      seat: z.coerce.number().int().min(0).max(3).default(0),
+    }).parse(request.query);
+    reply.header('Cache-Control', 'private, no-store');
+    return matches.buildReplay(id, user.id, query.step, query.seat);
+  });
+
   app.post('/api/matches/:id/join', async (request, reply) => {
     const user = userFromRequest(request, reply);
     const { id } = request.params as { id: string };

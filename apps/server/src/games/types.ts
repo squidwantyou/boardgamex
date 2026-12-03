@@ -44,6 +44,16 @@ export interface GameEngine<
   turn(state: S): number | null;
   /** 可选：终局名次；框架在 finished 时写入 match_rankings */
   rankings?(state: S): Array<{ seat: number; rank: number; score?: number }>;
+  /** Opt-in replay: snapshots stay server-side; only project() reaches clients. */
+  replay?: {
+    snapshot(state: S): S;
+    describe(state: S): {
+      actionSeq: number;
+      logCount: number;
+      round?: { key: number; year: number; month: number; logIndex: number };
+    };
+    project(state: S, seat: number, logCount: number): V;
+  };
 }
 
 /**

@@ -28,10 +28,10 @@ function messageWithElements(message: string) {
 }
 
 function logRow(entry: LogEntry, index: number, message: string) {
-  const value = entry.seq ?? index + 1;
+  const value = index + 1;
   const cached = renderedEntries.get(entry);
   if (cached?.message === message && cached.value === value && cached.type === entry.t) return cached.node;
-  const node = <li key={entry.seq ?? index} value={value} className={`ss-log-${entry.t}`}>
+  const node = <li key={value} value={value} className={`ss-log-${entry.t}`}>
     {messageWithElements(message)}
   </li>;
   // Weak keys release completed games; names are checked before reusing a row across views.
@@ -45,7 +45,7 @@ export function LogPanel({ game, formatMessage = (message) => message }: {
   return <section className="ss-log">
     <div className="ss-log-head"><h3>对局记录</h3></div>
     <ol className="ss-log-full">
-      {[...game.log].reverse().map((entry, index) => logRow(entry, index, formatMessage(entry.msg)))}
+      {game.log.map((entry, index) => logRow(entry, index, formatMessage(entry.msg))).reverse()}
     </ol>
   </section>;
 }

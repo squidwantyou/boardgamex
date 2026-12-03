@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from 'react';
 import { CARD_BY_ID } from '@bgx/protocol/games/seasons-cards-all';
 import { Undo2 } from 'lucide-react';
@@ -28,6 +29,7 @@ import { ReserveBank } from './ReserveBank';
 import { ElementAllocation } from './ElementAllocation';
 import { DiceReference } from './DiceReference';
 import { LogPanel } from './LogPanel';
+import { useSeasonsReplay } from './ReplayControls';
 import { FeedbackDialog } from '../../components/FeedbackDialog';
 import { FinalScoreDialog } from './FinalScoreDialog';
 import { Glossary } from './Glossary';
@@ -35,6 +37,7 @@ import { markerArt } from './art';
 import './styles.css';
 import './table.css';
 import './score-controls.css';
+import './replay-payment.css';
 
 const seatLabel = (seat: number) => `座位 ${seat + 1}`;
 const ELEMENT_NAME: Record<Element, string> = {
@@ -298,8 +301,10 @@ function AbilityPicker({
         <h3>选择激活效果 · {cardName(card.i)}</h3>
         <div className="ss-modal-actions ss-modal-column">
           {abilityOptions(card.i).map((ability) => (
-            <button type="button" className="ss-button" key={ability.key} onClick={() => onPick(ability.key)}>
+            <button type="button" className="ss-button" key={ability.key} onClick={() => onPick(ability.key)}
+              disabled={!!card.activationErrors?.[ability.key]} title={card.activationErrors?.[ability.key]}>
               {ability.label}
+              {card.activationErrors?.[ability.key] && <small>{card.activationErrors[ability.key]}</small>}
             </button>
           ))}
           <button type="button" className="ss-button ss-button-ghost" onClick={onCancel}>取消</button>
@@ -308,7 +313,14 @@ function AbilityPicker({
   );
 }
 
-export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProps<SeasonsGameView>) {
+export function SeasonsPanel(props: GamePanelProps<SeasonsGameView>) {
+  const replay = useSeasonsReplay(props.view, props.mySeat);
+  return <SeasonsTable {...props} view={replay.view} mySeat={replay.mySeat}
+    disabled={props.disabled || replay.active} replaying={replay.active} replayControls={replay.controls} />;
+}
+
+function SeasonsTable({ view, mySeat, disabled, onAction, replaying, replayControls }:
+  GamePanelProps<SeasonsGameView> & { replaying: boolean; replayControls: ReactNode }) {
   const game = view.game;
   const me = mySeat === null ? null : game.players.find((player) => player.seat === mySeat) ?? null;
   const [hovered, setHovered] = useState<SeasonsCardView | null>(null);
@@ -325,6 +337,8 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
   >(null);
   const [actionPayment, setActionPayment] = useState<SeasonsElementSource[]>([]);
   const [discountedElements, setDiscountedElements] = useState<Element[]>([]);
+  const [declaredElements, setDeclaredElements] = useState<Element[]>([]);
+  const [summonStep, setSummonStep] = useState<'declare' | 'discount' | 'pay'>('pay');
   const [batchPick, setBatchPick] = useState<SeasonsElementSource[] | null>(null);
   const [batchAsEarth, setBatchAsEarth] = useState(false);
   const waitingSeat = (() => {
@@ -411,6 +425,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
   const leaveHover = () => setDetailOpen(false);
   const activate = (card: SeasonsCardView) => {
     if (!canPlay || card.lockedBy) return;
+    if (card.activationErrors?.default) return;
     if ([50, 80, 88].includes(card.i)) {
       setActionPayment([]);
       setActionStage({ kind: 'activate', card });
@@ -446,6 +461,11 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
       return;
     }
     setActionPayment([]);
+    setDiscountedElements([]);
+    setDeclaredElements([]);
+    setSummonStep(def?.costFlexible ? 'declare' : energyCost > 1 && me?.played.some((item) =>
+      !item.lockedBy && CARD_BY_ID.get(item.i)?.effect?.abilities?.some((ability) => ability.kind === 'cost_reduction'))
+      ? 'discount' : 'pay');
     setActionStage({ kind: 'summon', card, otus });
   };
   const organize = (card: SeasonsCardView) => {
@@ -526,22 +546,24 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
       const def = CARD_BY_ID.get(actionStage.card.i);
       if (def?.costFlexible) {
         return {
-          amount: def.costFlexible.min,
-          maxAmount: Math.min(def.costFlexible.max || 4, ELEMENTS.length),
+          amount: Math.max(0, declaredElements.length - discountedElements.length),
+          maxAmount: Math.max(0, declaredElements.length - discountedElements.length),
           maxPerType: def.costFlexible.maxPerType || 1,
+          perType: Object.fromEntries(ELEMENTS.map((element) => [element,
+            declaredElements.filter((item) => item === element).length - discountedElements.filter((item) => item === element).length])),
           kind: 'flex',
           title: `召唤「${cardName(actionStage.card.i)}」`,
           hint: `从储备中选择 ${def.costFlexible.min}~${Math.min(def.costFlexible.max || 4, ELEMENTS.length)} 种元素`,
         };
       }
-      const cost = def ? { ...def.cost, ...def.costByPlayers?.[String(game.playerCount) as '2'] } : undefined;
+      const printed = def ? { ...def.cost, ...def.costByPlayers?.[String(game.playerCount) as '2'] } : undefined;
+      const cost = printed ? { ...printed, ...Object.fromEntries(ELEMENTS.map((element) =>
+        [element, printed[element] - discountedElements.filter((item) => item === element).length])) } : undefined;
       const elements = ELEMENTS.flatMap((element) =>
         Array.from({ length: cost?.[element] ?? 0 }, () => element),
       );
       const crystal = cost?.crystal ?? 0;
-      const reduction = me.played.reduce((sum, card) => sum + (card.lockedBy ? 0 : CARD_BY_ID.get(card.i)?.effect?.abilities
-        ?.filter((ability) => ability.kind === 'cost_reduction').reduce((n, ability) => n + (ability.amount ?? 0), 0) ?? 0), 0);
-      const amount = Math.max(elements.length ? 1 : 0, elements.length - reduction);
+      const amount = elements.length;
       return elements.length > 0 || crystal > 0
         ? {
             amount,
@@ -616,6 +638,8 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
     setActionPayment([]);
     setActionReceived([]);
     setDiscountedElements([]);
+    setDeclaredElements([]);
+    setSummonStep('pay');
   };
   const confirmAction = () => {
     if (!actionStage) return;
@@ -635,11 +659,9 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
       send({
         type: actionStage.otus ? 'summon-otus' : 'summon',
         cardUid: actionStage.card.u,
+        discountedElements,
         ...(def?.costFlexible
-          ? { paidSources: actionPayment, paidElements: [...new Set([
-              ...actionPayment.map((source) => source.element),
-              ...discountedElements.filter((element) => !actionPayment.some((source) => source.element === element)),
-            ])] }
+          ? { paidSources: actionPayment, paidElements: declaredElements }
           : actionPayment.length > 0
             ? { paidSources: actionPayment }
             : {}),
@@ -737,15 +759,23 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
     width: `${(yearMarker.size / 400) * 100}%`,
   };
   const myReserve = me ? energySlots(me) : [];
-  const flexDiscount = actionStage?.kind === 'summon' && CARD_BY_ID.get(actionStage.card.i)?.costFlexible && me
+  const handDiscount = actionStage?.kind === 'summon' && me
     ? me.played.reduce((sum, card) => sum + (card.lockedBy ? 0 : CARD_BY_ID.get(card.i)?.effect?.abilities
       ?.filter((ability) => ability.kind === 'cost_reduction').reduce((n, ability) => n + (ability.amount ?? 0), 0) ?? 0), 0) : 0;
-  const effectiveDiscounts = discountedElements.filter((element) => !actionPayment.some((source) => source.element === element));
+  const summonDef = actionStage?.kind === 'summon' ? CARD_BY_ID.get(actionStage.card.i) : undefined;
+  const summonCost = summonDef ? { ...summonDef.cost, ...summonDef.costByPlayers?.[String(game.playerCount) as '2'] } : undefined;
+  const declaredCost = summonDef?.costFlexible ? declaredElements : ELEMENTS.flatMap((element) =>
+    Array.from({ length: summonCost?.[element] ?? 0 }, () => element));
+  const discountCount = Math.min(handDiscount, Math.max(0, declaredCost.length - 1));
+  const discountOptions = declaredCost.filter((element, index) =>
+    declaredCost.slice(0, index + 1).filter((item) => item === element).length >
+    discountedElements.filter((item) => item === element).length);
+  const choosingSummon = actionStage?.kind === 'summon' && summonStep !== 'pay';
   const actionReady =
     !!actionStage &&
     !!paymentRequirement &&
     actionPayment.length >= paymentRequirement.amount &&
-    effectiveDiscounts.length <= flexDiscount && actionPayment.length + effectiveDiscounts.length <= 4 &&
+    !choosingSummon &&
     (actionStage.kind !== 'badge' || actionStage.type !== 1 || actionReceived.length === 2);
   const paymentPlayer = me && game.pendingChoice?.kind === 'energy_swap' && isMyPendingChoice
     ? { ...me, energies: Object.fromEntries(ELEMENTS.map((element) =>
@@ -758,8 +788,39 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
   const batchValue = (element: Element) => (game.transmuteValues.find((item) =>
     item.element === (winterStaff && batchAsEarth ? 'earth' : element))?.value ?? 0) + batchBonus;
 
-  const actionBar = (<div className="ss-opbar">
-            {actionStage && paymentRequirement ? (
+  const actionBar = (<fieldset className="ss-opbar" disabled={replaying}>
+            {choosingSummon && actionStage?.kind === 'summon' ? (
+              <div className="ss-summon-choice">
+                <img className="ss-summon-reference" src={cardArt(actionStage.card.i)} alt={cardName(actionStage.card.i)} />
+                <div className="ss-summon-options">
+                  <b>{summonStep === 'declare' ? `声明「${cardName(actionStage.card.i)}」的元素费用`
+                    : `财富之手 ${discountedElements.length + 1}：选择减免一个元素`}</b>
+                  {discountedElements.length > 0 && <span className="ss-choice-row">已减免：
+                    {discountedElements.map((element, index) => <img key={index} className="ss-op-element"
+                      src={elementArt(element)} alt={ELEMENT_NAME[element]} />)}</span>}
+                  <div className="ss-choice-row">
+                    {(summonStep === 'declare' ? ELEMENTS : [...new Set(discountOptions)]).map((element) =>
+                      <button type="button" className="ss-slot" key={element}
+                        aria-label={summonStep === 'declare' ? `声明${ELEMENT_NAME[element]}` : `减免${ELEMENT_NAME[element]}`}
+                        aria-pressed={summonStep === 'declare' && declaredElements.includes(element)}
+                        onClick={() => {
+                          if (summonStep === 'declare') setDeclaredElements((current) => current.includes(element)
+                            ? current.filter((item) => item !== element) : [...current, element]);
+                          else {
+                            const next = [...discountedElements, element];
+                            setDiscountedElements(next);
+                            if (next.length === discountCount) setSummonStep('pay');
+                          }
+                        }}><img src={elementArt(element)} alt={ELEMENT_NAME[element]} /></button>)}
+                  </div>
+                  {summonStep === 'declare' && <button type="button" className="ss-op-action ss-op-primary"
+                    disabled={declaredElements.length < (summonDef?.costFlexible?.min ?? 1) ||
+                      declaredElements.length > (summonDef?.costFlexible?.max || 4)}
+                    onClick={() => setSummonStep(discountCount > 0 ? 'discount' : 'pay')}>确认声明</button>}
+                  <button type="button" className="ss-op-action" onClick={cancelAction}>取消</button>
+                </div>
+              </div>
+            ) : actionStage && paymentRequirement ? (
               <>
                 <b className="ss-op-prompt">{paymentRequirement.title}</b>
                 {me && <ReserveBank player={me} selected={actionPayment} paying compact
@@ -775,19 +836,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                     alt={ELEMENT_NAME[source.element]}
                   />
                 ))}
-                {flexDiscount > 0 && <div className="ss-choice-row" role="group" aria-label="元素护符减免元素">
-                  <span className="ss-op-label">减免元素</span>
-                  {ELEMENTS.map((element) => <label key={element} className="ss-choice-row">
-                    <input type="checkbox" aria-label={`减免${ELEMENT_NAME[element]}元素`}
-                      checked={effectiveDiscounts.includes(element)}
-                      disabled={actionPayment.some((source) => source.element === element) ||
-                        (!effectiveDiscounts.includes(element) && (effectiveDiscounts.length >= flexDiscount ||
-                          actionPayment.length + effectiveDiscounts.length >= 4))}
-                      onChange={(event) => setDiscountedElements((current) => event.target.checked
-                        ? [...current, element] : current.filter((item) => item !== element))} />
-                    <img className="ss-op-element" src={elementArt(element)} alt={ELEMENT_NAME[element]} />
-                  </label>)}
-                </div>}
+                {paymentRequirement.earthWild && <small className="ss-op-label">可将所选任意元素视为土支付</small>}
                 {actionStage.kind === 'badge' && actionStage.type === 1 && (
                   <>
                     <span className="ss-op-label">获得</span>
@@ -881,7 +930,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
                   send({ type: 'undo' });
                 }}><Undo2 size={16} />撤回</button>
             </>}
-          </div>);
+          </fieldset>);
   return (
     <CardInspection inspect={(id, anchor) => inspect({ i: id, u: -id }, anchor.x, anchor.y)}>
     <div
@@ -910,6 +959,7 @@ export function SeasonsPanel({ view, mySeat, disabled, onAction }: GamePanelProp
               />
             </section>
             <section className="ss-center">
+              {replayControls}
               <div className="ss-table-status"><strong>四季物语</strong>
                 <span>{game.phase === 'ended' ? '对局结束' : game.phase === 'play'
                   ? `第 ${game.year} 年 · ${game.season?.name ?? ''}` : game.phase === 'draft' ? '轮抽' : '组牌'}</span>

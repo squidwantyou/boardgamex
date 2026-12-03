@@ -7,6 +7,7 @@ import type {
   MatchStatus,
   MatchSummary,
   MatchView,
+  MatchReplay,
   PlayerInfo,
   Visibility,
 } from '@bgx/protocol';
@@ -15,6 +16,7 @@ import { getGame } from './games/registry.js';
 import type { AnyGamePlugin } from './games/types.js';
 import { createRng } from './random.js';
 import { AppError } from './errors.js';
+import { hasReplayFrames, recordReplayFrame, replayFrame } from './replay.js';
 
 export interface MatchRow {
   id: string;
@@ -312,6 +314,7 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
   const nextSeq = row.seq + 1;
 
   tx(() => {
+    recordReplayFrame(matchId, nextSeq, engine, initialState);
     db.prepare(
       `UPDATE matches
           SET status = 'active', state = ?, aborted = 0, started_at = ?, version = version + 1, seq = ?
@@ -411,6 +414,7 @@ export function applyAction(
     db.prepare(
       'INSERT INTO match_actions (match_id, action_id, seat, seq, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     ).run(matchId, actionId, seat.seat, nextSeq, JSON.stringify(parsed.data), now);
+    if (hasReplayFrames(matchId)) recordReplayFrame(matchId, nextSeq, engine, result.state, result.events);
     db.prepare(
       'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     ).run(matchId, nextSeq, seat.seat, engine.actionType(parsed.data), JSON.stringify(events), now);
@@ -485,6 +489,18 @@ export function buildView(matchId: string, userId: string): MatchView {
     options: storedOptions(engine, row),
     game: started ? engine.view(state, viewerSeat, active) : null,
   };
+}
+
+export function buildReplay(matchId: string, userId: string, step: number, seat: number): MatchReplay {
+  const row = getMatchRow(matchId);
+  if (!row) throw new AppError('match_not_found', '房间不存在', 404);
+  const engine = getGame(row.game_id);
+  const seats = listSeats(matchId);
+  const frame = replayFrame(row, engine, seats.length, step, seat);
+  const view = buildView(matchId, userId);
+  return { ...frame, view: { ...view, game: frame.game,
+    you: { userId, seat, spectator: false }, currentSeat: null, canResign: false,
+    players: view.players.map((player) => ({ ...player, isYou: player.seat === seat })) } };
 }
 
 export function getSummary(matchId: string): MatchSummary | null {

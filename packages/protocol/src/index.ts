@@ -138,6 +138,22 @@ export interface MatchSummary {
   endedAt: number | null;
 }
 
+export interface ReplayRound {
+  round: number;
+  year: number;
+  month: number;
+  step: number;
+}
+
+/** Only available after completion; view is already trimmed to the chosen seat. */
+export interface MatchReplay<V = GameView> {
+  view: MatchView<V> & { game: V };
+  step: number;
+  totalSteps: number;
+  rounds: ReplayRound[];
+  currentRound: number | null;
+}
+
 export interface ChatMessage {
   id: number;
   matchId: string;

@@ -30,7 +30,11 @@ export function ReserveBank({ player, selected, paying, onSelect, reserveOnly = 
       {Array.from({ length: Math.max(0, player.maxEnergy - reserve.length) },
         (_, index) => <span key={`empty-${index}`} className="ss-slot" aria-label="空元素槽" />)}
     </div>
-    {paying && !reserveOnly && stored.length > 0 && <div className="ss-card-sources" aria-label="卡上可支付元素">{stored.map(token)}</div>}
+    {paying && !reserveOnly && stored.length > 0 && <div className="ss-card-sources" aria-label="卡上可支付元素">
+      {player.played.filter((card) => stored.some((source) => source.cardUid === card.u)).map((card) =>
+        <div className="ss-source-pool" key={card.u}><small>{CARD_COPY[card.i]?.nameZh ?? CARD_BY_ID.get(card.i)?.nameZh}</small>
+          <div className="ss-choice-row">{stored.filter((source) => source.cardUid === card.u).map(token)}</div></div>)}
+    </div>}
     {!compact && <div className="ss-identity-stats"><span><img src={starArt()} alt="唤能" />{player.gauge}</span><span>手牌 {player.handCount}</span>
       <img className="ss-badge-penalty" src={markerArt(`penalty-${Math.min(3, player.badgesUsed)}`)}
         alt={`徽章扣分 ${[0, 5, 12, 20][Math.min(3, player.badgesUsed)]}`} /></div>}

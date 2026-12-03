@@ -2857,7 +2857,7 @@ describe('seasons activate', () => {
     const res = seasons.reduce(poor, 0, { type: 'activate', cardUid: 7000 }, ctx);
     expect(res.ok).toBe(false);
     if (res.ok) return;
-    expect(res.code).toBe('effect_not_implemented');
+    expect(res.code).toBe('invalid_choice');
   });
 
   it('伊斯塔的天秤：储备不足但卡上同类能量足够时可以激活', () => {

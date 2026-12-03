@@ -84,6 +84,15 @@ CREATE TABLE IF NOT EXISTS match_rankings (
   PRIMARY KEY (match_id, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS match_replay_frames (
+  match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL,
+  state_seq INTEGER NOT NULL,
+  metadata TEXT NOT NULL,
+  snapshot BLOB NOT NULL,
+  PRIMARY KEY (match_id, seq)
+);
+
 CREATE TABLE IF NOT EXISTS chat_messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,

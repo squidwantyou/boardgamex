@@ -4,6 +4,7 @@ import type {
   GameOptionValues,
   MatchSummary,
   MatchView,
+  MatchReplay,
   PlayerProfile,
 } from '@bgx/protocol';
 
@@ -83,6 +84,8 @@ export const api = {
     request<PlayerProfile>(`/users/${encodeURIComponent(userId)}`),
   matches: () => request<{ matches: MatchSummary[] }>('/matches'),
   match: (id: string) => request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}`),
+  replay: <V,>(id: string, step: number, seat: number) =>
+    request<MatchReplay<V>>(`/matches/${encodeURIComponent(id)}/replay?step=${step}&seat=${seat}`),
   createMatch: (
     gameId: string,
     visibility: 'public' | 'private',
