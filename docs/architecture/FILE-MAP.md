@@ -67,6 +67,7 @@
 | `components/` | `Header`、`AuthDialog`、`Chat`、`Toast`、`GameOptions`、`FeedbackDialog`（框架反馈，`gameId='bgx'`） | 框架 |
 | `hooks/` | `useMe`、`useDialog`、`useToast`、`usePageMeta` | 框架 |
 | `lib/api.ts` / `lib/socket.ts` / `lib/format.ts` | fetch 封装、Socket.IO 客户端、格式化 | 框架 |
+| `public/progress/index.html` | 公开开发进度页的静态壳（`/bgx/progress/`）；运行时 `fetch` `/bgx/api/progress` 渲染，构建时原样进 `dist/progress/` | 框架 |
 | `styles.css` | 全局样式与响应式断点（640px 等） | 框架 |
 | `games/types.ts` | `GameUiPlugin` / `GameUiMeta` / `GamePanelProps` 前端插件契约 | 框架（契约） |
 | `games/index.ts` | 自动发现 `games/<id>/index.tsx` | 框架 |
@@ -84,7 +85,7 @@
 | `sync-feedback.sh` | cron 每 10 分钟：Seasons 反馈只导出到 Seasons 仓库，BGX 反馈留在宿主；各自提交推送 | 框架 |
 | `export-seasons-feedback.mjs` | 导出反馈（`--game=seasons|bgx`）；目标路径由 `feedback-paths.mjs` 决定 | 框架 |
 | `feedback-paths.mjs` | 反馈归属解析：seasons → bgx_seasons 仓库，bgx → 宿主；`SEASONS_REPO` 可覆盖 | 框架 |
-| `build-progress-page.mjs` | 把两份 bug 台账渲染成公开静态页 `/var/www/bgx/progress/index.html`（cron 每 10 分钟；deploy 后也跑一次） | 框架 |
+| ~~`build-progress-page.mjs`~~ | 已删除（2026-12-03 改为后端实时供数）：进度页数据改由 `apps/server/src/progress.ts` 提供 `GET /api/progress`，不再有 cron/生成脚本 | 框架 |
 | `sync-seasons-mirror.sh` | 四季插件主仓 → `bgx_seasons` 快照的单向同步；默认 `--check`（有差异退出 1），`--write --prune` 写入并重建 MANIFEST；**两班收工前都要跑** | 框架 |
 | `verify-seasons-assets.mjs` | 校验四季卡图/素材哈希 | 季节 |
 | `qa-seasons-browser.mjs` / `start-seasons-local.mjs` / `extract-seasons-markers.mjs` / `rebuild-seasons-full-faces.mjs` | 四季素材与本地联调工具 | 季节 |

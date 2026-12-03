@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BGX · 开发进度</title>
+<style>
+:root{--bg:#080b10;--card:#11161d;--line:#1e2833;--text:#e6edf3;--muted:#8b98a5;--accent:#35d399;
+--done:#35d399;--partial:#e3b341;--todo:#7d8590;--rejected:#a371f7;--moved:#58a6ff;--other:#8b98a5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent);text-decoration:none}
+.wrap{max-width:1100px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:26px;margin:0 0 6px}
+.lead{color:var(--muted);margin:0 0 18px;font-size:14px}
+.lead b{color:var(--text)}
+.nav{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 22px}
+.nav a{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px;color:var(--text)}
+.nav a b{color:var(--accent);margin-left:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:0 0 26px}
+.card-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:6px}
+.card-head h2{margin:0;font-size:20px}
+.sub{color:var(--muted);font-size:13px;margin:2px 0 0}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{font-size:12px;color:var(--muted);background:#0d131a;border:1px solid var(--line);border-radius:8px;padding:4px 9px;white-space:nowrap}
+.stat b{font-size:14px;margin-right:5px}
+.stat.s-done b{color:var(--done)}.stat.s-partial b{color:var(--partial)}.stat.s-todo b{color:var(--todo)}
+.stat.s-rejected b{color:var(--rejected)}.stat.s-moved b{color:var(--moved)}
+.group h3{font-size:15px;margin:20px 0 8px;color:#c9d4e0}
+.count{color:var(--muted);font-weight:400;font-size:12px;margin-left:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--muted);font-weight:500;font-size:12px;border-bottom:1px solid var(--line);padding:8px 10px;white-space:nowrap}
+td{border-bottom:1px solid #161e27;padding:10px;vertical-align:top}
+tr:last-child td{border-bottom:none}
+.c-id{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.c-time{color:var(--muted);white-space:nowrap;font-size:12.5px}
+.c-kind{white-space:nowrap;color:#a9b6c4;font-size:12.5px}
+.sum{font-weight:500}
+.chip{display:inline-block;font-size:12px;border-radius:999px;padding:2px 9px;white-space:nowrap;border:1px solid}
+.chip.s-done{color:var(--done);border-color:#1f4d3c;background:#0d1f18}
+.chip.s-partial{color:var(--partial);border-color:#4d3f19;background:#1f1a0d}
+.chip.s-todo{color:var(--todo);border-color:#2b333d;background:#121820}
+.chip.s-rejected{color:var(--rejected);border-color:#3a2a52;background:#161022}
+.chip.s-moved{color:var(--moved);border-color:#1f3a55;background:#0c1723}
+.chip.s-other{color:var(--other);border-color:#2b333d;background:#121820}
+.note{margin-top:6px}
+.note summary{cursor:pointer;color:var(--muted);font-size:12.5px;list-style:none}
+.note summary::-webkit-details-marker{display:none}
+.note summary:before{content:"▸ ";color:var(--accent)}
+.note[open] summary:before{content:"▾ "}
+.note p{margin:6px 0 0;color:#aebacb;font-size:13px;background:#0b1118;border-left:2px solid var(--line);padding:8px 10px;border-radius:0 6px 6px 0}
+.head-right{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.report-btn{background:#0d1f18;border:1px solid #1f4d3c;color:var(--accent);border-radius:9px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.report-btn:hover{background:#122a20}
+dialog.report{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:14px;padding:0;max-width:min(520px,92vw);width:100%}
+dialog.report::backdrop{background:rgba(3,6,10,.72)}
+.report-form{display:flex;flex-direction:column;gap:12px;padding:20px 22px}
+.report-form h3{margin:0;font-size:18px}
+.report-form .hint{margin:-6px 0 0;color:var(--muted);font-size:12.5px}
+.report-form label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#c9d4e0}
+.report-form select,.report-form input,.report-form textarea{background:#0b1118;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:9px 11px;font-size:14px;font-family:inherit;outline:none}
+.report-form select:focus,.report-form input:focus,.report-form textarea:focus{border-color:var(--accent)}
+.report-form textarea{resize:vertical;min-height:110px;line-height:1.55}
+.report-status{margin:0;font-size:13px;min-height:18px}
+.report-status.ok{color:var(--done)}.report-status.err{color:#ff7b72}.report-status.info{color:var(--muted)}
+.report-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:2px}
+.report-actions button{border-radius:9px;padding:8px 16px;font-size:14px;cursor:pointer;font-family:inherit}
+.report-actions .ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.report-actions .primary{background:var(--accent);border:1px solid var(--accent);color:#08110d;font-weight:700}
+.report-actions .primary:disabled{opacity:.55;cursor:default}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
+.tools input{flex:1 1 220px;background:#0d131a;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 12px;font-size:14px;outline:none}
+.tools input:focus{border-color:var(--accent)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{background:#0d131a;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.filters button.on{color:#08110d;background:var(--accent);border-color:var(--accent);font-weight:600}
+.hidden{display:none !important}
+.loading{color:var(--muted);font-size:14px;padding:18px 0}
+@media (max-width:720px){
+  .wrap{padding:20px 12px 48px}
+  .card{padding:16px 14px}
+  table thead{display:none}
+  table,tbody,tr,td{display:block;width:100%}
+  tr{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;padding:10px 12px;background:#0d131a}
+  td{border:none;padding:2px 0}
+  .c-id,.c-time,.c-kind{display:inline;font-size:12px;margin-right:8px}
+  .c-id:before{content:"#"}
+  .c-status{margin-top:6px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>BGX · 开发进度</h1>
+  <p class="lead" id="lead">正在从后端读取两份 bug 台账…</p>
+  <nav class="nav" id="nav"></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="搜索编号、摘要、类别…" autocomplete="off">
+    <div class="filters" id="filters">
+      <button data-f="all" class="on">全部</button>
+      <button data-f="todo">未处理</button>
+      <button data-f="partial">部分完成</button>
+      <button data-f="done">完成</button>
+      <button data-f="rejected">已拒/搁置</button>
+    </div>
+  </div>
+  <div id="sources"><p class="loading">加载中…</p></div>
+  <dialog id="report" class="report">
+    <form id="report-form" class="report-form" novalidate>
+      <h3 id="report-title">报告问题</h3>
+      <p class="hint">直接提交给开发者，会出现在对应台账里。游戏规则问题也可以在这里选「四季物语」。</p>
+      <label>类型
+        <select name="category">
+          <option value="bug">有问题 / 坏掉了</option>
+          <option value="confusing">看不懂 / 不清楚</option>
+          <option value="idea">建议</option>
+          <option value="other">其他</option>
+        </select>
+      </label>
+      <label>描述（必填）
+        <textarea name="message" maxlength="2000" rows="5" placeholder="发生了什么、在哪个页面或对局、能不能重现…"></textarea>
+      </label>
+      <label>联系方式（可选）
+        <input name="contact" maxlength="120" placeholder="QQ 号或邮箱，方便回问">
+      </label>
+      <p class="report-status" id="report-status" role="status"></p>
+      <div class="report-actions">
+        <button type="button" class="ghost" id="report-cancel">取消</button>
+        <button type="submit" class="primary" id="report-send">提交</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+<script>
+(function () {
+  'use strict';
+  // 页面挂在 /bgx/progress/ 下，后端接口是 /bgx/api/*；用当前路径推出来，换前缀也不用改。
+  var base = location.pathname.replace(/progress\/?$/, '');
+  var LABEL = { done: '完成 / 已修', partial: '部分完成', todo: '未处理', rejected: '已拒 / 搁置', moved: '转交', other: '其他' };
+  var ORDER = ['done', 'partial', 'todo', 'rejected', 'moved', 'other'];
+  var state = { filter: 'all', query: '' };
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function chip(status) {
+    return '<span class="chip s-' + esc(status.key) + '">' + esc(status.label) + '</span>';
+  }
+
+  function row(r) {
+    var note = r.note
+      ? '<details class="note"><summary>处理记录</summary><p>' + esc(r.note) + '</p></details>'
+      : '';
+    var text = ['#' + r.id, r.id, r.time, r.kind, r.summary, r.status.label].join(' ').toLowerCase();
+    return '<tr data-status="' + esc(r.status.key) + '" data-text="' + esc(text) + '">' +
+      '<td class="c-id">' + esc(r.id) + '</td>' +
+      (r.showTime ? '<td class="c-time">' + esc(r.time || '') + '</td>' : '') +
+      (r.showKind ? '<td class="c-kind">' + esc(r.kind || '') + '</td>' : '') +
+      '<td class="c-summary"><span class="sum">' + esc(r.summary || '') + '</span>' + note + '</td>' +
+      '<td class="c-status">' + chip(r.status) + '</td>' +
+      '</tr>';
+  }
+
+  function group(g) {
+    var showTime = g.rows.some(function (r) { return r.time; });
+    var showKind = g.rows.some(function (r) { return r.kind; });
+    var head = '<th>#</th>' + (showTime ? '<th>时间</th>' : '') + (showKind ? '<th>类别</th>' : '') + '<th>摘要</th><th>状态</th>';
+    var body = g.rows.map(function (r) {
+      return row({ id: r.id, time: r.time, kind: r.kind, summary: r.summary, status: r.status, note: r.note, showTime: showTime, showKind: showKind });
+    }).join('');
+    return '<section class="group"><h3>' + esc(g.section) + ' <span class="count">' + g.rows.length + '</span></h3>' +
+      '<table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></section>';
+  }
+
+  function sourceCard(s) {
+    var bars = ORDER.filter(function (key) { return s.counts[key] > 0; }).map(function (key) {
+      return '<span class="stat s-' + key + '"><b>' + s.counts[key] + '</b>' + LABEL[key] + '</span>';
+    }).join('');
+    var game = s.id === 'framework' ? 'bgx' : 'seasons';
+    var label = game === 'bgx' ? '报告 BGX 问题' : '报告四季问题';
+    var groups = s.missing
+      ? '<p class="loading">台账文件暂时读不到（' + esc(s.id) + '）。</p>'
+      : s.groups.map(group).join('');
+    return '<section class="card" id="src-' + esc(s.id) + '">' +
+      '<header class="card-head"><div><h2>' + esc(s.title) + '</h2><p class="sub">' + esc(s.subtitle) + '</p></div>' +
+      '<div class="head-right"><div class="stats">' + bars +
+      '<span class="stat total"><b>' + s.total + '</b>合计</span></div>' +
+      '<button type="button" class="report-btn" data-game="' + game + '">' + label + '</button></div></header>' +
+      groups + '</section>';
+  }
+
+  function apply() {
+    var rows = document.querySelectorAll('tr[data-status]');
+    for (var i = 0; i < rows.length; i++) {
+      var node = rows[i];
+      var matchStatus = state.filter === 'all' || node.getAttribute('data-status') === state.filter;
+      var matchText = !state.query || (node.getAttribute('data-text') || '').indexOf(state.query) >= 0;
+      node.classList.toggle('hidden', !(matchStatus && matchText));
+    }
+  }
+
+  function render(data) {
+    var t = data.totals;
+    document.getElementById('lead').innerHTML =
+      '这是两份 bug 台账的公开视图，数据由 BGX 后端实时解析：<b>' + data.total + '</b> 条记录，完成 ' + t.done +
+      ' · 部分 ' + t.partial + ' · 未处理 ' + t.todo + (t.rejected ? ' · 已拒/搁置 ' + t.rejected : '') + '。';
+    document.getElementById('nav').innerHTML = data.sources.map(function (s) {
+      return '<a href="#src-' + esc(s.id) + '">' + esc(s.title) + ' <b>' + s.total + '</b></a>';
+    }).join('');
+    document.getElementById('sources').innerHTML = data.sources.map(sourceCard).join('');
+    apply();
+  }
+
+  function fail(err) {
+    document.getElementById('sources').innerHTML = '<p class="loading">读取台账失败：' + esc(err && err.message ? err.message : err) + '</p>';
+  }
+
+  fetch(base + 'api/progress', { headers: { accept: 'application/json' } })
+    .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+    .then(render)
+    .catch(fail);
+
+  document.getElementById('q').addEventListener('input', function (event) {
+    state.query = String(event.target.value || '').trim().toLowerCase().replace(/^#/, '');
+    apply();
+  });
+  document.getElementById('filters').addEventListener('click', function (event) {
+    var button = event.target.closest('button[data-f]');
+    if (!button) return;
+    state.filter = button.getAttribute('data-f');
+    var all = document.querySelectorAll('#filters button');
+    for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i] === button);
+    apply();
+  });
+
+  // ---- 报告问题 ----
+  var dialog = document.getElementById('report');
+  var form = document.getElementById('report-form');
+  var statusEl = document.getElementById('report-status');
+  var sendBtn = document.getElementById('report-send');
+  var currentGame = 'bgx';
+
+  function openReport(game) {
+    currentGame = game || 'bgx';
+    document.getElementById('report-title').textContent = '报告「' + (currentGame === 'bgx' ? 'BGX 框架' : '四季物语') + '」问题';
+    statusEl.textContent = '';
+    statusEl.className = 'report-status';
+    form.reset();
+    if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
+  }
+  function closeReport() {
+    if (dialog.close) dialog.close(); else dialog.removeAttribute('open');
+  }
+
+  document.getElementById('sources').addEventListener('click', function (event) {
+    var button = event.target.closest('.report-btn');
+    if (button) openReport(button.getAttribute('data-game'));
+  });
+  document.getElementById('report-cancel').addEventListener('click', closeReport);
+  dialog.addEventListener('click', function (event) { if (event.target === dialog) closeReport(); });
+  document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && dialog.open) closeReport(); });
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var message = form.elements.message.value.trim();
+    if (!message) { statusEl.textContent = '请先写一下发生了什么。'; statusEl.className = 'report-status err'; return; }
+    sendBtn.disabled = true;
+    statusEl.textContent = '提交中…'; statusEl.className = 'report-status info';
+    var body = { gameId: currentGame, category: form.elements.category.value, message: message };
+    var contact = form.elements.contact.value.trim();
+    if (contact) body.contact = contact;
+    fetch(base + 'api/feedback', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
+        statusEl.textContent = '收到，谢谢！';
+        statusEl.className = 'report-status ok';
+        form.reset();
+        setTimeout(closeReport, 1400);
+      });
+    }).catch(function (err) {
+      statusEl.textContent = err.message || '提交失败，请稍后再试。';
+      statusEl.className = 'report-status err';
+    }).finally(function () { sendBtn.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>

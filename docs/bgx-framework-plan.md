@@ -35,7 +35,7 @@
 - [ ] **B7 房间退出/解散按钮（#44）**：房主「解散」复用已有 `POST /api/matches/:id/abort`（仅房主）；非房主「退出」需要新增 `POST /api/matches/:id/leave`（离开但不结束房间，`matches.ts` + 协议 + 房间页按钮 + 二次确认）。
       · 2026-12-03 06:03 发现：`matches.ts:338 abortMatch` 目前 `status !== 'active'` 直接 409 `match_not_active`，**等待中的房间不能 abort**（线上自检房只能靠 24h `deleteStaleMatches` 或直接改库清掉）。B7 做房主解散时必须让 abort 接受 `waiting`（事件/状态机一并考虑），否则「解散」在等待页仍不可用。
 - [x] **B8 公开进度页**（2026-12-03 08:45 完成，用户要求）：把两份 bug 台账渲染成公开静态页 `/bgx/progress/`，不改现有主页与游戏页。
-      · 实现：`scripts/build-progress-page.mjs`（零依赖，Node 内置模块）解析 `docs/bgx-feedback-triage.md` 与 `bgx_seasons/docs/games/seasons-feedback-triage.md` 的 markdown 表格 → 单文件 HTML（内联 CSS/JS，深色主题，状态色块、搜索、按状态过滤、手机卡片式布局）。
+      · 实现（2026-12-03 改为实时供数）：`apps/server/src/progress.ts` 解析 `docs/bgx-feedback-triage.md` 与 `bgx_seasons/docs/games/seasons-feedback-triage.md`，由 `GET /api/progress` 返回 JSON（`cache-control: public, max-age=60`）；前端是静态壳 `apps/web/public/progress/index.html`，打开时 `fetch` 后端渲染（深色主题、状态色块、搜索、按状态过滤、手机卡片式布局、`noindex`）。**不再需要 cron 或生成脚本**。
       · 更新：cron `*/10 * * * *` 重建 `/var/www/bgx/progress/index.html`（原子替换）；`deploy-local.sh` 的 web rsync 加 `--exclude 'progress/'` 并在部署末尾重建一次。
       · 隐私：只渲染台账里的摘要与状态，不含玩家联系方式；页面 `noindex`；台账文件是唯一输入，脚本不读数据库、不联网。
       · 验收：`https://thinktwice.top/bgx/progress/` 200；首屏显示「81 条记录，完成 62 · 部分 9 · 未处理 9 · 已拒/搁置 1」；桌面/手机 Playwright 截图各一张，无 pageerror。

@@ -1,0 +1,93 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { buildProgress } from './progress.js';
+
+const FRAMEWORK_MD = `# BGX 框架反馈台账
+
+| # | 时间 | 类别 | 摘要 | 归属 | 状态 | 处理记录 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 42 | 12-02 10:52 | 有问题 | 大厅反馈框无法保持焦点 | 框架 | 已修复 | 根因：轮询重渲染 |
+| 43 | 12-02 10:54 | 有问题 | 等待页绿方块应隐藏 | 框架 | 待处理 | |
+| 44 | 12-02 10:54 | 有问题 | 缺少退出/解散按钮 | 框架 | 已拒（暂不做） | |
+`;
+
+const SEASONS_MD = `# 四季物语反馈台账
+
+## 当前条目（玩家反馈）
+
+| # | 时间 | 类别 | 摘要 | 状态 | 处理记录 |
+| --- | --- | --- | --- | --- | --- |
+| 20 | 2026-12-01 11:03 | 建议 | 卡池标签写「官方卡组」 | 完成 | |
+| 21 | 2026-12-01 11:07 | 建议 | 加聊天框 | 转框架班 | 见 TO_DS §6 |
+| 22 | 2026-12-01 12:08 | 有问题 | 当前玩家也要提示 | 部分完成 | 桌面已改，手机未改 |
+
+## 自查条目
+
+| # | 时间 | 类别 | 摘要 | 状态 | 处理记录 |
+| --- | --- | --- | --- | --- | --- |
+| A1 | 2026-12-01 23:06 | 自查 | 手机牌桌季节轮压字 | 修复中 | |
+
+## 其他验收与历史建议
+
+| # | 状态 | 处理记录 |
+| --- | --- | --- |
+| H01 | 部分 | 混合搭配 |
+| H02 | 完成 | |
+`;
+
+describe('buildProgress', () => {
+  let dir: string;
+  let oldFramework: string | undefined;
+  let oldSeasons: string | undefined;
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), 'bgx-progress-'));
+    writeFileSync(path.join(dir, 'framework.md'), FRAMEWORK_MD);
+    writeFileSync(path.join(dir, 'seasons.md'), SEASONS_MD);
+    oldFramework = process.env.PROGRESS_FRAMEWORK_TRIAGE;
+    oldSeasons = process.env.PROGRESS_SEASONS_TRIAGE;
+    process.env.PROGRESS_FRAMEWORK_TRIAGE = path.join(dir, 'framework.md');
+    process.env.PROGRESS_SEASONS_TRIAGE = path.join(dir, 'seasons.md');
+  });
+
+  afterEach(() => {
+    if (oldFramework === undefined) delete process.env.PROGRESS_FRAMEWORK_TRIAGE;
+    else process.env.PROGRESS_FRAMEWORK_TRIAGE = oldFramework;
+    if (oldSeasons === undefined) delete process.env.PROGRESS_SEASONS_TRIAGE;
+    else process.env.PROGRESS_SEASONS_TRIAGE = oldSeasons;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('parses both ledgers, folds the Chinese status text into stable keys', () => {
+    const data = buildProgress();
+    expect(data.total).toBe(9);
+    expect(data.totals).toMatchObject({ done: 3, partial: 3, todo: 1, rejected: 1, moved: 1 });
+
+    const framework = data.sources[0]!;
+    expect(framework.id).toBe('framework');
+    expect(framework.missing).toBe(false);
+    const frameworkRows = framework.groups[0]!.rows;
+    expect(frameworkRows.map((row) => row.id)).toEqual(['42', '43', '44']);
+    expect(frameworkRows[0]!.status.key).toBe('done');
+    expect(frameworkRows[1]!.status.key).toBe('todo');
+    expect(frameworkRows[2]!.status.key).toBe('rejected');
+    expect(frameworkRows[0]!.note).toContain('轮询重渲染');
+
+    const seasons = data.sources[1]!;
+    expect(seasons.missing).toBe(false);
+    expect(seasons.groups.map((group) => group.section)).toEqual(['玩家反馈', '自查条目', '验收与历史建议']);
+    expect(seasons.groups[2]!.rows.map((row) => row.id)).toEqual(['H01', 'H02']);
+    expect(seasons.groups[1]!.rows[0]!.status.key).toBe('partial');
+  });
+
+  it('marks a source as missing instead of throwing when the file is gone', () => {
+    process.env.PROGRESS_FRAMEWORK_TRIAGE = path.join(dir, 'nope.md');
+    const data = buildProgress();
+    expect(data.sources[0]!.missing).toBe(true);
+    expect(data.sources[0]!.total).toBe(0);
+    expect(data.sources[1]!.missing).toBe(false);
+    expect(data.total).toBe(6);
+  });
+});
