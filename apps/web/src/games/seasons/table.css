@@ -238,3 +238,7 @@ body.bgx-fullbleed .match-topbar a { color: #315a48; }
   .ss-die { width: 48px; height: 48px; flex-basis: 48px; }
   .ss-identity { min-height: 186px; }
 }
+
+/* 反馈 #81：邪术望远镜「按牌堆顺序点选」时，卡图曾撑满整块区域 */
+.ss-order-slot { width: 104px; }
+.ss-order-slot > .ss-card-wrap { width: 100%; }

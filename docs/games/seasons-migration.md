@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌已整合上线**（2026-12-02 23:25 部署，2026-12-03 04:02 修复 #69 后再部署；`bgx.service` active；**1291 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-03 23:31 修 #86 并部署（入口 `index-Cs1LMF6g.js`）：时光之靴弹窗改成「后退 1/2/3」「前进 1/2/3」六个按钮，两个方向各三档（引擎本来就支持 ±1–3，问题在前端只能表达「后退 1」）。下一项建议前端一轮：#81 望远镜选牌框卡图过大、#82 特权与先手标记重合、#84/#85 选骰提示、#93/#95 座位号；T8.5/T8.6 需框架班 |
+| 当前任务 | 2026-12-03 23:43 前端一批完成并部署（入口见 TO_GPT §37）：#81 望远镜选牌框、#82 先手标记不再压特权、#84/#85 选骰提示、#93/#95 座位号。下一项：§9 里 T8.5/T8.6 需框架班；前端可做 #80（背景放大，未复现）与 #21 聊天抽屉（框架边界） |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
 | 最后更新 | 2026-12-03 23:12 |
@@ -210,11 +210,11 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T7.12 反馈 #72（2026-12-03 23:04:57 部署）：已激活的齿轮牌当回合离场（回手/弃牌/牺牲）后再进场，不得再次激活——按 BGA 规格（激活标记存于牌行 `card_type_arg`，回合切换才清 0），`engine.ts` 的 `cardLeavingPlay` 不再删该牌 `activatedThisTurn` 记录；新增 rules-audit 回归（赛琳娜的法典回手光明之树再打出 → `already_activated`）。1331 tests；入口 `index-C2YaCLzO.js`
 - [x] T9.1 反馈 #79（2026-12-03 23:25 部署）：徽章 2 的「晶化 +1」与「伊欧的藏宝袋」的常驻 +1 统一走 `rules/state.ts` 的 `crystalBonus(player)`（= `transmutationBonus` + `transmuteBonus`），并替换五处入口：`engine.ts` 的 `transmute` / `transmuteBatch` / 生命药剂 `resolveElementMulti` / 远古药剂 `pay_energy_reward`、`cards/activation-handlers.ts` 的 `balance_of_ishtar`。新增 3 条测试（徽章叠加对生命药剂、藏宝袋+徽章叠加、徽章对伊斯塔的天秤）。1334 tests
 - [ ] T9.2 反馈 #80：每操作一步背景图放大一格（待确认；#92 反馈者自称无法复现，不据此关闭）
-- [ ] T9.3 反馈 #81：邪术望远镜「依次选择牌堆顶顺序」弹窗卡图过大（前端）
-- [ ] T9.4 反馈 #82：特权标记与先手标记重合，先手标记换位置（前端）
-- [ ] T9.5 反馈 #84/#85：轮到本人选骰显示「到你选择季节骰子」，对手选骰显示「等待对手选择骰子」（前端）
+- [x] T9.3 反馈 #81（2026-12-03 23:43 部署）：`table.css` 的 `.ss-choice-cards > .ss-card-wrap{width:75px}` 管不到被 `.ss-order-slot` 包裹的卡 → 卡图按 293px 固有宽度撑满；加 `.ss-order-slot{width:104px}` 与 `.ss-order-slot > .ss-card-wrap{width:100%}`，线上实测三张卡均为 104px
+- [x] T9.4 反馈 #82（2026-12-03 23:43 部署）：`.ss-first-player` 原本绝对定位在身份卡左下（压住 `.ss-badge-grid` 徽章特权格），改为名字前的行内小图（20px、`vertical-align:-4px`）
+- [x] T9.5 反馈 #84/#85（2026-12-03 23:43 部署）：`index.tsx` 加 `isDicePicking()`，headline 输出两句，statusLine 输出「座位 N 选骰」，playerBadge 输出「选骰中」；因四季是 fullBleed（框架 headline 不渲染），`Panel.tsx` 的 `.ss-table-status` 横幅同步显示，本人高亮。冒烟加断言
 - [x] T9.6 反馈 #86（2026-12-03 23:31 部署）：引擎 `resolveMonthAdvance` 本就接受 `steps 1–3` 与两个方向，问题在 `ChoiceModal.tsx` 的 `month_advance` 分支——一组「1/2/3 格」选择器 + 一个「后退 {steps}」按钮，玩家只看到「后退 1」。改为两行六键（后退 1/2/3、前进 1/2/3，各带 `aria-label`），删掉不再需要的 `steps` state；`styles.css` 加 `.ss-month-move*`。新增引擎测试（月 6 → 后退 2 = 4 → 前进 3 = 7）与渲染冒烟断言（六个 aria-label 必须在）
-- [ ] T9.7 反馈 #93/#95（并 #36）：每位玩家显示固定座位号 1/2/3（前端）
+- [x] T9.7 反馈 #93/#95（并 #36）（2026-12-03 23:43 部署）：`PlayerIdentity` 新增 `seat`，头像右下角 `.ss-seat-no` 圆章（`aria-label="座位 N"`），名字 `title` 带座位号；冒烟断言每位玩家必须含 `ss-seat-no`
 - [ ] T9.8 反馈 #94：多人局允许一人认输、其余继续（引擎 + 入口；与 #37 相关）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.6 **需框架班**：反馈 #87 增加「暂离」状态（他人可见「xx 暂时离开」，任意操作解除），或并入聊天快捷用语
@@ -819,3 +819,11 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **验证**：`rework.test.ts` 新增「时光之靴：后退也能选 2/3 格」（月 6 后退 2 → 4，再召唤一张前进 3 → 7）——**1335 tests**；`seasons-render-smoke.mjs` 新增 #86 断言（六个 `aria-label` 必须出现在渲染结果里）——1938 次渲染；web build 通过。
 - **部署**：`deploy-local.sh` 23:31:29 完成，入口 `index-Cs1LMF6g.js`，`/healthz` OK。
 - **下次从哪继续**：前端一轮（#81/#82/#84/#85/#93/#95），其中 #84/#85 与刚刚这个弹窗同一个 `ChoiceModal`/`Panel` 区域，适合一起改。
+
+### 2026-12-03 23:43 · T9.7 前端一批（#81 / #82 / #84 / #85 / #93 / #95）
+- **#81 邪术望远镜选牌框卡图巨大**：`apps/web/src/games/seasons/table.css` 里只有 `.ss-choice-cards > .ss-card-wrap { width: 75px }`，而顺序选择把卡包在 `.ss-order-slot` 里，层级不再是直接子元素 → `.ss-card-wrap{width:100%}` 按图片固有宽度撑到 293px。修法：`.ss-order-slot { width: 104px }` + `.ss-order-slot > .ss-card-wrap { width: 100% }`；线上实测三张卡渲染宽度 104px。
+- **#82 特权与先手标记重合**：`.ss-first-player` 原本绝对定位在身份卡左下（`left:10px;bottom:10px`），正好压在徽章格（`.ss-badge-grid`）上。改成名字前的行内小图（20px、`vertical-align:-4px`），并保留 `alt/title="本轮一号位玩家"`。
+- **#84/#85 选骰提示**：`apps/web/src/games/seasons/index.tsx` 加 `isDicePicking(game)`（`phase==='play' && turnOwner===null && currentPicker!==null`），`headline()` 返回「到你选择季节骰子」/「等待对手选择季节骰子」；`statusLine()` 改成「座位 N 选骰」；`playerBadge()` 加「选骰中」。因为四季是 `fullBleed`、框架的 headline 不渲染，真正玩家看到的是 `Panel.tsx` 的 `.ss-table-status` 横幅，那里同样加了这两句（本人用 `ss-my-turn-banner` 高亮）。
+- **#93/#95 座位号**：`Panel.tsx` 的 `PlayerIdentity` 新增 `seat` 属性，头像右下角渲染 `.ss-seat-no` 圆章（10px 数字、`aria-label="座位 N"`、`title` 同），名字的 `title` 也带上座位号；`score-controls.css` 补样式。
+- **验证**：`seasons-render-smoke.mjs` 新增两组断言——选骰阶段 `headline` 必须是那两句、牌桌 HTML 必须出现「到你选择季节骰子」；每位玩家渲染必须含 `ss-seat-no`。1938 次渲染通过。线上用真实对局驱动到选骰阶段（两个游客，轮抽 18 次 + 双方组牌）：本人看到「到你选择季节骰子」，对手看到「等待 座位 1 选择季节骰子」，座位章 `1/2`、先手标记 1 个，桌面与 390 宽均无 pageerror。
+- **部署**：23:40:52 与 23:42:03 两次 `deploy-local.sh`；测试房 `ffwkjHf_` 等 6 个已用 SQL 标成 aborted 清理。

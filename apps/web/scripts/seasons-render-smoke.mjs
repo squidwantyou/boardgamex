@@ -189,9 +189,10 @@ try {
     if (state.pendingChoice) pendingSeen.add(state.pendingChoice.kind);
     for (const seat of [0, 1, null]) {
       const view = makeView(state, seat);
+      let html = '';
       try {
         const started = performance.now();
-        const html = renderToStaticMarkup(
+        html = renderToStaticMarkup(
           createElement(Panel, {
             view,
             mySeat: seat,
@@ -229,6 +230,29 @@ try {
       ];
       if (text.some((entry) => typeof entry !== 'string' || entry.includes('undefined'))) {
         throw new Error(`文案异常（${where}，座位 ${seat === null ? '观战' : seat}）：${JSON.stringify(text)}`);
+      }
+      // 反馈 #84/#85：选骰阶段必须说清「到你选」还是「等对手选」
+      if (state.phase === 'play' && state.turnOwner === null && state.currentPicker !== null) {
+        const picker = state.currentPicker;
+        const mine = plugin.headline(view, picker);
+        if (mine !== '到你选择季节骰子') {
+          throw new Error(`#84 选骰提示异常（${where}）：自己是 currentPicker 时得到「${mine}」`);
+        }
+        const other = (picker + 1) % state.players.length;
+        const theirs = plugin.headline(view, other);
+        if (theirs !== '等待对手选择季节骰子') {
+          throw new Error(`#85 选骰提示异常（${where}）：对手选骰时得到「${theirs}」`);
+        }
+        if (seat === picker && !html.includes('到你选择季节骰子')) {
+          throw new Error(`#84 牌桌顶部缺少「到你选择季节骰子」（${where}）`);
+        }
+        if (seat === other && !html.includes('选择季节骰子')) {
+          throw new Error(`#85 牌桌顶部缺少等待提示（${where}）`);
+        }
+      }
+      // 反馈 #93/#95：每位玩家要有座位号
+      if (seat !== null && !html.includes('ss-seat-no')) {
+        throw new Error(`#93/#95 玩家面板缺少座位号（${where}）`);
       }
     }
   };

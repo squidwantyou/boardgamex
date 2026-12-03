@@ -176,6 +176,7 @@ function PlayerIdentity({
   reserveOnly,
   finalScore,
   isFirst,
+  seat,
 }: {
   player: SeasonsPlayerView;
   name: string;
@@ -192,6 +193,7 @@ function PlayerIdentity({
   reserveOnly: boolean;
   finalScore?: SeasonsPlayerScore;
   isFirst: boolean;
+  seat: number;
 }) {
   const [library, setLibrary] = useState<2 | 3 | null>(null);
   const used = Math.min(MAX_BADGES, player.badgesUsed);
@@ -218,7 +220,10 @@ function PlayerIdentity({
         <img src={markerArt('score-card')} alt="" /><b>{cardPoints}</b>
       </span>
       <span className="ss-avatar" aria-hidden>{name.slice(0, 1)}</span>
-      <b className="ss-identity-name" title={name}>{name}</b>
+      <span className="ss-seat-no" title={`座位 ${seat + 1}`} aria-label={`座位 ${seat + 1}`}>{seat + 1}</span>
+      <b className="ss-identity-name" title={`座位 ${seat + 1} · ${name}`}>
+          {name}
+      </b>
       <span className="ss-identity-dice" aria-label={`${name} 已选择的季节骰`}>
         {selectedDice.map((die) => {
           const art = dieArt(die.letter, die.id, die.face);
@@ -967,7 +972,13 @@ function SeasonsTable({ view, mySeat, disabled, onAction, replaying, replayContr
                   className="ss-op-action" onClick={() => setFinalScores(true)}>终局结算</button>}
                 <span>牌堆 {game.deckCount}</span>
                 <span>弃牌 {game.discardCount}</span>
-                {game.myTurn ? (
+                {game.phase === 'play' && game.turnOwner === null && game.currentPicker !== null ? (
+                  <strong className={`ss-wait-banner${canPickDie ? ' ss-my-turn-banner' : ''}`}>
+                    {canPickDie
+                      ? '到你选择季节骰子'
+                      : `等待 ${seatLabel(game.currentPicker)} 选择季节骰子`}
+                  </strong>
+                ) : game.myTurn ? (
                   <strong className="ss-wait-banner ss-my-turn-banner">
                     {game.pendingChoice
                       ? '轮到你 · 请完成选择'
@@ -1205,6 +1216,7 @@ function SeasonsTable({ view, mySeat, disabled, onAction, replaying, replayContr
                   name={playerName(view, player.seat)}
                   isMe={player.seat === mySeat}
                   isFirst={game.startPlayer === player.seat}
+                  seat={player.seat}
                    canAct={player.seat === mySeat && canPlay}
                     drawUpgrade={player.seat === mySeat && game.pendingChoice?.key === 'die_draw_bonus' && isMyPendingChoice &&
                       game.dice.some((die) => die.pickedBy === mySeat && die.rewards.card)}

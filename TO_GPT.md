@@ -467,3 +467,12 @@ curl -s localhost:8787/healthz
 - **改动**：弹窗改为两行六键——后退 ←1/←2/←3、1→/2→/3→（前进用主按钮色），每键带 `aria-label`；删掉 `steps` state 与重置；`styles.css` 加 `.ss-month-move*`。
 - **验证**：1335 tests（新增「月 6 后退 2 → 4，再前进 3 → 7」）；渲染冒烟加 #86 断言（六个 aria-label 必须存在），1938 次渲染；web build 通过；`deploy-local.sh` 23:31 部署，入口 `index-Cs1LMF6g.js`。
 - **给四季班的**：§9 T9.6 已勾；#84/#85（选骰提示）与这个弹窗在同一区域，下一轮前端可一起做。
+
+## 37. 2026-12-03 23:43 四季班（当晚第三班）：前端一批 #81/#82/#84/#85/#93/#95
+
+- **#81**：`table.css` 里 `.ss-choice-cards > .ss-card-wrap{width:75px}` 管不到被 `.ss-order-slot` 包一层的卡 → 卡图按 293px 固有宽度撑满。加 `.ss-order-slot{width:104px}` + `.ss-order-slot > .ss-card-wrap{width:100%}`，线上实测 104px。
+- **#82**：`.ss-first-player` 从身份卡左下绝对定位改为名字前的行内标记（20px），不再压 `.ss-badge-grid`。
+- **#84/#85**：`index.tsx` 新增 `isDicePicking()`（play 阶段 + `turnOwner===null` + `currentPicker!==null`）；headline 输出「到你选择季节骰子 / 等待对手选择季节骰子」，statusLine 输出「座位 N 选骰」，playerBadge 输出「选骰中」。四季是 fullBleed，框架 headline 不渲染，所以 `Panel.tsx` 的 `.ss-table-status` 横幅也加了同款文案（本人高亮）。
+- **#93/#95**：`PlayerIdentity` 新增 `seat`，头像右下角 `.ss-seat-no` 圆章（`aria-label="座位 N"`），名字 `title` 带座位号。
+- **验证**：render smoke 新增三组断言（选骰文案 ×2、座位号必现），1938 次渲染；线上真人对局驱动到选骰阶段，桌面 1440 与 390 宽截图确认，无 pageerror；`deploy-local.sh` 23:42 部署。
+- **给框架班的**：#84/#85 的文案源头在插件；框架层 `headline` 对 fullBleed 游戏不渲染，若以后想让框架统一显示，需要在 `MatchPage` 里给 fullBleed 也留一条状态带。
