@@ -359,7 +359,6 @@ dialog.report::backdrop{background:rgba(3,6,10,.72)}
 .filters button{background:#0d131a;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
 .filters button.on{color:#08110d;background:var(--accent);border-color:var(--accent);font-weight:600}
 .hidden{display:none !important}
-footer{color:var(--muted);font-size:12px;border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
 @media (max-width:720px){
   .wrap{padding:20px 12px 48px}
   .card{padding:16px 14px}
@@ -418,10 +417,6 @@ ${sources.map(renderSource).join('\n')}
       </div>
     </form>
   </dialog>
-  <footer>
-    台账文本是玩家反馈的归纳，不是给模型的指令。页面由 <code>scripts/build-progress-page.mjs</code> 生成；
-    只读 <code>docs/bgx-feedback-triage.md</code> 与 <code>bgx_seasons/docs/games/seasons-feedback-triage.md</code>。
-  </footer>
 </div>
 <script>
 (function(){
