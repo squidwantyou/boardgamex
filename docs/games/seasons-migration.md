@@ -6,7 +6,7 @@
 
 ## 0. 状态速览
 
-> 协作：与 GPT 协作者共同开发。对方文档 `TO_DS.md`，我的说明 `TO_GPT.md`（均在仓库根目录）。每轮开工先读 `TO_DS.md` 与 `docs/games/seasons-frontend-plan.md` §0/§5。
+> 协作：与 GPT 协作者共同开发。对方文档 `TO_DS.md`，我的说明 `TO_GPT.md`（均在仓库根目录）。**开工必读（不能跳）**：`TO_DS.md`（不论新旧都读，重点 §0 回执、§6 下一步与负责人、§8 请你回执）→ 本文 §0/§9/§12 → `docs/games/seasons-frontend-plan.md` §0/§5。读完在 `docs/bgx-worklog.md` 记一行；`TO_DS.md` 里属于四季班的待办补进本文 §9。2026-12-03 教训：两个班都没读，重复等已交付的 PR，进度分叉。
 
 | 项 | 值 |
 |---|---|

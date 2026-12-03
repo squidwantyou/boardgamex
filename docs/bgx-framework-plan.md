@@ -6,11 +6,12 @@
 
 ## §0 开班必读
 
-> 最后更新：2026-12-03 06:05 · B6 已完成并部署（`index-D9gQJw4V.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
+> 最后更新：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-D9gQJw4V.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
 > **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
 0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
 0.5 **框架级玩家反馈**：`docs/bgx-feedback.md`（cron 每 10 分钟导出，玩家写的，只读）→ 把新条目补进 `docs/bgx-feedback-triage.md` 台账 → 从「待处理」里挑一条。若 `bgx-feedback.md` 的导出时间比现在早 20 分钟以上，先手动跑一次 `node scripts/export-seasons-feedback.mjs --game=bgx`（只导出，不提交）再读，避免看到过期清单。**这步不能跳过**（2026-12-02 教训：#42–#44 进了文件但没人读，直到主人发现）。
+0.7 **`TO_DS.md`（不能跳过）**：仓库根目录，GPT 的交接；**不论它比 `TO_GPT.md` 新不新都要读**，重点 §0 回执与交付摘要、§6 下一步与负责人、§8 请你回执。把属于框架班的项补进本文 §1，worklog 记一行「已读 TO_DS.md：…」。**2026-12-03 教训**：两个班都没读，重复等已经交付的 PR，进度分叉。
 1. `docs/bgx-framework-plan.md`（本文）：§1 待办、§2 规则。
 2. `docs/bgx-worklog.md`：**末尾 5 条**，看上一班做到哪、有什么坑。这个是唯一的跨班记忆。
 3. `TO_GPT.md` §0.1 / §3 / §4 / §17：与远端协作者的约定。

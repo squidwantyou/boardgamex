@@ -11,6 +11,8 @@
 | **框架改进班**（`schedule-4af54630`） | 06:00 | BGX 框架：大厅、房间、用户、聊天、反馈管线、观战、部署、工程化、架构文档 | `apps/server/src/*.ts`、`apps/server/src/games/{loader,registry,types}.ts`、`apps/web/src/{pages,components,lib,hooks}/*`、`apps/web/src/styles.css`、`packages/protocol/src/index.ts`、`scripts/`、`docs/architecture/`、`docs/bgx-*` |
 | **bgx_seasons 游戏推进班**（`schedule-93e1ea80`） | 23:00 / 04:00 | 只改四季物语这个**游戏插件**：规则、卡表、裁定、牌桌 UI、游戏内反馈处理 | `apps/server/src/games/seasons/**`、`apps/web/src/games/seasons/**`、`packages/protocol/src/games/seasons*.ts`、`docs/games/seasons-*` |
 
+**开工必读顺序（两个班相同，不能跳）**：本文件 §0/§7 → 本班计划文档（`docs/bgx-framework-plan.md` 或 `docs/games/seasons-migration.md`）→ `docs/bgx-worklog.md` 末尾几条 → `TO_GPT.md` → **仓库根 `TO_DS.md`（GPT 的交接，随时可能更新，不论新旧都必须读）**。读完在 `docs/bgx-worklog.md` 记一行「已读 TO_DS.md：结论/待办摘要」；`TO_DS.md` §6「下一步与负责人」里属于本班的条目要补进本班计划文档。**2026-12-03 教训**：两个班都没读 `TO_DS.md`，重复等一个已经交付的 PR，进度分叉。
+
 **为什么分开**：框架以后会有更多游戏（新游戏 = 新插件目录，不改框架）。框架班改的是「所有游戏共用的那层」，季节班改的是「一个插件内部」。两边同时改同一个文件最容易冲突——所以默认互不越界。
 
 ## §1 顶层
