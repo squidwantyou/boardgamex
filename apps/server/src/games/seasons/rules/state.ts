@@ -98,6 +98,16 @@ export function transmutationBonus(player: SeasonsPlayerState): number {
       amount + (ability.kind === 'transmute_bonus' ? ability.amount ?? 0 : 0), 0)), 0);
 }
 
+/**
+ * 每枚晶化元素额外获得的水晶数：伊欧的藏宝袋（常驻 `transmute_bonus`）
+ * 加上徽章 2 本行动轮的 `transmuteBonus`（可叠加）。
+ * 反馈 #79：徽章的 +1 要对所有晶化方式生效（常规晶化、天平、生命药剂、远古药剂…），
+ * 所以这些入口统一走这一个函数，不要各自只算其中一半。
+ */
+export function crystalBonus(player: SeasonsPlayerState): number {
+  return transmutationBonus(player) + player.transmuteBonus;
+}
+
 export function printedCardType(player: SeasonsPlayerState, card: CardRef): string | undefined {
   return cardById(player.cardMarks?.[card.u]?.ravenOriginalId ?? card.i)?.type;
 }

@@ -7,7 +7,7 @@ import {
 import type { CardRef } from '@bgx/protocol/games/seasons';
 import type { CardInstance, SeasonsPlayerState, SeasonsState } from '../engine.js';
 import { abilityAmount } from '../rules/play.js';
-import { activeShields, actualReserveCount, crystalGainText, crystalsAfterGain, drawToHand, gainCrystals, patchPlayer, printedCardType, pushLog, seatName, transmutationBonus, winterStaffActive } from '../rules/state.js';
+import { activeShields, actualReserveCount, crystalBonus, crystalGainText, crystalsAfterGain, drawToHand, gainCrystals, patchPlayer, printedCardType, pushLog, seatName, winterStaffActive } from '../rules/state.js';
 import { cardById } from './registry.js';
 
 export interface ActivationRequest {
@@ -319,7 +319,7 @@ export const ACTIVATION_HANDLERS: Readonly<Record<string, ActivationHandler>> = 
     },
     resolve: (context) => {
       return gainCrystals(context.state, context.seat,
-        9 + 3 * transmutationBonus(context.state.players[context.seat]!), context.def.nameZh);
+        9 + 3 * crystalBonus(context.state.players[context.seat]!), context.def.nameZh);
     },
   },
 

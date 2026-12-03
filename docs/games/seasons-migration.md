@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌已整合上线**（2026-12-02 23:25 部署，2026-12-03 04:02 修复 #69 后再部署；`bgx.service` active；**1291 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-03 23:04 修 #72 并部署（入口 `index-C2YaCLzO.js`）：BGA 规格下激活标记跟牌走，离场回手/弃牌后再进场仍算已激活（T7.12）。已清空 inbox：DB 13 条 seasons 新反馈 #77–#95 全部按原 id 入台账。下一项从 §9 的 T9.x 里挑：T9.1（#79 晶化 +1 覆盖所有晶化方式）与 T9.6（#86 时光之靴后退 2/3）可复现、范围小；#81/#82/#84/#85/#93/#95 为前端，T8.5/T8.6 需框架班。`#13/#30/#62/#64/#66` 按用户要求关闭、不重开；`#47` 已按用户裁定实现。反馈管线已在 T8.3 切到 Seasons main（cron 带 `SEASONS_REPO`，宿主不再生成副本） |
+| 当前任务 | 2026-12-03 23:25 修 #79 并部署（服务端改动，入口仍是 `index-C2YaCLzO.js`）：把「每枚晶化元素额外 +N 水晶」统一成 `crystalBonus()` = 伊欧的藏宝袋（`transmutationBonus`）+ 徽章 2（`transmuteBonus`），常规晶化 / 批量晶化 / 生命药剂 / 伊斯塔的天秤 / 远古药剂五处入口全部改为调它（T9.1）。下一项建议 T9.6（#86 时光之靴后退 2/3，引擎+前端）；#81/#82/#84/#85/#93/#95 为前端可集中一轮；T8.5/T8.6 需框架班。`#13/#30/#62/#64/#66` 按用户要求关闭、不重开；`#47` 已按用户裁定实现 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
 | 最后更新 | 2026-12-03 23:12 |
@@ -208,7 +208,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T7.10 整合 GPT 交付 `7bb2333`（94 卡，2026-12-02 23:25 部署）：插件 server/web、协议 6 文件、`cards-approved`/`cards-approved-full` 94×2 素材、新增 5 个测试文件；`@bgx/web` 加 `lucide-react@0.468.0`（交付 UI 依赖；框架文件一律保留宿主版，未整仓覆盖）。验证：protocol build → **15 文件 / 1291 tests**、web build（入口 `index-DWIk0Uzf.js` / `index-DBkai6yx.css`）、smoke 1889 次（均值 3.865ms）、截图 `apps/web/shots/202612022325/`（8 张，peak 533MB）；`deploy-local.sh` 23:25:54 完成、healthz OK、`/api/games` seasons order 0
 - [x] T7.11 反馈 #69（2026-12-03 04:02 部署）：长颈阿姆萨格「收回」候选只列魔法物品——`ChoiceModal.tsx` 的 `multi_player_pick` 在 `purpose === 'return'` 时按 `printedCardType === 'magic_item'` 过滤，神仆不再可点；牺牲分支仍可选任意在场牌，空候选显示提示。SSR 冒烟新增 #69 断言（魔法物品在、神仆不在），1291 tests、1938 次渲染；入口 `index-BeiF3jmw.js`
 - [x] T7.12 反馈 #72（2026-12-03 23:04:57 部署）：已激活的齿轮牌当回合离场（回手/弃牌/牺牲）后再进场，不得再次激活——按 BGA 规格（激活标记存于牌行 `card_type_arg`，回合切换才清 0），`engine.ts` 的 `cardLeavingPlay` 不再删该牌 `activatedThisTurn` 记录；新增 rules-audit 回归（赛琳娜的法典回手光明之树再打出 → `already_activated`）。1331 tests；入口 `index-C2YaCLzO.js`
-- [ ] T9.1 反馈 #79：徽章「本回合获得晶化权且元素晶化 +1」与「伊欧的藏宝袋」应覆盖天平/生命药剂等所有晶化方式，多次叠加同样（待复现后统一加成入口）
+- [x] T9.1 反馈 #79（2026-12-03 23:25 部署）：徽章 2 的「晶化 +1」与「伊欧的藏宝袋」的常驻 +1 统一走 `rules/state.ts` 的 `crystalBonus(player)`（= `transmutationBonus` + `transmuteBonus`），并替换五处入口：`engine.ts` 的 `transmute` / `transmuteBatch` / 生命药剂 `resolveElementMulti` / 远古药剂 `pay_energy_reward`、`cards/activation-handlers.ts` 的 `balance_of_ishtar`。新增 3 条测试（徽章叠加对生命药剂、藏宝袋+徽章叠加、徽章对伊斯塔的天秤）。1334 tests
 - [ ] T9.2 反馈 #80：每操作一步背景图放大一格（待确认；#92 反馈者自称无法复现，不据此关闭）
 - [ ] T9.3 反馈 #81：邪术望远镜「依次选择牌堆顶顺序」弹窗卡图过大（前端）
 - [ ] T9.4 反馈 #82：特权标记与先手标记重合，先手标记换位置（前端）
@@ -804,5 +804,11 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **验证**：`pnpm --filter @bgx/server test -- --run` → 18 files / **1331 tests**（新增 1）。无前端改动，未跑 build/smoke；无布局改动，未跑截图。
 - **部署**：`deploy-local.sh` 23:04:57 完成，`/healthz` OK、`/api/games` seasons 首位；入口 `index-C2YaCLzO.js` / `index-CmaGxpU0.css`。
 - **台账**：#72 已修复；DB 新反馈 #77–#95 共 13 条已按原 id 入账（#92 为反馈者撤回 #80 的测试请求，记完成；#80 保持待确认）。§9 新增 T9.1–T9.8 与 T8.5/T8.6。
-- **下次从哪继续**：T9.6（#86 时光之靴后退 1–3）与 T9.1（#79 晶化 +1 覆盖天平/生命药剂）可先复现；前端项 #81/#82/#84/#85/#93/#95 可集中一轮做。
+- **下次从哪继续**：T9.6（#86 时光之靴后退 1–3）可先复现；前端项 #81/#82/#84/#85/#93/#95 可集中一轮做。
 - **待确认**：#77（官方→基础卡组）需用户确认命名，且文案在框架文件；#94 多人认输的计分/继续流程需定义。
+
+### 2026-12-03 23:25 · T9.1 反馈 #79：晶化 +1 覆盖所有晶化方式
+- **改动**：新增 `apps/server/src/games/seasons/rules/state.ts` 的 `crystalBonus(player) = transmutationBonus(player) + player.transmuteBonus`；`engine.ts` 的 `transmute`、`transmuteBatch`（原来各自累加 `bonus + me.transmuteBonus`，等价但分散）、生命药剂的 `resolveElementMulti`（原来只算藏宝袋）、远古药剂的 `pay_energy_reward`（同）、`cards/activation-handlers.ts` 的 `balance_of_ishtar`（原来只算藏宝袋）全部改调它。
+- **验证**：`pnpm --filter @bgx/server test` → 18 files / **1334 tests**（新增 3：#79 徽章×2 对生命药剂 = 20×(4+2)、藏宝袋+徽章叠加、徽章×2 对伊斯塔的天秤 = 9+3×2）。无前端改动，未跑 build/smoke/截图。
+- **部署**：`deploy-local.sh` 23:25:20 完成，`/healthz` OK、`/api/games` seasons 首位；纯服务端改动，前端入口不变（`index-C2YaCLzO.js`）。
+- **下次从哪继续**：T9.6（#86 时光之靴后退 2/3，引擎的 `month_advance` 选项 + 前端弹窗）；随后前端一轮 #81/#82/#84/#85/#93/#95。

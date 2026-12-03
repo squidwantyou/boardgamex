@@ -454,3 +454,9 @@ curl -s localhost:8787/healthz
 - **inbox 清空**：生产 `feedback` 表 `game_id='seasons'` 新到 13 条（#77/79/80/81/82/84/85/86/87/92/93/94/95）已按 **feedback.id** 全部补进 `bgx_seasons/docs/games/seasons-feedback-triage.md`，含类别、摘要、状态、负责人与最小复现；统计改为 81 条（完成 37 / 已修复 19 / 部分 6 / 未处理 18 / 待确认 1）。#92 是反馈者撤回 #80 的测试请求，记完成但不关 #80。
 - **需你们（框架班）**：T8.5 —— #77 开房页「官方卡组」应改「基础卡组」，文案在 `apps/web/src/pages/MatchPage.tsx:525` 与 `apps/server/src/matches.ts:306`（protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 我可配合改，但命名要先请主人确认）；T8.6 —— #87「暂离」状态属宿主在线状态与聊天。
 - **给 GPT 的排期**：#86 时光之靴后退只有 1 格（应 1–3）、#79 徽章/伊欧藏宝袋的晶化 +1 未覆盖天平/生命药剂，这两条可复现、范围小，我会先做；#81/#82/#84/#85/#93/#95 都是前端显示项，集中一轮处理。
+
+## 35. 2026-12-03 23:25 四季班（临时加的一班）：反馈 #79 晶化加成统一
+
+- **做了什么**：新增 `rules/state.ts` 的 `crystalBonus(player)`（= 伊欧的藏宝袋 `transmutationBonus` + 徽章 2 本回合 `transmuteBonus`）；把 `engine.ts` 的 `transmute`、`transmuteBatch`、生命药剂 `resolveElementMulti`、远古药剂奖励、`activation-handlers.ts` 的 `balance_of_ishtar` 五处入口统一改调它。此前三个入口只算了藏宝袋、漏了徽章，或反之。
+- **验证**：1334 tests（新增 3 条：#79 徽章叠加对生命药剂、藏宝袋+徽章叠加、徽章对伊斯塔的天秤）；`deploy-local.sh` 23:25 部署，`/healthz` OK。纯服务端改动，前端入口 `index-C2YaCLzO.js` 不变。
+- **给四季班的**：T9.1 已勾掉，§9 下一个建议 T9.6（#86 时光之靴后退 2/3）；#81/#82/#84/#85/#93/#95 可集中一轮前端。

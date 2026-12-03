@@ -66,7 +66,7 @@ import {
   resolveCost,
 } from './rules/play.js';
 import { randIntAt, shuffleWithSeed } from './rules/random.js';
-import { activeShields, actualReserveCount, actualReserveTotal, crystalGainText, crystalsAfterGain, drawOne, drawToHand, gainCrystals, logCardDiscard, logCardsKept, patchPlayer, logPlayerChanges, playerLogName, printedCardType, pushLog, removeRuntimeTwists, seatName, transmutationBonus, winterStaffActive } from './rules/state.js';
+import { activeShields, actualReserveCount, actualReserveTotal, crystalBonus, crystalGainText, crystalsAfterGain, drawOne, drawToHand, gainCrystals, logCardDiscard, logCardsKept, patchPlayer, logPlayerChanges, playerLogName, printedCardType, pushLog, removeRuntimeTwists, seatName, winterStaffActive } from './rules/state.js';
 import { parseCardList, parseElementAlloc } from './rules/choice.js';
 import { DICE_BY_ELEMENT } from './rules/dice.js';
 import { canUndo, reduceWithUndo } from './rules/undo.js';
@@ -3261,7 +3261,7 @@ function resolveExtensionChoice(
       kind: 'element_alloc', key: 'ancient_transmute', choosingSeat: seat,
       options: { title: '选择全部储备元素进行晶化', label: '晶化', mode: 'pay',
         amount: energySum(me.energies), maxPerElement: { ...me.energies }, reserveOnly: true,
-        then: 'pay_energy_reward', reward: { crystals: energySum(me.energies) * (4 + transmutationBonus(me)) }, sourceCard: '远古药剂' },
+        then: 'pay_energy_reward', reward: { crystals: energySum(me.energies) * (4 + crystalBonus(me)) }, sourceCard: '远古药剂' },
     } });
     const drawn: CardRef[] = [];
     for (let i = 0; i < 2; i++) { const [s, card] = drawOne(next); next = s; if (card) drawn.push(card); }
@@ -4436,16 +4436,9 @@ function transmute(
   const energies = afterPay.energies;
   const played = afterPay.played;
 
-  let bonus = 0;
-  for (const card of played) {
-    if (lockedOut(me, card)) continue;
-    const def = cardById(card.i);
-    if (def) bonus += abilityAmount(def, 'transmute_bonus');
-  }
+  const bonus = crystalBonus(me);
   const value =
-    (TRANSMUTE_VALUE[element][seasonIndexForMonth(state.month)] ?? 0) +
-    bonus +
-    me.transmuteBonus;
+    (TRANSMUTE_VALUE[element][seasonIndexForMonth(state.month)] ?? 0) + bonus;
   const players = state.players.map((player) =>
     player.seat === seat
       ? {
@@ -4501,12 +4494,7 @@ function transmuteBatch(
       return fail('energy_low', `可用的${ELEMENT_NAME_ZH[entry.element]}能量不足`);
     }
   }
-  let bonus = 0;
-  for (const card of me.played) {
-    if (lockedOut(me, card)) continue;
-    const def = cardById(card.i);
-    if (def) bonus += abilityAmount(def, 'transmute_bonus');
-  }
+  const bonus = crystalBonus(me);
   const cost = { water: 0, air: 0, fire: 0, earth: 0, crystal: 0 };
   for (const entry of elements) cost[entry.element] = entry.count;
   const payment = paidSources ? payElementSources(me, cost, paidSources, undefined, false,
@@ -4516,7 +4504,7 @@ function transmuteBatch(
   let crystals = 0;
   const parts: string[] = [];
   for (const entry of elements) {
-    const value = (TRANSMUTE_VALUE[entry.element][seasonIndexForMonth(state.month)] ?? 0) + bonus + me.transmuteBonus;
+    const value = (TRANSMUTE_VALUE[entry.element][seasonIndexForMonth(state.month)] ?? 0) + bonus;
     crystals += value * entry.count;
     if (!payment) {
       const nextPlayer = takeElementEnergy(player, entry.element, entry.count);
@@ -6303,7 +6291,7 @@ function resolveElementMulti(
     count += amount;
   }
   }
-  const crystals = count * (4 + transmutationBonus(me));
+  const crystals = count * (4 + crystalBonus(me));
   const actId =
     typeof pending.options.actId === 'string'
       ? pending.options.actId

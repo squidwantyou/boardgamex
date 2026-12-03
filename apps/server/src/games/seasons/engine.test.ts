@@ -4480,6 +4480,46 @@ describe('seasons badges', () => {
     expect(after.players[0]!.crystals - before).toBe(3);
   });
 
+  it('反馈 #79：徽章 2 的晶化 +1 对生命药剂生效（可叠加）', () => {
+    const base = activateReady(['生命药剂']);
+    const doubled = apply(apply(base, 0, { type: 'use-badge', badgeType: 2 }), 0, {
+      type: 'use-badge',
+      badgeType: 2,
+    });
+    expect(doubled.players[0]!.transmuteBonus).toBe(2);
+    const pending = apply(doubled, 0, { type: 'activate', cardUid: 7000 });
+    const done = apply(pending, 0, {
+      type: 'resolve-choice',
+      choice: ['water', 'air', 'fire', 'earth'],
+    });
+    // 20 个能量 × (4 + 2) ，起始 10 水晶
+    expect(done.players[0]!.crystals).toBe(10 + 20 * 6);
+  });
+
+  it('反馈 #79：伊欧的藏宝袋与徽章 2 对生命药剂叠加生效', () => {
+    const base = activateReady(['生命药剂', '伊欧的藏宝袋']);
+    const withBadge = apply(base, 0, { type: 'use-badge', badgeType: 2 });
+    const pending = apply(withBadge, 0, { type: 'activate', cardUid: 7000 });
+    const done = apply(pending, 0, {
+      type: 'resolve-choice',
+      choice: ['water', 'air', 'fire', 'earth'],
+    });
+    // 藏宝袋 +1、徽章 +1 → 每个元素 6 水晶
+    expect(done.players[0]!.crystals).toBe(10 + 20 * 6);
+  });
+
+  it('反馈 #79：徽章 2 的晶化 +1 对伊什塔尔天平生效', () => {
+    const base = activateReady(['伊斯塔的天秤']);
+    const doubled = apply(apply(base, 0, { type: 'use-badge', badgeType: 2 }), 0, {
+      type: 'use-badge',
+      badgeType: 2,
+    });
+    const pending = apply(doubled, 0, { type: 'activate', cardUid: 7000 });
+    const done = apply(pending, 0, { type: 'resolve-choice', choice: 'water' });
+    // 天平基础 9，再加 3 个元素 × 2
+    expect(done.players[0]!.crystals).toBe(10 + 9 + 3 * 2);
+  });
+
   it('徽章 1：2 个能量换成任意 2 个元素', () => {
     const base = summonReady();
     const state: SeasonsState = {
