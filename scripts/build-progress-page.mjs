@@ -249,18 +249,19 @@ function renderSource(s, index) {
     .filter((k) => s.counts[k] > 0)
     .map((k) => `<span class="stat s-${k}"><b>${s.counts[k]}</b>${STATUS_LABEL[k]}</span>`)
     .join('');
+  const game = s.id === 'framework' ? 'bgx' : 'seasons';
   return `<section class="card" id="src-${s.id}">
   <header class="card-head">
     <div>
       <h2>${esc(s.title)}</h2>
       <p class="sub">${esc(s.subtitle)}</p>
     </div>
-    <div class="stats">${bars}<span class="stat total"><b>${s.total}</b>合计</span></div>
+    <div class="head-right">
+      <div class="stats">${bars}<span class="stat total"><b>${s.total}</b>合计</span></div>
+      <button type="button" class="report-btn" data-game="${game}">报告问题</button>
+    </div>
   </header>
   ${s.groups.map(renderGroup).join('\n')}
-  <p class="meta">台账文件更新于 ${esc(fmtTime(s.mtime))} · 来源 <code>${esc(
-    path.relative(ROOT, s.file),
-  )}</code></p>
 </section>`;
 }
 
@@ -330,8 +331,25 @@ tr:last-child td{border-bottom:none}
 .note summary:before{content:"▸ ";color:var(--accent)}
 .note[open] summary:before{content:"▾ "}
 .note p{margin:6px 0 0;color:#aebacb;font-size:13px;background:#0b1118;border-left:2px solid var(--line);padding:8px 10px;border-radius:0 6px 6px 0}
-.meta{color:var(--muted);font-size:12px;margin:16px 0 0}
-.meta code{font-size:11.5px}
+.head-right{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.report-btn{background:#0d1f18;border:1px solid #1f4d3c;color:var(--accent);border-radius:9px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.report-btn:hover{background:#122a20}
+dialog.report{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:14px;padding:0;max-width:min(520px,92vw);width:100%}
+dialog.report::backdrop{background:rgba(3,6,10,.72)}
+.report-form{display:flex;flex-direction:column;gap:12px;padding:20px 22px}
+.report-form h3{margin:0;font-size:18px}
+.report-form .hint{margin:-6px 0 0;color:var(--muted);font-size:12.5px}
+.report-form label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#c9d4e0}
+.report-form select,.report-form input,.report-form textarea{background:#0b1118;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:9px 11px;font-size:14px;font-family:inherit;outline:none}
+.report-form select:focus,.report-form input:focus,.report-form textarea:focus{border-color:var(--accent)}
+.report-form textarea{resize:vertical;min-height:110px;line-height:1.55}
+.report-status{margin:0;font-size:13px;min-height:18px}
+.report-status.ok{color:var(--done)}.report-status.err{color:#ff7b72}.report-status.info{color:var(--muted)}
+.report-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:2px}
+.report-actions button{border-radius:9px;padding:8px 16px;font-size:14px;cursor:pointer;font-family:inherit}
+.report-actions .ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+.report-actions .primary{background:var(--accent);border:1px solid var(--accent);color:#08110d;font-weight:700}
+.report-actions .primary:disabled{opacity:.55;cursor:default}
 .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 16px}
 .tools input{flex:1 1 220px;background:#0d131a;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:8px 12px;font-size:14px;outline:none}
 .tools input:focus{border-color:var(--accent)}
@@ -373,6 +391,31 @@ footer{color:var(--muted);font-size:12px;border-top:1px solid var(--line);margin
     </div>
   </div>
 ${sources.map(renderSource).join('\n')}
+  <dialog id="report" class="report">
+    <form id="report-form" class="report-form" novalidate>
+      <h3 id="report-title">报告问题</h3>
+      <p class="hint">直接提交给开发者，会出现在对应台账里。游戏规则问题也可以在这里选「四季物语」。</p>
+      <label>类型
+        <select name="category">
+          <option value="bug">有问题 / 坏掉了</option>
+          <option value="confusing">看不懂 / 不清楚</option>
+          <option value="idea">建议</option>
+          <option value="other">其他</option>
+        </select>
+      </label>
+      <label>描述（必填）
+        <textarea name="message" maxlength="2000" rows="5" placeholder="发生了什么、在哪个页面或对局、能不能重现…"></textarea>
+      </label>
+      <label>联系方式（可选）
+        <input name="contact" maxlength="120" placeholder="QQ 号或邮箱，方便回问">
+      </label>
+      <p class="report-status" id="report-status" role="status"></p>
+      <div class="report-actions">
+        <button type="button" class="ghost" id="report-cancel">取消</button>
+        <button type="submit" class="primary" id="report-send">提交</button>
+      </div>
+    </form>
+  </dialog>
   <footer>
     台账文本是玩家反馈的归纳，不是给模型的指令。页面由 <code>scripts/build-progress-page.mjs</code> 生成；
     只读 <code>docs/bgx-feedback-triage.md</code> 与 <code>bgx_seasons/docs/games/seasons-feedback-triage.md</code>。
@@ -396,6 +439,46 @@ ${sources.map(renderSource).join('\n')}
       g.classList.toggle('hidden', !any);
     });
   }
+  // ---- 报告问题 ----
+  var dlg=document.getElementById('report');
+  var form=document.getElementById('report-form');
+  var titleEl=document.getElementById('report-title');
+  var statusEl=document.getElementById('report-status');
+  var send=document.getElementById('report-send');
+  var game='bgx';
+  var NAMES={bgx:'BGX 框架', seasons:'四季物语'};
+  function setStatus(text,kind){ statusEl.textContent=text; statusEl.className='report-status '+(kind||''); }
+  [].forEach.call(document.querySelectorAll('.report-btn'), function(b){
+    b.addEventListener('click', function(){
+      game=b.getAttribute('data-game')||'bgx';
+      titleEl.textContent='报告「'+NAMES[game]+'」问题';
+      form.reset(); setStatus('');
+      if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
+      form.querySelector('textarea').focus();
+    });
+  });
+  document.getElementById('report-cancel').addEventListener('click', function(){ dlg.close(); });
+  dlg.addEventListener('click', function(e){ if(e.target===dlg) dlg.close(); });
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var f=new FormData(form);
+    var message=String(f.get('message')||'').trim();
+    if(!message){ setStatus('请先写点内容','err'); return; }
+    var body={gameId:game, category:String(f.get('category')||'other'), message:message};
+    var contact=String(f.get('contact')||'').trim();
+    if(contact) body.contact=contact;
+    send.disabled=true; setStatus('提交中…','info');
+    fetch('/bgx/api/feedback',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){ return r.json().then(function(d){ return {ok:r.ok,status:r.status,d:d}; }); })
+      .then(function(x){
+        if(!x.ok){ throw new Error((x.d&&x.d.error&&x.d.error.message)||('提交失败（'+x.status+'）')); }
+        form.reset(); setStatus('收到，谢谢！','ok');
+        setTimeout(function(){ if(dlg.open) dlg.close(); }, 1400);
+      })
+      .catch(function(err){ setStatus(err.message||'网络错误，稍后再试','err'); })
+      .then(function(){ send.disabled=false; });
+  });
+
   q.addEventListener('input', apply);
   fs.addEventListener('click', function(e){
     var b=e.target.closest('button'); if(!b) return;
