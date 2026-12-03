@@ -202,6 +202,15 @@ export function Lobby() {
             <span aria-hidden>✎</span>
             网站不好用，或想给框架提建议？<strong>告诉开发者</strong>
           </button>
+          <a
+            className="hero-feedback hero-progress"
+            href={`${import.meta.env.BASE_URL}progress/`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <span aria-hidden>▤</span>
+            修了哪些 bug、还剩什么？<strong>看开发进度</strong>
+          </a>
         </div>
 
         <aside className="hero-side">

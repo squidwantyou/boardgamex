@@ -2404,6 +2404,13 @@ input {
   color: var(--text);
 }
 
+.hero-feedback.hero-progress {
+  display: flex;
+  width: fit-content;
+  margin-top: 8px;
+  text-decoration: none;
+}
+
 .fb-backdrop {
   position: fixed;
   inset: 0;

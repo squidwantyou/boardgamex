@@ -38,6 +38,7 @@
       · 更新：cron `*/10 * * * *` 重建 `/var/www/bgx/progress/index.html`（原子替换）；`deploy-local.sh` 的 web rsync 加 `--exclude 'progress/'` 并在部署末尾重建一次。
       · 隐私：只渲染台账里的摘要与状态，不含玩家联系方式；页面 `noindex`；台账文件是唯一输入，脚本不读数据库、不联网。
       · 验收：`https://thinktwice.top/bgx/progress/` 200；首屏显示「81 条记录，完成 62 · 部分 9 · 未处理 9 · 已拒/搁置 1」；桌面/手机 Playwright 截图各一张，无 pageerror。
+      · 补充（2026-12-03 11:38，用户要求）：BGX 主页 hero 区加「修了哪些 bug、还剩什么？看开发进度」链接，新标签打开 `/bgx/progress/`；链接用 `${import.meta.env.BASE_URL}progress/`，不写死 `/bgx`。
       · 补充（2026-12-03 11:25，用户要求）：删掉每张卡片底部「台账文件更新于…」那行；在两张卡片右上各加「报告问题」入口，弹窗直接 `POST /bgx/api/feedback`（框架 → `gameId=bgx`，四季 → `gameId=seasons`），字段为类型/描述/可选联系方式，成功显示「收到，谢谢！」。线上实测两条入口各提交一次（写库 id 74/75）后已按自检清理。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
