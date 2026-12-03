@@ -3137,10 +3137,11 @@ function resolveExtensionChoice(
     }
     return done({ ...next, pendingCards: [found], pendingChoice: {
       kind: 'branch', key: `${key}_result`, choosingSeat: seat, cards: [found],
-      options: { title: resultStep ? '第二次寻找：保留或弃掉这张牌' : '保留这张牌，或弃掉并再寻找一次',
-        element, repeat: resultStep ? 1 : 0,
-        branches: [{ id: 'keep', label: '保留' }, ...(!resultStep ? [{ id: 'discard', label: '弃掉并继续寻找' }] : []),
-          { id: 'stop', label: '弃掉，不再寻找' }] },
+      options: { title: '保留这张牌，或弃掉并再寻找一次',
+        element, repeat: 0,
+        // 玩家裁定（#71/#96）：第一次命中只给「保留」与「弃掉并继续寻找」两个选项。
+        // 仍接受旧动作 'stop' 以兼容已完成对局的逐步回放，但不再向客户端展示。
+        branches: [{ id: 'keep', label: '保留' }, { id: 'discard', label: '弃掉并继续寻找' }] },
     } });
   }
   if (pending.key === 'warden_of_argos') {

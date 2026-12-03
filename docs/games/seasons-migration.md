@@ -10,11 +10,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | Phase 7：**94 卡正式牌已整合上线**（2026-12-02 23:25 部署，2026-12-03 04:02 修复 #69 后再部署；`bgx.service` active；**1291 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-03 23:43 前端一批完成并部署（入口见 TO_GPT §37）：#81 望远镜选牌框、#82 先手标记不再压特权、#84/#85 选骰提示、#93/#95 座位号。下一项：§9 里 T8.5/T8.6 需框架班；前端可做 #80（背景放大，未复现）与 #21 聊天抽屉（框架边界） |
+| 当前阶段 | Phase 7：**94 卡正式牌已整合上线**（2026-12-02 23:25 部署，2026-12-04 04:02 修复 #71/#96 后再部署；`bgx.service` active；**1337 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
+| 当前任务 | 2026-12-04 04:02 修复 #71/#96（神仆罗网 / 伊斯塔的卷轴首轮命中只保留两个选项）并部署。下一项：§9 T9.8（#94 多人认输，需先定义计分）、T9.2（#80 背景放大，未复现）；需框架班的 T8.5/T8.6/T8.1/T8.2 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-03 23:12 |
+| 最后更新 | 2026-12-04 04:02 |
 
 ## 1. 目标与边界
 
@@ -216,6 +216,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.6 反馈 #86（2026-12-03 23:31 部署）：引擎 `resolveMonthAdvance` 本就接受 `steps 1–3` 与两个方向，问题在 `ChoiceModal.tsx` 的 `month_advance` 分支——一组「1/2/3 格」选择器 + 一个「后退 {steps}」按钮，玩家只看到「后退 1」。改为两行六键（后退 1/2/3、前进 1/2/3，各带 `aria-label`），删掉不再需要的 `steps` state；`styles.css` 加 `.ss-month-move*`。新增引擎测试（月 6 → 后退 2 = 4 → 前进 3 = 7）与渲染冒烟断言（六个 aria-label 必须在）
 - [x] T9.7 反馈 #93/#95（并 #36）（2026-12-03 23:43 部署）：`PlayerIdentity` 新增 `seat`，头像右下角 `.ss-seat-no` 圆章（`aria-label="座位 N"`），名字 `title` 带座位号；冒烟断言每位玩家必须含 `ss-seat-no`
 - [ ] T9.8 反馈 #94：多人局允许一人认输、其余继续（引擎 + 入口；与 #37 相关）
+- [x] T9.9 反馈 #71/#96（2026-12-04 04:02 部署，后端修复）：`engine.ts` 的 `scroll_of_ishtar` / `familiar_catcher` 首轮结果分支原为 keep + discard + stop 三项；按玩家裁定只留「保留」/「弃掉并继续寻找」两项，不再下发 stop。引擎仍接受旧 `stop` 动作，保证已完成的旧对局可逐步回放；新增「首轮分支恰为两项」与「旧 stop 动作仍可回放」两测试，1337 tests。入口 `index-CQSYw5kv.js` 不变（纯服务端）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.6 **需框架班**：反馈 #87 增加「暂离」状态（他人可见「xx 暂时离开」，任意操作解除），或并入聊天快捷用语
 - [ ] T8.1 **需框架班**：四季 `fullBleed` 牌桌没有聊天入口（反馈 #21）。`apps/web/src/pages/MatchPage.tsx:590` 只在 `!fullBleed` 时渲染 `<Chat/>`；建议右下角聊天气泡/抽屉，复用现有 socket chat，不动四季 Panel
@@ -833,3 +834,11 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **问题**：三个班都在 §9 勾了任务，却没回写 `bgx_seasons/docs/games/seasons-feedback-triage.md`，公开进度页 `/bgx/progress/` 仍显示「未处理」；主人 23:51 来问「修完的bug似乎没有同步到台账里？是提示词里忘了说了么？」
 - **根因**：四季班 prompt 的收工清单只要求 §9/§0/§12/TO_GPT，没有「回写台账」；`/api/progress` 每次都实时解析台账，不存在缓存延迟。
 - **处置**：9 行改成「已修复」并写清部署入口（`index-C2YaCLzO.js` / `index-Cs1LMF6g.js` / `index-CQSYw5kv.js`）与修法；统计行改「已修复 27、未处理 10」；`deploy-local.sh` 23:52:24 同步；API 复核 `todo 19 → 10`、`done 64 → 73`。两条班次 prompt 均加硬性步骤。
+
+### 2026-12-04 04:00 · T9.9 反馈 #71/#96：搜索类卡牌首轮只留两个选项
+- **根因**：`apps/server/src/games/seasons/engine.ts` 的 `['scroll_of_ishtar','familiar_catcher','scroll_of_ishtar_result','familiar_catcher_result']` 分支在首次命中后构造 `branches` 为 `keep + discard + stop`，所以神仆罗网（#71）与伊斯塔的卷轴（#96）都会出现第三个「弃掉，不再寻找」；卡面文案是「加入手牌或弃掉。若弃掉，可再执行此效果1次」，与玩家裁定一致。
+- **改动**：只保留 `keep`（保留）与 `discard`（弃掉并继续寻找）两个分支；顺带清掉构造处两个恒为假的 `resultStep` 三元表达式。**引擎仍接受旧动作 `stop`**（`resultStep` 时允许 discard/stop），否则回放已记录 stop 的旧对局会 409/重建失败；客户端不再展示，玩家无法再选到。
+- **验证**：`rework.test.ts` 的首轮测试新增断言「branches 恰为 keep+discard（label 也核对）」；另加两条 `legacy stop action still replays`（#55/#58），确认旧动作仍能结算且不会继续寻找；18 files / **1337 tests**。纯服务端改动，未跑前端 build/smoke 与截图。
+- **部署**：`deploy-local.sh` 2026-12-04 04:02:38 完成，`/healthz` OK、`/api/games` seasons 首位；前端入口 `index-CQSYw5kv.js` 不变。
+- **台账**：#71、#96 均改为「已修复」并附入口/修法；inbox 复核 60 条全部在台账内。
+- **下次从哪继续**：T9.8（#94）需先定义多人局认输后的退出/计分/继续流程；T9.2（#80）仍缺复现。

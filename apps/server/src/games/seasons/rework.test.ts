@@ -1489,6 +1489,9 @@ describe('extension continuations and source boundaries', () => {
     if (id === 55) state = choose(state, 'earth');
     else state = choose(state, 'search');
     expect(state.pendingChoice?.key).toBe(id === 55 ? 'scroll_of_ishtar_result' : 'familiar_catcher_result');
+    const branches = (state.pendingChoice!.options as { branches: Array<{ id: string; label: string }> }).branches;
+    expect(branches.map((branch) => branch.id)).toEqual(['keep', 'discard']);
+    expect(branches.map((branch) => branch.label)).toEqual(['保留', '弃掉并继续寻找']);
     const first = state.pendingCards![0]!;
     state = choose(state, 'discard');
     if (id === 55) state = choose(state, 'earth');
@@ -1498,6 +1501,16 @@ describe('extension continuations and source boundaries', () => {
     expect(state.discard.some((card) => card.u === first.u)).toBe(true);
     expect(state.players[0]!.hand).toHaveLength(1);
     expect(state.players[0]!.played).toHaveLength(1);
+  });
+  for (const id of [55, 58]) it(`search #${id}: legacy stop action still replays without searching`, () => {
+    let state = summon(id, { ...ready([], [ref(id)]), deck: [ref(6, 7201), ref(10, 7202), ref(6, 7203), ref(10, 7204)], discard: [] });
+    state = choose(state, id === 55 ? 'earth' : 'search');
+    const first = state.pendingCards![0]!;
+    state = choose(state, 'stop');
+    expect(state.pendingChoice).toBeNull();
+    expect(state.discard.some((card) => card.u === first.u)).toBe(true);
+    expect(state.players[0]!.hand).toHaveLength(0);
+    expect(state.deck.length + state.discard.length).toBe(4);
   });
   it('search #55/#58: the second matching card enters hand automatically and is named in the public log', () => {
     for (const id of [55, 58]) {
