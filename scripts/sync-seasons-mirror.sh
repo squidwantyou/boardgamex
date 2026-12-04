@@ -290,7 +290,7 @@ echo
 if [ "$MODE" = "check" ]; then
   report
   echo "检查结果：$CHECK_SUMMARY"
-  if [ "$CHECK_SUMMARY" != "缺少 0 · 漂移 0 · 多余 0 · 旧副本 0 · 待回传 0" ]; then
+  if ! printf '%s' "$CHECK_SUMMARY" | grep -qx '缺少 0 · 漂移 0 · 多余 0 · 旧副本 0 · 待回传 0 · 未记血缘 0'; then
     echo "→ 有差异；确认后运行：bash scripts/sync-seasons-mirror.sh --write --prune"
     exit 1
   fi
@@ -303,7 +303,7 @@ write_sync
 echo
 report
 echo "写入完成：$CHECK_SUMMARY"
-if [ "$CHECK_SUMMARY" != "缺少 0 · 漂移 0 · 多余 0 · 旧副本 0 · 待回传 0" ]; then
+if ! printf '%s' "$CHECK_SUMMARY" | grep -qx '缺少 0 · 漂移 0 · 多余 0 · 旧副本 0 · 待回传 0 · 未记血缘 0'; then
   echo "→ 仍有差异，请检查上面的清单" >&2
   exit 1
 fi
