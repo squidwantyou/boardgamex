@@ -663,7 +663,7 @@ body.pv-body {
 }
 .pv-room {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr) 120px 92px 100px;
+  grid-template-columns: 104px minmax(0, 1fr) 120px 92px minmax(120px, auto);
   align-items: center;
   gap: 20px;
   padding: 22px 2px;
@@ -725,6 +725,28 @@ body.pv-body {
   color: var(--pv-muted);
   white-space: nowrap;
 }
+.pv-room-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.pv-room-leave {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 4px 2px;
+  margin-right: 10px;
+  font-family: var(--pv-sans);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--pv-muted);
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.pv-room-leave:hover:not(:disabled) { color: var(--pv-accent); border-bottom-color: var(--pv-accent); }
+.pv-room-leave:disabled { opacity: 0.5; cursor: default; }
 .pv-room-go {
   justify-self: end;
   padding-bottom: 3px;
@@ -822,7 +844,7 @@ body.pv-body {
     gap: 48px;
   }
   .pv-room {
-    grid-template-columns: 96px minmax(0, 1fr) 100px 84px 92px;
+    grid-template-columns: 96px minmax(0, 1fr) 100px 84px minmax(96px, auto);
     gap: 14px;
   }
 }

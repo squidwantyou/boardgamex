@@ -35,7 +35,7 @@ export function MatchPage() {
   const [connMessage, setConnMessage] = useState('');
   const [joinAttempt, setJoinAttempt] = useState(0);
   const [notFound, setNotFound] = useState(false);
-  const [busy, setBusy] = useState<'resign' | 'rematch' | 'join' | 'start' | 'abort' | null>(null);
+  const [busy, setBusy] = useState<'resign' | 'rematch' | 'join' | 'start' | 'abort' | 'leave' | null>(null);
   const [optionBusy, setOptionBusy] = useState(false);
 
   const socketRef = useRef<Socket | null>(null);
@@ -257,11 +257,30 @@ export function MatchPage() {
   }
 
   async function abortGame() {
-    if (busy || !window.confirm('确定要中止这局吗？中止后不能继续。')) return;
+    const asking = waiting
+      ? '确定要解散这个房间吗？其他玩家会被请出，房间不会保留。'
+      : '确定要中止这局吗？中止后不能继续。';
+    if (busy || !window.confirm(asking)) return;
     setBusy('abort');
     try {
       await api.abortMatch(matchId);
-      show('对局已中止', 'success');
+      show(waiting ? '房间已解散' : '对局已中止', 'success');
+      if (waiting) navigate('/');
+    } catch (err) {
+      show(errorMessage(err), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** 等待中的普通玩家退出房间（反馈 #44）。 */
+  async function leaveRoom() {
+    if (busy || !window.confirm('确定要退出这个房间吗？你的座位会让出来。')) return;
+    setBusy('leave');
+    try {
+      await api.leaveMatch(matchId);
+      show('已退出房间', 'success');
+      navigate('/');
     } catch (err) {
       show(errorMessage(err), 'error');
     } finally {
@@ -496,6 +515,26 @@ export function MatchPage() {
                       title={full ? '房间已满，只能观战' : undefined}
                     >
                       {busy === 'join' ? '加入中…' : full ? '房间已满' : '加入对局'}
+                    </button>
+                  )}
+                  {waiting && view && isHost && (
+                    <button
+                      type="button"
+                      className="btn btn-danger-ghost"
+                      onClick={() => void abortGame()}
+                      disabled={busy === 'abort' || conn !== 'online'}
+                    >
+                      {busy === 'abort' ? '解散中…' : '解散房间'}
+                    </button>
+                  )}
+                  {waiting && view && isPlayer && !isHost && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => void leaveRoom()}
+                      disabled={busy === 'leave' || conn !== 'online'}
+                    >
+                      {busy === 'leave' ? '退出中…' : '退出房间'}
                     </button>
                   )}
                   <button type="button" className="btn btn-ghost" onClick={() => void copyInvite()}>

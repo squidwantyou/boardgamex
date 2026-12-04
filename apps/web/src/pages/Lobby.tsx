@@ -26,6 +26,7 @@ export function Lobby() {
     joinByCode,
     joining,
     enter,
+    leave,
     busyId,
     selectedUi,
     liveGame,
@@ -240,6 +241,17 @@ export function Lobby() {
                   <span className="room-code" title="房间号">
                     #{match.id} · {match.playerCount}/{match.maxPlayers}
                   </span>
+                  {match.players.some((p) => p.userId === me?.id) &&
+                    match.status === 'waiting' && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={busyId === match.id}
+                        onClick={() => void leave(match)}
+                      >
+                        退出
+                      </button>
+                    )}
                   <button
                     type="button"
                     className="btn btn-primary btn-sm"

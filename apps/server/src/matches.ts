@@ -337,13 +337,21 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
   return getSummary(matchId)!;
 }
 
-/** 房主中止对局：结束但不判断胜负，与平局区分。 */
+/**
+ * 房主中止对局 / 解散房间：结束但不判断胜负，与平局区分。
+ * 等待中的房间也允许，此时语义是「解散」。
+ */
 export function abortMatch(matchId: string, user: UserRow): MatchSummary {
   const row = getMatchRow(matchId);
   if (!row) throw new AppError('match_not_found', '房间不存在', 404);
   if (row.status === 'finished') throw new AppError('match_finished', '这局已经结束了', 409);
-  if (row.status !== 'active') throw new AppError('match_not_active', '对局还没开始', 409);
-  if (row.host_id !== user.id) throw new AppError('not_host', '只有房主可以中止对局', 403);
+  if (row.host_id !== user.id) {
+    throw new AppError(
+      'not_host',
+      row.status === 'waiting' ? '只有房主可以解散房间' : '只有房主可以中止对局',
+      403,
+    );
+  }
 
   const now = Date.now();
   const nextSeq = row.seq + 1;
@@ -362,6 +370,69 @@ export function abortMatch(matchId: string, user: UserRow): MatchSummary {
 
   bus.emit('update', { matchId, events: [event], seq: nextSeq, winner: null });
   return getSummary(matchId)!;
+}
+
+/**
+ * 等待中的玩家退出房间（反馈 #44）：清掉自己的座位并重排座位号，
+ * 房主退出时把房主转给最早入座的人；最后一人退出则解散房间。
+ */
+export function leaveMatch(matchId: string, user: UserRow): { dissolved: boolean } {
+  const row = getMatchRow(matchId);
+  if (!row) throw new AppError('match_not_found', '房间不存在', 404);
+  if (row.status !== 'waiting') {
+    throw new AppError('match_started', '对局已经开始，不能退出房间', 409);
+  }
+  const mine = seatOf(matchId, user.id);
+  if (!mine) throw new AppError('not_a_player', '你不在这个房间里', 403);
+
+  const seats = listSeats(matchId);
+  const now = Date.now();
+  const nextSeq = row.seq + 1;
+
+  if (seats.length <= 1) {
+    const event = withEventLevels([{ type: 'match_aborted', by: user.id } satisfies GameEvent])[0];
+    tx(() => {
+      db.prepare(
+        `UPDATE matches
+            SET status = 'finished', aborted = 1, ended_at = ?, version = version + 1, seq = ?
+          WHERE id = ?`,
+      ).run(now, nextSeq, matchId);
+      db.prepare('DELETE FROM match_seats WHERE match_id = ?').run(matchId);
+      db.prepare(
+        'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      ).run(matchId, nextSeq, 0, 'match_aborted', JSON.stringify([event]), now);
+    });
+    bus.emit('update', { matchId, events: [event], seq: nextSeq, winner: null });
+    return { dissolved: true };
+  }
+
+  const remaining = seats.filter((seat) => seat.user_id !== user.id);
+  const newHostId = row.host_id === user.id ? remaining[0]!.user_id : row.host_id;
+  const event = withEventLevels([
+    {
+      type: 'player_left',
+      seat: mine.seat,
+      by: user.id,
+      ...(row.host_id === user.id ? { hostId: newHostId } : {}),
+    } satisfies GameEvent,
+  ])[0];
+
+  tx(() => {
+    db.prepare('DELETE FROM match_seats WHERE match_id = ?').run(matchId);
+    const insert = db.prepare(
+      'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at) VALUES (?, ?, ?, ?, ?)',
+    );
+    remaining.forEach((seat, index) => insert.run(matchId, index, seat.user_id, seat.name, seat.joined_at));
+    db.prepare(
+      'UPDATE matches SET host_id = ?, version = version + 1, seq = ? WHERE id = ?',
+    ).run(newHostId, nextSeq, matchId);
+    db.prepare(
+      'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(matchId, nextSeq, 0, 'player_left', JSON.stringify([event]), now);
+  });
+
+  bus.emit('update', { matchId, events: [event], seq: nextSeq });
+  return { dissolved: false };
 }
 
 export function applyAction(

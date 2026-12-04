@@ -270,6 +270,12 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     return { match: matches.joinMatch(id, user) };
   });
 
+  app.post('/api/matches/:id/leave', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const { id } = request.params as { id: string };
+    return { ok: true, ...matches.leaveMatch(id, user) };
+  });
+
   app.post('/api/matches/:id/start', async (request, reply) => {
     const user = userFromRequest(request, reply);
     const { id } = request.params as { id: string };

@@ -116,6 +116,20 @@ export function useLobby() {
     }
   }
 
+  /** 房间里的人在自己已经入座、还没开局时退出（反馈 #44）。 */
+  async function leave(match: MatchSummary) {
+    setBusyId(match.id);
+    try {
+      const result = await api.leaveMatch(match.id);
+      await refresh();
+      show(result.dissolved ? '房间已解散' : '已退出房间', 'success');
+    } catch (err) {
+      show(errorMessage(err), 'error');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const sorted = [...matches].sort((a, b) => {
     if (a.status !== b.status) return a.status === 'waiting' ? -1 : 1;
     return b.createdAt - a.createdAt;
@@ -152,6 +166,7 @@ export function useLobby() {
     joinByCode,
     joining,
     enter,
+    leave,
     busyId,
     selectedUi,
     liveGame,

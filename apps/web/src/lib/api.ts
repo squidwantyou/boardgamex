@@ -102,6 +102,10 @@ export const api = {
     }),
   joinMatch: (id: string) =>
     request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}/join`, { method: 'POST' }),
+  leaveMatch: (id: string) =>
+    request<{ ok: boolean; dissolved: boolean }>(`/matches/${encodeURIComponent(id)}/leave`, {
+      method: 'POST',
+    }),
   startMatch: (id: string) =>
     request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}/start`, { method: 'POST' }),
   abortMatch: (id: string) =>

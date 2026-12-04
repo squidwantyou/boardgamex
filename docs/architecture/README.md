@@ -84,9 +84,10 @@ SQLite  /var/lib/bgx/bgx.db（WAL）
 | POST | `/api/matches` | 创建房间，body `{ gameId, visibility, options? }` |
 | GET | `/api/matches/:id` | 房间摘要 |
 | POST | `/api/matches/:id/join` | 入座；只加入等待中的房间，不自动开战 |
+| POST | `/api/matches/:id/leave` | 等待中的玩家退出房间；座位号自动重排，房主退出则转给最早入座者，最后一人退出即解散 |
 | POST | `/api/matches/:id/start` | 房主开始对局；至少 `minPlayers` 人 |
 | PATCH | `/api/matches/:id/options` | 房主在等待阶段修改开局选项 |
-| POST | `/api/matches/:id/abort` | 房主中止进行中的对局（`aborted=true`，不计胜负） |
+| POST | `/api/matches/:id/abort` | 房主中止对局（`aborted=true`，不计胜负）；等待中的房间也接受，语义是「解散房间」 |
 | POST | `/api/matches/:id/rematch` | 结束后复制座位创建新局（等待房主开始） |
 | GET | `/api/matches/:id/chat` | 聊天历史 |
 

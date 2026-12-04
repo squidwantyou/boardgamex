@@ -95,6 +95,7 @@ export function Preview() {
     joinByCode,
     joining,
     enter,
+    leave,
     busyId,
     toast,
   } = useLobby();
@@ -332,14 +333,26 @@ export function Preview() {
                         ))}
                       </span>
                       <span className="pv-room-age">{timeAgo(match.createdAt)}</span>
-                      <button
-                        type="button"
-                        className="pv-room-go"
-                        disabled={busyId === match.id || !me}
-                        onClick={() => void enter(match)}
-                      >
-                        {busyId === match.id ? '进入中…' : label}
-                      </button>
+                      <span className="pv-room-actions">
+                        {joined && waiting && (
+                          <button
+                            type="button"
+                            className="pv-room-leave"
+                            disabled={busyId === match.id}
+                            onClick={() => void leave(match)}
+                          >
+                            退出
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="pv-room-go"
+                          disabled={busyId === match.id || !me}
+                          onClick={() => void enter(match)}
+                        >
+                          {busyId === match.id ? '进入中…' : label}
+                        </button>
+                      </span>
                     </div>
                   </li>
                 );

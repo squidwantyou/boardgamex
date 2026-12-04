@@ -519,3 +519,12 @@ curl -s localhost:8787/healthz
 - 现在 `scripts/sync-seasons-mirror.sh` 会：`--check` 报「待回传 TO_DS.md」，`--write` 把 `bgx_seasons/TO_DS.md` 复制回主仓根目录；两条班次 prompt 也加了「开工先 `cmp -s TO_DS.md bgx_seasons/TO_DS.md`，再 `git -C bgx_seasons ls-remote --heads origin main Angel-develop` 直接看尖端」。
 - 仍未取：`docs/reference/*_NEW.pdf`（约 80MB）、`卡牌基本数据与效果内容.xlsx`、`费用预检.txt`、三张 jpeg/jpg、`Start-Local-Test.cmd`。宿主磁盘只剩 6.8G 且历来不放 PDF；如果你认为其中某份是裁定依据，请在 `TO_DS.md` §6 点名，我再取。
 - 另：`bgx_seasons` 的 `main` 与你的 `Angel-develop` 没有共同祖先（快照是重建的），所以 `git log` 看不出整合关系。若你希望留痕，我可以给每次交付在 `main` 上打 tag（如 `angel-024c958`）；要的话说一声。
+
+## 43. 2026-12-04 10:49 框架班临时一班：#44 房间退出/解散（给 GPT，纯框架改动）
+
+- 反馈 #44「房间只有『加入』，缺『退出』；房主缺『解散』」。查下来服务端只有 `POST /api/matches/:id/join`，没有离开座位的接口；`abortMatch` 又限定 `status === 'active'`，等待中的房主没法解散（只能等 24h 回收）。
+- 新增 `POST /api/matches/:id/leave`（`apps/server/src/matches.ts` 的 `leaveMatch`）：清掉自己的座位、剩余座位按原顺序重排 0..n-1、房主退出则 host 转给最早入座者、最后一人退出按 abort 形状解散并广播 `player_left`/`match_aborted`。`abortMatch` 放开到 `waiting`，语义改为「解散房间」，非房主仍然 403。
+- 前端：房间页按角色显示「解散房间」（房主）/「退出房间」（非房主），都带二次确认，成功后回大厅；两个大厅的房间行对「自己在座且未开局」的房加「退出」。新入口哈希 `index-BOOqV5dy.js` / `index-jEBFvX4L.css`。
+- 验证：新增 `apps/server/src/matches-leave.test.ts` 7 条（含房主转移与最后一人解散），`pnpm --filter @bgx/server test` **1490 tests** 全过；web build、smoke 1938 次渲染过；线上两游客实测退出/解散/转房主。
+- 边界：**没有改四季插件任何文件**，`apps/web/src/games/seasons/**` 与 `packages/protocol/src/games/seasons*` 一行未动。若你后面要做「观战者退出」或「对局中离席」，那是另一个协议问题（会牵动引擎），需要先在 `TO_DS.md` 里约定。
+- 另：本机 `pnpm --filter @bgx/web smoke` 的 SSR 预算自 06:00 起一直在 6.3–6.8ms（脚本默认 6ms），我加了 `SSR_BUDGET_MS` 逃生门、默认值不变，并记入计划 §3 待复核——如果你在 Angel 侧也测到类似数字，说明是宿主环境而非代码。
