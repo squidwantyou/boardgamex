@@ -9,9 +9,9 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 当前阶段 | 交付 `7bb2333`（94 卡）已合入 main 并部署（入口 `index-BeiF3jmw.js`，2026-12-03 04:02 含 #69 修复）；新牌桌 UI（`ss-table`/`TableCard`/`ReserveBank`/`table.css`）在线上，F1–F10 自研 UI 仍以交付版本为准 |
-| 当前任务 | 反馈 #69 收回候选过滤已修（`ChoiceModal.tsx`）；下一班优先 #72 齿轮离场重置，其余按试玩反馈与 `TO_DS.md` 剩余 |
-| 最后更新 | 2026-12-03 04:10 |
+| 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署（2026-12-04 23:06 含 #98 修复，入口 `index-DO5-WWIm.js`）；新牌桌 UI（`ss-table`/`TableCard`/`ReserveBank`/`table.css`）在线上，F1–F10 自研 UI 仍以交付版本为准 |
+| 当前任务 | 反馈 #98 宽屏场牌左侧空一格已修（`table.css` 的 `.ss-summon-slots` 去掉居中）；下一班优先 #99 晶化全选，其余按试玩反馈与 `TO_DS.md` 剩余 |
+| 最后更新 | 2026-12-04 23:10 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -480,3 +480,10 @@
 - `seasons-render-smoke.mjs` 增加 SSR 回归：构造魔法物品 + 神仆同时在场的 return 选择，断言卡名只出现前者。
 - 验证：1291 tests、web build、smoke 1938 次；部署入口 `index-BeiF3jmw.js`（2026-12-03 04:02）。
 - 下次：反馈 #72（齿轮牌离场再打出重置激活）可先复现；#70/#71/#73 见 triage 台账。
+
+### 2026-12-04 23:10 · 反馈 #98 宽屏场牌左侧空一格
+
+- 现象：宽屏（≳1450px）第一张场牌左侧空出约一个牌位。根因是 H03 的 `.ss-summon-slots { max-width:1240px; margin:0 auto }` 把战场网格在宽屏居中；1920 实测左边距 126.5px，第一张牌距身份栏 127px。
+- 修法：`bgx_seasons/src/web/table.css` 该行改 `margin: 0`，保留限宽；加注释引用 #98。
+- 验证：seasons 1442 tests、web build、smoke 1938 次（平均 6.165ms / p95 18.023ms，超默认 6ms 预算，按脚本注释放宽到 8ms 并回执）；线上 1920 首格 x=215、1280 不变；入口 `index-DO5-WWIm.js`（2026-12-04 23:06:32）。
+- 教训：限宽（`max-width`）与居中（`margin:auto`）是两件事；沿用 `ss-hand-track` 的居中写法前先确认该行是否以左对齐为基准。
