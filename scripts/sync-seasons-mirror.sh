@@ -185,7 +185,17 @@ report() {
   if [ -f "$MIRROR/TO_DS.md" ] && ! cmp -s "$MIRROR/TO_DS.md" "$ROOT/TO_DS.md"; then
     inbound=1; printf '  待回传 %s（以 Seasons 仓为准）\n' "TO_DS.md"
   fi
-  CHECK_SUMMARY="缺少 $missing · 漂移 $drift · 多余 $extra · 旧副本 $dupes · 待回传 $inbound"
+  # 血缘检查：Angel-develop 上若有提交不在 main 的祖先里，GitHub 会显示“未合并”，
+  # 但内容可能早已逐文件同步；提醒用 `git merge -s ours` 记录一次血缘即可，不要整仓覆盖。
+  local ahead=0
+  if git -C "$MIRROR" rev-parse --verify --quiet origin/Angel-develop >/dev/null 2>&1; then
+    ahead=$(git -C "$MIRROR" rev-list --count "main..origin/Angel-develop" 2>/dev/null || echo 0)
+  fi
+  if [ "${ahead:-0}" -gt 0 ]; then
+    printf '  血缘  Angel-develop 有 %s 个提交不在 main 历史里（内容可能已同步）→ 建议：git -C %s merge --allow-unrelated-histories -s ours origin/Angel-develop -m "merge: 记录血缘"
+' "$ahead" "$MIRROR"
+  fi
+  CHECK_SUMMARY="缺少 $missing · 漂移 $drift · 多余 $extra · 旧副本 $dupes · 待回传 $inbound · 未记血缘 $ahead"
 }
 
 canonical_of() {
