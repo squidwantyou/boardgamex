@@ -50,6 +50,36 @@ export const bus = new EventEmitter();
 /** 未结束的对局超过一天没有任何动静，就当成废弃房间清掉。 */
 export const STALE_MATCH_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * 大厅只展示「还活着」的房间（反馈 #101）：创建超过这个宽限期、又没有任何 socket
+ * 连着的 waiting/active 房，视为已被丢弃（关页、测试残留），不再进公开列表。
+ * 房间本身不删——凭链接仍可进，有人连上就自动回到列表；刚建的房宽限期内始终可见，
+ * 避免建房后页面还没连上、或短暂断线重连时被藏起来。
+ */
+export const LIST_GRACE_MS = 5 * 60 * 1000;
+
+/** matchId → 当前连着的 socket 数；由 realtime 在 join/leave/disconnect 时维护。 */
+const liveSockets = new Map<string, number>();
+
+export function addLiveSocket(matchId: string): void {
+  liveSockets.set(matchId, (liveSockets.get(matchId) ?? 0) + 1);
+}
+
+export function removeLiveSocket(matchId: string): void {
+  const next = (liveSockets.get(matchId) ?? 0) - 1;
+  if (next > 0) liveSockets.set(matchId, next);
+  else liveSockets.delete(matchId);
+}
+
+export function liveSocketCount(matchId: string): number {
+  return liveSockets.get(matchId) ?? 0;
+}
+
+/** 只给测试用：清空在线表，避免用例间互相影响。 */
+export function resetLiveSockets(): void {
+  liveSockets.clear();
+}
+
 export function deleteStaleMatches(now = Date.now(), maxAgeMs = STALE_MATCH_MS): number {
   const cutoff = now - maxAgeMs;
   const result = db
@@ -608,20 +638,23 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
     status === 'all'
       ? db
           .prepare(
-            `SELECT id FROM matches
+            `SELECT id, created_at FROM matches
               WHERE visibility = 'public' AND status IN ('waiting', 'active')
               ORDER BY created_at DESC LIMIT 60`,
           )
           .all()
       : db
           .prepare(
-            `SELECT id FROM matches
+            `SELECT id, created_at FROM matches
               WHERE visibility = 'public' AND status = ?
               ORDER BY created_at DESC LIMIT 60`,
           )
           .all(status)
-  ) as { id: string }[];
+  ) as { id: string; created_at: number }[];
+  const now = Date.now();
   return rows
+    // 已结束/已解散的房本来就不在查询里；这里再滤掉「人已走光」的 waiting/active 死房。
+    .filter((row) => now - Number(row.created_at) <= LIST_GRACE_MS || liveSocketCount(row.id) > 0)
     .map((r) => getSummary(String(r.id)))
     .filter((m): m is MatchSummary => m !== null);
 }

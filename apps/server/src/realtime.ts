@@ -29,7 +29,13 @@ export function attachRealtime(io: Server): void {
       try {
         const view = matches.buildView(msg.data.matchId, socket.data.userId as string);
         const previous = socket.data.joinedMatch as string | null;
-        if (previous && previous !== msg.data.matchId) socket.leave(roomOf(previous));
+        if (previous && previous !== msg.data.matchId) {
+          socket.leave(roomOf(previous));
+          // 大厅按「有没有人连着」过滤死房，切房时要把旧房的在线数还回去。
+          matches.removeLiveSocket(previous);
+        }
+        // 同一个 socket 重复 join 同一房不重复计数。
+        if (previous !== msg.data.matchId) matches.addLiveSocket(msg.data.matchId);
         socket.join(roomOf(msg.data.matchId));
         socket.data.joinedMatch = msg.data.matchId;
         socket.emit('snapshot', { t: 'snapshot', view });
@@ -89,8 +95,18 @@ export function attachRealtime(io: Server): void {
       const msg = clientMessageSchema.safeParse(raw);
       if (msg.success && msg.data.t === 'leave') {
         socket.leave(roomOf(msg.data.matchId));
-        if (socket.data.joinedMatch === msg.data.matchId) socket.data.joinedMatch = null;
+        if (socket.data.joinedMatch === msg.data.matchId) {
+          socket.data.joinedMatch = null;
+          matches.removeLiveSocket(msg.data.matchId);
+        }
       }
+    });
+
+    socket.on('disconnect', () => {
+      const joined = socket.data.joinedMatch as string | null;
+      if (!joined) return;
+      socket.data.joinedMatch = null;
+      matches.removeLiveSocket(joined);
     });
   });
 
