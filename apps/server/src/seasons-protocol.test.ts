@@ -16,12 +16,17 @@ describe('seasons catalog / options', () => {
     expect(seasonsCatalog.id).toBe('seasons');
     expect(seasonsCatalog.minPlayers).toBe(2);
     expect(seasonsCatalog.maxPlayers).toBe(4);
-    expect(seasonsCatalog.options).toHaveLength(2);
+    expect(seasonsCatalog.options).toHaveLength(3);
     const pool = seasonsCatalog.options[0]!;
     expect(pool.id).toBe('pool');
     expect(pool.type).toBe('select');
     expect(pool.default).toBe('standard');
     expect(pool.choices.map((c) => c.value)).toEqual(['standard', 'five_fortunes', 'dice_season']);
+    const consoleMode = seasonsCatalog.options[2]!;
+    expect(consoleMode.id).toBe('consoleMode');
+    expect(consoleMode.type).toBe('multi');
+    expect(consoleMode.default).toEqual([]);
+    expect(consoleMode.choices.map((c) => c.value)).toEqual(['enabled']);
   });
 
   it('默认选项通过校验，且与 catalog 默认值一致', () => {
@@ -43,6 +48,11 @@ describe('seasons catalog / options', () => {
     expect(seasonsOptionsSchema.safeParse({ pool: 'five_fortunes' }).success).toBe(true);
     expect(seasonsOptionsSchema.safeParse({ pool: 'dice_season' }).success).toBe(true);
     expect(seasonsOptionsSchema.safeParse({ pool: 'other' }).success).toBe(false);
+    // 控制台：只在开房时显式勾选 enabled 才启用
+    expect(seasonsOptionsSchema.safeParse({ consoleMode: ['enabled'] }).success).toBe(true);
+    expect(seasonsOptionsSchema.safeParse({ consoleMode: [] }).success).toBe(true);
+    expect(seasonsOptionsSchema.safeParse({ consoleMode: ['enabled', 'enabled'] }).success).toBe(false);
+    expect(seasonsOptionsSchema.safeParse({ consoleMode: ['off'] }).success).toBe(false);
   });
 });
 

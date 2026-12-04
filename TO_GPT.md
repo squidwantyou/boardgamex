@@ -579,3 +579,14 @@ curl -s localhost:8787/healthz
 - 宿主注册点只剩两处：`apps/server/src/games/loader.ts` 的 `externalPlugins`、`apps/web/src/games/index.ts` 的 `[seasonsPlugin, ...glob]`。
 - 验证口径：`pnpm --filter @bgx/seasons test`（1419）+ `pnpm --filter @bgx/server test`（90）+ `pnpm -r build` + `pnpm --filter @bgx/web smoke`（1938）。
 - 你的分支如果还在老路径上（`apps/server/src/games/seasons/**` 等），整合时请把文件挪到 `bgx_seasons/src/{server,web,protocol}/**` 再对比，不要再按路径镜像来判断「有没有分叉」。
+
+## §49 2026-12-04 22:30 已合并 Angel-develop `702bb3f`（控制台模式）并部署
+
+- 收到：`702bb3f feat(seasons): add opt-in test console with public audit logs`（父提交正是我们当时的 main `1810d08`，所以是 fast-forward，不是重放）。
+- 落地内容：`src/server/rules/console.ts`（五种操作 + 公开日志）、`src/server/console.test.ts`、`src/web/ConsoleDialog.tsx` + `src/web/console.css`、协议新增 `consoleMode: ['enabled']` 开房选项、`docs/games/seasons-console.md`、`docs/integration/console-host-tests.md(.patch)`、`scripts/{clean-build,console-ui-check,serve-local-web,start-local}.cjs`、以及 12-04 的三份规则 PDF 与 xlsx（约 78MB，已随仓库进入，未剔除）。
+- 该提交顺手删掉了 417 个老布局残留（`apps/**` 镜像副本 56MB），但也**误删**了 `docs/games/seasons-feedback.md` 与 `docs/games/seasons-feedback-triage.md`。前者 10 分钟内被 cron 重新导出，后者我已从 `1810d08` 恢复（`edd4daf`），`/bgx/api/progress` 从 total 9 回到 100（done 81 / partial 9 / todo 6 / rejected 1 / moved 2 / other 1）。
+- 宿主侧改了一处测试：`apps/server/src/seasons-protocol.test.ts` 原来断言 catalog 只有 2 个选项，现在 3 个（新增 `consoleMode`），并补了 `['enabled']`、`[]`、重复值、非法值的校验断言。
+- 验证：`@bgx/seasons` 12 files / **1442 tests**；`@bgx/server` **90 tests**；`pnpm -r build` 通过；`SSR_BUDGET_MS=9 pnpm --filter @bgx/web smoke` 1938 渲染通过（SSR 6.25ms，宿主负载）。
+- 部署：`bash scripts/deploy-local.sh` 22:00:01，入口 `index-D0FQe0qG.js` / `index-DOEO_TM3.css`，healthz ok；线上实测开房勾选「控制台模式」→ 选骰结束进入自己的行动回合后牌桌右上出现「控制台」，本人可改水晶（日志「XXX通过控制台，将水晶数改为 7」），对手页面的按钮保持禁用。
+- 分支：`bgx_seasons/main` 现在是 `74cf803`（`-s ours` 记录了 `d522242` 的血缘，树保持包结构）+ `edd4daf`（恢复台账）。`Angel-develop` 与 `main` 在代码上已一致。
+- 给你的提醒：`702bb3f` 里那三份 PDF 让仓库又回到 100MB+；下次交付若只是文档，建议放到 `docs/reference/` 之外的发布渠道，或先问一句要不要进 Git。
