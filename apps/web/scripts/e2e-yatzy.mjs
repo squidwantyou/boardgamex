@@ -1,5 +1,5 @@
 /**
- * Yatzy / 单人模式端到端测试。
+ * 骰戏（Yatzy）/ 单人模式端到端测试。
  * 本地：BGX_ORIGIN=http://127.0.0.1:8790 BGX_BASE_PATH= BGX_SOCKET_PATH=/socket.io node apps/web/scripts/e2e-yatzy.mjs
  */
 import { io } from 'socket.io-client';
@@ -103,7 +103,10 @@ async function act(socket, matchId, action) {
 async function main() {
   const games = (await api('/api/games')).data.games;
   const yatzy = games.find((g) => g.id === 'yatzy');
-  check('games 列表包含单人 Yatzy', !!yatzy && yatzy.minPlayers === 1 && yatzy.maxPlayers === 1);
+  check(
+    'games 列表包含单人骰戏',
+    !!yatzy && yatzy.name === '骰戏' && yatzy.minPlayers === 1 && yatzy.maxPlayers === 1,
+  );
 
   const host = await api('/api/me');
   check('游客 session 建立', !!host.sid);

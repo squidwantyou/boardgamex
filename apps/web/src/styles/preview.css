@@ -417,7 +417,7 @@ body.pv-body {
 }
 .pv-games-panel {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
   background: var(--pv-panel);
   border: 1px solid var(--pv-panel-2);
@@ -854,14 +854,21 @@ body.pv-body {
     min-height: 210px;
   }
   .pv-games-panel {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(190px, 1fr);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
   }
   .pv-game {
-    border-left: 0;
-    border-top: 1px solid rgba(201, 191, 172, 0.45);
+    border-left: 1px solid rgba(201, 191, 172, 0.45);
+    border-top: 0;
+    scroll-snap-align: start;
   }
   .pv-game:first-child {
-    border-top: 0;
+    border-left: 0;
   }
   .pv-fold-body {
     grid-template-columns: minmax(0, 1fr);

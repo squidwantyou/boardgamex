@@ -234,7 +234,7 @@ export function Preview() {
                 <span className="pv-art-aside">
                   <span className="pv-art-rule" />
                   <span className="pv-art-latin">Yi · Qu</span>
-                  <span className="pv-art-caption">四季物语 · 黑白棋 · 炸飞机 · Yatzy</span>
+                  <span className="pv-art-caption">四季物语 · 黑白棋 · 炸飞机 · 骰戏</span>
                 </span>
               </div>
             </aside>

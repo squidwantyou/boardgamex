@@ -237,10 +237,10 @@ function render(view: StartedMatchView<YatzyGameView>): HTMLCanvasElement {
   ctx.textAlign = 'left';
   setFont(ctx, 16, 700, 'sans');
   ctx.fillStyle = ACCENT;
-  ctx.fillText('YATZY', MARGIN, 107);
+  ctx.fillText('骰戏', MARGIN, 107);
   setFont(ctx, 13, 500, 'sans');
   ctx.fillStyle = MUTED;
-  ctx.fillText('单人挑战 · 十五回合', MARGIN + 84, 107);
+  ctx.fillText('YATZY · 快艇骰子 · 十五回合', MARGIN + 54, 107);
 
   const playerName = view.players.find((player) => player.seat === 0)?.name ?? '玩家';
   setFont(ctx, 44, 700, 'serif');

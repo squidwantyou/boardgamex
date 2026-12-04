@@ -3,14 +3,15 @@ import type { GameCatalog } from '../index.js';
 
 export const yatzyCatalog: GameCatalog = {
   id: 'yatzy',
-  name: 'Yatzy',
+  name: '骰戏',
   tagline: '五颗骰子，十五个格子，一个人的十五回合',
   description:
-    '经典斯堪的纳维亚 Yatzy：每回合最多掷三次，留下想要的骰子，把点数填进十五个格子之一。上区凑满 63 分有奖励，十五回合后结算总分。',
+    '骰戏就是世界流行的快艇骰子（Yatzy，北美常称 Yahtzee）：每回合最多掷三次，留下想要的骰子，把点数填进十五个格子之一。上区凑满 63 分有奖励，十五回合后结算总分。',
   minPlayers: 1,
   maxPlayers: 1,
   order: 20,
   rules: [
+    '骰戏就是世界流行的「快艇骰子」（Yatzy，北美常称 Yahtzee）：五颗骰子、十五个计分格，一个人也能开局。',
     '每回合最多掷三次：首掷之后可以重掷任意颗没有保留的骰子。',
     '点一下骰子保留它，再点一下放回；保留的骰子不会被重掷。',
     '每回合必须选一个还没用过的格子填分，可以填 0，填过就不能改。',
