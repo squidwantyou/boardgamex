@@ -389,7 +389,7 @@ setup(playerCount, options, rng) {
 3. `MatchView` / `MatchSummary` 会带 `solo: true`。前端可用它把「还差 N 人」改成单人文案，但不能一概隐藏邀请/聊天：公开单人房应保留邀请链接、观战和聊天；私密单人房才隐藏聊天。后端 `minPlayers`/`maxPlayers` 仍然是 1。
 4. 单人游戏通常没有对手：`winner(state)` 返回 `null`，`resignable()` 返回 `false`。玩家主页会把已结束的单人局记为 `result: 'solo'`，计入 `stats.solo`，不计胜负平；`opponentName` 为 `null`。
 5. 同时行动/没有固定回合的游戏，`turn` 可以返回 `null`；单人骰戏（Yatzy）未结束时返回 `0`。
-6. `rematch` 会复制原来的座位到新的等待房，并沿用原房间的 `visibility`；单人重开仍是一人房。
+6. `rematch` 会复制原来的座位到新的等待房，并沿用原房间的 `visibility`；**发起重开的玩家成为新房主**，因此任何玩家点「再来一局」后都能开始，不会卡在等待页；单人重开仍是一人房。
 7. 单人终局可以只在前端生成分享图（例如 Canvas 下载 PNG），不要把截图/导出做成服务端接口；分数已经在 `view` 里，前端足够。
 
 参考实现：`packages/protocol/src/games/yatzy.ts`、`apps/server/src/games/yatzy/`、`apps/web/src/games/yatzy/`；框架回归测试在 `apps/server/src/solo.test.ts`。

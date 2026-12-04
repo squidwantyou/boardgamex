@@ -640,6 +640,9 @@ export function rematch(matchId: string, user: UserRow): string {
   const options = storedOptions(engine, row);
   // 重开沿用原房间的可见性；单人房同样可以是公开或私密。
   const visibility = row.visibility;
+  // 由发起重开的人担任新房主：结束页所有玩家都能点「再来一局」，
+  // 若沿用旧 host，非房主点完会卡在等待页，无法开始。
+  const newHostId = user.id;
 
   tx(() => {
     db.prepare(
@@ -649,7 +652,7 @@ export function rematch(matchId: string, user: UserRow): string {
     ).run(
       newId,
       row.game_id,
-      row.host_id,
+      newHostId,
       visibility,
       JSON.stringify(options),
       seed,

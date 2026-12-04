@@ -8,11 +8,13 @@ vi.mock('./config.js', async (original) => {
 
 import { createUser } from './db.js';
 import {
+  abortMatch,
   applyAction,
   buildView,
   createMatch,
   getMatchRow,
   getSummary,
+  joinMatch,
   listMatches,
   rematch,
   startMatch,
@@ -20,9 +22,11 @@ import {
 import { getPlayerProfile } from './profiles.js';
 import { registerGame } from './games/registry.js';
 import { plugin } from './games/yatzy/index.js';
+import { plugin as reversiPlugin } from './games/reversi/index.js';
 import { YATZY_CATEGORIES } from '@bgx/protocol/games/yatzy';
 
 registerGame(plugin);
+registerGame(reversiPlugin);
 
 describe('单人模式：Yatzy 接入框架', () => {
   it('单人房可选公开或私密；公开房进大厅并可旁观，等待期不自动开局', () => {
@@ -112,5 +116,26 @@ describe('单人模式：Yatzy 接入框架', () => {
     expect(next.solo).toBe(true);
     expect(next.playerCount).toBe(1);
     expect(buildView(nextId, host.id).game).toBeNull();
+  });
+});
+
+describe('重开对局：发起者成为新房主', () => {
+  it('非房主发起重开也能直接开始，不再卡在等待页', () => {
+    const host = createUser('房主甲');
+    const guest = createUser('玩家乙');
+    const summary = createMatch('reversi', host, 'public', {});
+    joinMatch(summary.id, guest);
+    startMatch(summary.id, host);
+    abortMatch(summary.id, host);
+
+    const nextId = rematch(summary.id, guest);
+    const next = getSummary(nextId)!;
+    expect(next.hostId).toBe(guest.id);
+    expect(next.playerCount).toBe(2);
+    expect(next.status).toBe('waiting');
+
+    startMatch(nextId, guest);
+    expect(getMatchRow(nextId)!.status).toBe('active');
+    expect(getMatchRow(nextId)!.host_id).toBe(guest.id);
   });
 });

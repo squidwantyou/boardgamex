@@ -88,7 +88,7 @@ SQLite  /var/lib/bgx/bgx.db（WAL）
 | POST | `/api/matches/:id/start` | 房主开始对局；至少 `minPlayers` 人 |
 | PATCH | `/api/matches/:id/options` | 房主在等待阶段修改开局选项 |
 | POST | `/api/matches/:id/abort` | 房主中止对局（`aborted=true`，不计胜负）；等待中的房间也接受，语义是「解散房间」 |
-| POST | `/api/matches/:id/rematch` | 结束后复制座位创建新局（等待房主开始） |
+| POST | `/api/matches/:id/rematch` | 结束后复制座位创建新局；发起者成为新房主，等待开始 |
 | GET | `/api/matches/:id/chat` | 聊天历史 |
 
 Cookie 为 `bgx_sid`：HttpOnly、`Path=/bgx`、SameSite=Lax，线上加 `Secure`。登录成功后换发 session，避免会话固定。
