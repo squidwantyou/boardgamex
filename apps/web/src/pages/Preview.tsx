@@ -87,6 +87,7 @@ export function Preview() {
     selectedGame,
     setSelectedGame,
     selectedUi,
+    selectedSolo,
     createOptions,
     setCreateOptions,
     creating,
@@ -165,29 +166,42 @@ export function Preview() {
 
           <section className="pv-hero">
             <div className="pv-hero-copy">
-              <p className="pv-label">A quiet game, together</p>
+              <p className="pv-label">{selectedSolo ? 'A quiet game, just you' : 'A quiet game, together'}</p>
               <h1 className="pv-h1">
                 <span>入席，</span>
                 <span>开局。</span>
               </h1>
 
               <div className="pv-actions">
-                <button
-                  type="button"
-                  className="pv-btn pv-btn-primary"
-                  onClick={() => void create('public')}
-                  disabled={creating !== null}
-                >
-                  {creating === 'public' ? '正在开桌…' : `开一桌${gameTitle}`}
-                </button>
-                <button
-                  type="button"
-                  className="pv-btn pv-btn-ghost"
-                  onClick={() => void create('private')}
-                  disabled={creating !== null}
-                >
-                  {creating === 'private' ? '正在开桌…' : '私密房间 ↗'}
-                </button>
+                {selectedSolo ? (
+                  <button
+                    type="button"
+                    className="pv-btn pv-btn-primary"
+                    onClick={() => void create('private')}
+                    disabled={creating !== null}
+                  >
+                    {creating !== null ? '正在准备…' : `开始${gameTitle} ↗`}
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="pv-btn pv-btn-primary"
+                      onClick={() => void create('public')}
+                      disabled={creating !== null}
+                    >
+                      {creating === 'public' ? '正在开桌…' : `开一桌${gameTitle}`}
+                    </button>
+                    <button
+                      type="button"
+                      className="pv-btn pv-btn-ghost"
+                      onClick={() => void create('private')}
+                      disabled={creating !== null}
+                    >
+                      {creating === 'private' ? '正在开桌…' : '私密房间 ↗'}
+                    </button>
+                  </>
+                )}
               </div>
 
               <form className="pv-code" onSubmit={joinByCode}>
@@ -210,7 +224,7 @@ export function Preview() {
                 <span className="pv-art-aside">
                   <span className="pv-art-rule" />
                   <span className="pv-art-latin">Yi · Qu</span>
-                  <span className="pv-art-caption">四季物语 · 黑白棋 · 炸飞机</span>
+                  <span className="pv-art-caption">四季物语 · 黑白棋 · 炸飞机 · Yatzy</span>
                 </span>
               </div>
             </aside>
@@ -290,7 +304,7 @@ export function Preview() {
                 还没有开桌。
                 <br />
                 <button type="button" onClick={() => void create('public')} disabled={creating !== null}>
-                  开一桌 ↗
+                  {selectedSolo ? '开始单人挑战 ↗' : '开一桌 ↗'}
                 </button>
               </div>
             )}

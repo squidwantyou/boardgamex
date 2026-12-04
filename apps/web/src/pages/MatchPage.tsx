@@ -257,9 +257,13 @@ export function MatchPage() {
   }
 
   async function abortGame() {
-    const asking = waiting
-      ? '确定要解散这个房间吗？其他玩家会被请出，房间不会保留。'
-      : '确定要中止这局吗？中止后不能继续。';
+    const asking = solo
+      ? waiting
+        ? '确定要取消这个单人房间吗？'
+        : '确定要中止这局单人挑战吗？中止后不能继续。'
+      : waiting
+        ? '确定要解散这个房间吗？其他玩家会被请出，房间不会保留。'
+        : '确定要中止这局吗？中止后不能继续。';
     if (busy || !window.confirm(asking)) return;
     setBusy('abort');
     try {
@@ -350,6 +354,7 @@ export function MatchPage() {
   const finished = view?.status === 'finished';
   const maxPlayers = view?.maxPlayers ?? summary?.maxPlayers ?? 2;
   const minPlayers = view?.minPlayers ?? summary?.minPlayers ?? 2;
+  const solo = view?.solo ?? summary?.solo ?? false;
   const playerCount = view?.players.length ?? summary?.playerCount ?? 0;
   const full = playerCount >= maxPlayers;
   const startedView =
@@ -389,6 +394,7 @@ export function MatchPage() {
   function headline(): string {
     if (!view) return '正在进入房间…';
     if (waiting) {
+      if (solo) return '准备好了吗？';
       if (playerCount < minPlayers) return '等待玩家加入';
       return isHost ? '可以开始了' : isPlayer ? '等待房主开始' : '旁观 · 等待开局';
     }
@@ -400,6 +406,7 @@ export function MatchPage() {
   function statusLine(): string {
     if (!view) return '正在同步房间状态';
     if (waiting) {
+      if (solo) return '一个人也能开局 · 点击「开始游戏」进入挑战';
       const need = minPlayers - playerCount;
       return need > 0
         ? `还差 ${need} 人 · 房主开始后进入对局`
@@ -445,10 +452,12 @@ export function MatchPage() {
           ← 大厅
         </Link>
         <div className="topbar-mid">
-          <span className="room-code">房间 #{matchId}</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copyInvite()}>
-            复制邀请链接
-          </button>
+          <span className="room-code">{solo ? '单人挑战' : `房间 #${matchId}`}</span>
+          {!solo && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copyInvite()}>
+              复制邀请链接
+            </button>
+          )}
         </div>
         <span className={`conn conn-${conn}`}>
           <span className="conn-dot" aria-hidden />
@@ -489,10 +498,15 @@ export function MatchPage() {
             )}
 
             {waiting && (
-              <div className="invite-box">
+              <div className={`invite-box${solo ? ' invite-box-solo' : ''}`}>
                 <div>
-                  <p className="invite-label">房间号</p>
-                  <p className="invite-code">{matchId}</p>
+                  <p className="invite-label">{solo ? '单人挑战' : '房间号'}</p>
+                  <p className="invite-code">{solo ? (view?.gameName ?? '一人一局') : matchId}</p>
+                  {solo && (
+                    <p className="muted small invite-solo-note">
+                      准备好后开始，十五回合后结算。
+                    </p>
+                  )}
                 </div>
                 <div className="invite-actions">
                   {waiting && view && isHost && (
@@ -513,10 +527,12 @@ export function MatchPage() {
                           ? '请先调整扩展设置'
                         : playerCount < minPlayers
                           ? `还差 ${minPlayers - playerCount} 人`
-                          : '开始对局'}
+                          : solo
+                            ? '开始游戏'
+                            : '开始对局'}
                     </button>
                   )}
-                  {view && !isPlayer && (
+                  {view && !isPlayer && !solo && (
                     <button
                       type="button"
                       className="btn btn-primary"
@@ -534,7 +550,7 @@ export function MatchPage() {
                       onClick={() => void abortGame()}
                       disabled={busy === 'abort' || conn !== 'online'}
                     >
-                      {busy === 'abort' ? '解散中…' : '解散房间'}
+                      {busy === 'abort' ? '处理中…' : solo ? '取消房间' : '解散房间'}
                     </button>
                   )}
                   {waiting && view && isPlayer && !isHost && (
@@ -547,9 +563,11 @@ export function MatchPage() {
                       {busy === 'leave' ? '离席中…' : '离席'}
                     </button>
                   )}
-                  <button type="button" className="btn btn-ghost" onClick={() => void copyInvite()}>
-                    复制邀请链接
-                  </button>
+                  {!solo && (
+                    <button type="button" className="btn btn-ghost" onClick={() => void copyInvite()}>
+                      复制邀请链接
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -601,7 +619,7 @@ export function MatchPage() {
             )}
 
             <div className="game-actions">
-              {view && isPlayer && view.status === 'active' && (
+              {view && isPlayer && !solo && view.status === 'active' && (
                 <button
                   type="button"
                   className="btn btn-danger-ghost"
@@ -640,7 +658,7 @@ export function MatchPage() {
             </div>
           </section>
 
-          {!fullBleed && (
+          {!fullBleed && !solo && (
             <Chat
               messages={messages}
               meId={me?.id ?? null}
@@ -653,9 +671,15 @@ export function MatchPage() {
         {!fullBleed && <aside className="match-side">
           <section className="panel players-panel">
             <div className="panel-head">
-              <h2>玩家</h2>
+              <h2>{solo ? '单人挑战' : '玩家'}</h2>
               <span className="muted small">
-                {playerCount}/{maxPlayers} · 至少 {minPlayers}
+                {solo
+                  ? view?.status === 'active'
+                    ? '进行中'
+                    : view?.status === 'finished'
+                      ? '已完成'
+                      : '等待开始'
+                  : `${playerCount}/${maxPlayers} · 至少 ${minPlayers}`}
               </span>
             </div>
             <ul className="player-list">

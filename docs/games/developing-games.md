@@ -380,6 +380,19 @@ setup(playerCount, options, rng) {
 
 新增游戏时只需要在 catalog 里给出正确的 `minPlayers`/`maxPlayers`，不需要改大厅或房间页。
 
+### 3.7 单人游戏（1/1 人）
+
+把 catalog 写成 `minPlayers: 1, maxPlayers: 1` 就是单人游戏；框架用 `isSoloGame(meta)` 识别，游戏作者不需要额外声明 `solo`。
+
+1. 单人房**保留等待页**：创建后只坐房主一人，仍由房主点「开始游戏」调用 `POST /api/matches/:id/start`，然后按 1 人 `setup`。框架不会自动开局。
+2. 创建时服务端强制 `visibility='private'`（即使请求传 `public`），并且公开大厅列表会过滤掉单人房；单人局不需要邀请码。
+3. `MatchView` / `MatchSummary` 会带 `solo: true`。前端可用它隐藏邀请、加入、认输、聊天，并把「还差 N 人」改成单人文案；后端的 `minPlayers`/`maxPlayers` 也仍然是 1。
+4. 单人游戏通常没有对手：`winner(state)` 返回 `null`，`resignable()` 返回 `false`。玩家主页会把已结束的单人局记为 `result: 'solo'`，计入 `stats.solo`，不计胜负平；`opponentName` 为 `null`。
+5. 同时行动/没有固定回合的游戏，`turn` 可以返回 `null`；单人 Yatzy 未结束时返回 `0`。
+6. `rematch` 会复制原来的座位到新的等待房，并同样强制私密；单人重开仍是一人房。
+
+参考实现：`packages/protocol/src/games/yatzy.ts`、`apps/server/src/games/yatzy/`、`apps/web/src/games/yatzy/`；框架回归测试在 `apps/server/src/solo.test.ts`。
+
 ---
 
 ## 4. 前端 UI 插件
@@ -504,7 +517,7 @@ interface GameUiPlugin<V> {
 
 - 创建/加入房间、公开/私密、房间号、邀请链接、入座/观战
 - 开局选项：创建时传入、等待页房主可改，自动校验/重建状态/广播
-- 2-N 人房间、房主手动开始（`POST /api/matches/:id/start`）
+- 1-N 人房间（`minPlayers=1 && maxPlayers=1` 即单人）、房主手动开始（`POST /api/matches/:id/start`）
 - 对局种子与可复现随机源（`setup(playerCount, options, rng)`）
 - `POST /api/matches`、`GET /api/matches`、`POST /api/matches/:id/join`
 - Socket.IO 鉴权（Cookie）、`join / action / chat / leave`
@@ -647,6 +660,7 @@ bash scripts/deploy.sh
 - [ ] 有选项时：`options` 定义、默认值、严格 schema 与引擎读取一致
 - [ ] 引擎单测通过，隐藏信息不出现在 `view`
 - [ ] 本地 e2e 通过，再部署
+- [ ] 单人游戏：`minPlayers/maxPlayers` 都为 1，等待页可开始，主页计为单人而非胜负
 - [ ] 线上检查大厅、对局、观战、rematch、页面 meta
 
 做到以上，框架不需要为这个游戏改动一行代码。

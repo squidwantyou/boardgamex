@@ -1,3 +1,6 @@
 [submodule "bgx_seasons"]
 	path = bgx_seasons
 	url = git@github.com:squidwantyou/bgx_seasons.git
+[submodule "bgx_yatzy"]
+	path = bgx_yatzy
+	url = git@github.com:squidwantyou/bgx_yatzy.git

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { isSoloGame } from '@bgx/protocol';
 import type {
   ChatMessage,
   GameEvent,
@@ -174,6 +175,9 @@ export function createMatch(
   const now = Date.now();
   const id = newMatchId();
   const seed = newSeed();
+  // 单人挑战没有“邀请”语义，也不应该出现在公开大厅；这里直接落成私密房，
+  // 即使客户端传了 public 也不改变。
+  const effectiveVisibility: Visibility = isSoloGame(engine.meta) ? 'private' : visibility;
   // waiting 阶段没有引擎状态；房主点开始后才按实际人数 setup。
   const state = 'null';
 
@@ -182,7 +186,7 @@ export function createMatch(
       `INSERT INTO matches
          (id, game_id, host_id, status, visibility, options, seed, state, version, seq, created_at)
        VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, 0, 0, ?)`,
-    ).run(id, gameId, host.id, visibility, JSON.stringify(options), seed, state, now);
+    ).run(id, gameId, host.id, effectiveVisibility, JSON.stringify(options), seed, state, now);
     db.prepare(
       'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at) VALUES (?, 0, ?, ?, ?)',
     ).run(id, host.id, host.name, now);
@@ -551,6 +555,7 @@ export function buildView(matchId: string, userId: string): MatchView {
     hostId: row.host_id,
     minPlayers: engine.meta.minPlayers,
     maxPlayers: engine.meta.maxPlayers,
+    solo: isSoloGame(engine.meta),
     you: { userId, seat: viewerSeat, spectator: viewerSeat === null },
     currentSeat: active ? engine.turn(state) : null,
     winner: started ? engine.winner(state) : null,
@@ -592,6 +597,7 @@ export function getSummary(matchId: string): MatchSummary | null {
     playerCount: seats.length,
     minPlayers: engine.meta.minPlayers,
     maxPlayers: engine.meta.maxPlayers,
+    solo: isSoloGame(engine.meta),
     players: seats.map((s) => ({ seat: s.seat, userId: s.user_id, name: s.name })),
     createdAt: row.created_at,
     startedAt: row.started_at,
@@ -617,7 +623,9 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
           )
           .all(status)
   ) as { id: string }[];
-  return rows.map((r) => getSummary(String(r.id))).filter((m): m is MatchSummary => m !== null);
+  return rows
+    .map((r) => getSummary(String(r.id)))
+    .filter((m): m is MatchSummary => m !== null && !m.solo);
 }
 
 export function rematch(matchId: string, user: UserRow): string {
@@ -632,6 +640,8 @@ export function rematch(matchId: string, user: UserRow): string {
   const now = Date.now();
   const seed = newSeed();
   const options = storedOptions(engine, row);
+  // 单人重开也必须是私密房，避免历史数据或旧客户端把 1/1 房带进公开大厅。
+  const visibility = isSoloGame(engine.meta) ? 'private' : row.visibility;
 
   tx(() => {
     db.prepare(
@@ -642,7 +652,7 @@ export function rematch(matchId: string, user: UserRow): string {
       newId,
       row.game_id,
       row.host_id,
-      row.visibility,
+      visibility,
       JSON.stringify(options),
       seed,
       'null',

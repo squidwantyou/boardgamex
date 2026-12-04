@@ -1,0 +1,207 @@
+import { describe, expect, it } from 'vitest';
+import type { RandomSource } from '@bgx/protocol';
+import { YATZY_CATEGORIES, type YatzyCategory } from '@bgx/protocol/games/yatzy';
+import {
+  scoreCategory,
+  totalOf,
+  upperBonusOf,
+  upperSubtotalOf,
+  yatzy,
+  type YatzyState,
+} from './engine.js';
+import { createRng } from '../../random.js';
+
+const rng = createRng('yatzy-test');
+const ctx = { now: 0, rng };
+
+function fakeRng(face: number): RandomSource {
+  return {
+    next: () => 0,
+    int: () => face - 1,
+    pick: <T>(items: readonly T[]) => items[0],
+    shuffle: <T>(items: readonly T[]) => items.slice(),
+  };
+}
+
+function stateWith(patch: Partial<YatzyState> = {}): YatzyState {
+  return {
+    dice: [1, 1, 2, 2, 3],
+    held: [false, false, false, false, false],
+    rollsUsed: 1,
+    round: 1,
+    scores: {},
+    finished: false,
+    ...patch,
+  };
+}
+
+function filledExcept(except: YatzyCategory): Partial<Record<YatzyCategory, number>> {
+  return Object.fromEntries(
+    YATZY_CATEGORIES.filter((category) => category !== except).map((category) => [category, 0]),
+  ) as Partial<Record<YatzyCategory, number>>;
+}
+
+describe('yatzy scoring', () => {
+  it('上区只累加对应点数', () => {
+    const dice = [1, 1, 1, 4, 6];
+    expect(scoreCategory('ones', dice)).toBe(3);
+    expect(scoreCategory('fours', dice)).toBe(4);
+    expect(scoreCategory('sixes', dice)).toBe(6);
+    expect(scoreCategory('twos', dice)).toBe(0);
+  });
+
+  it('一对取最大对子，两对必须是两个不同点数', () => {
+    expect(scoreCategory('onePair', [1, 1, 2, 2, 3])).toBe(4);
+    expect(scoreCategory('twoPairs', [1, 1, 2, 2, 3])).toBe(6);
+    expect(scoreCategory('onePair', [6, 6, 6, 6, 1])).toBe(12);
+    expect(scoreCategory('twoPairs', [6, 6, 6, 6, 1])).toBe(0);
+    expect(scoreCategory('twoPairs', [3, 3, 3, 2, 2])).toBe(10);
+  });
+
+  it('三条和四条只计构成的那几颗骰子', () => {
+    expect(scoreCategory('threeOfAKind', [5, 5, 5, 2, 2])).toBe(15);
+    expect(scoreCategory('fourOfAKind', [5, 5, 5, 5, 2])).toBe(20);
+    expect(scoreCategory('fourOfAKind', [5, 5, 5, 5, 5])).toBe(20);
+    expect(scoreCategory('threeOfAKind', [1, 2, 3, 4, 5])).toBe(0);
+  });
+
+  it('小顺/大顺是固定分', () => {
+    expect(scoreCategory('smallStraight', [1, 2, 3, 4, 5])).toBe(15);
+    expect(scoreCategory('largeStraight', [2, 3, 4, 5, 6])).toBe(20);
+    expect(scoreCategory('smallStraight', [2, 3, 4, 5, 6])).toBe(0);
+    expect(scoreCategory('largeStraight', [1, 2, 3, 4, 5])).toBe(0);
+  });
+
+  it('葫芦严格 3+2，五同点不算葫芦；Yatzy 固定 50', () => {
+    expect(scoreCategory('fullHouse', [3, 3, 3, 2, 2])).toBe(13);
+    expect(scoreCategory('fullHouse', [5, 5, 5, 5, 5])).toBe(0);
+    expect(scoreCategory('yatzy', [5, 5, 5, 5, 5])).toBe(50);
+    expect(scoreCategory('chance', [6, 6, 6, 6, 6])).toBe(30);
+  });
+
+  it('上区小计 63 触发 50 奖励', () => {
+    const scores = { ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18 };
+    expect(upperSubtotalOf(scores)).toBe(63);
+    expect(upperBonusOf(scores)).toBe(50);
+    expect(totalOf(scores)).toBe(113);
+    expect(upperBonusOf({ ones: 3, twos: 6 })).toBe(0);
+  });
+});
+
+describe('yatzy engine', () => {
+  it('开局五颗骰子、首掷已用、无胜者、不可认输', () => {
+    const state = yatzy.setup(1, {}, rng);
+    expect(state.dice).toHaveLength(5);
+    for (const die of state.dice) expect(die).toBeGreaterThanOrEqual(1);
+    for (const die of state.dice) expect(die).toBeLessThanOrEqual(6);
+    expect(state.rollsUsed).toBe(1);
+    expect(state.round).toBe(1);
+    expect(state.finished).toBe(false);
+    expect(yatzy.resignable(state, 0)).toBe(false);
+    expect(yatzy.winner(state)).toBeNull();
+    expect(yatzy.turn(state)).toBe(0);
+    expect(() => yatzy.setup(2, {}, rng)).toThrow();
+  });
+
+  it('保留的骰子不重掷，放回后可以再掷', () => {
+    const state = yatzy.setup(1, {}, rng);
+    const kept = state.dice[0];
+    const held = yatzy.reduce(state, 0, { type: 'hold', index: 0, held: true }, ctx);
+    expect(held.ok).toBe(true);
+    if (!held.ok) return;
+
+    const rolled = yatzy.reduce(held.state, 0, { type: 'roll' }, { now: 0, rng: fakeRng(1) });
+    expect(rolled.ok).toBe(true);
+    if (!rolled.ok) return;
+    expect(rolled.state.dice[0]).toBe(kept);
+    expect(rolled.state.dice.slice(1)).toEqual([1, 1, 1, 1]);
+    expect(rolled.state.rollsUsed).toBe(2);
+
+    const released = yatzy.reduce(rolled.state, 0, { type: 'hold', index: 0, held: false }, ctx);
+    expect(released.ok).toBe(true);
+    if (!released.ok) return;
+    const again = yatzy.reduce(released.state, 0, { type: 'roll' }, { now: 0, rng: fakeRng(2) });
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    expect(again.state.dice).toEqual([2, 2, 2, 2, 2]);
+    expect(again.state.rollsUsed).toBe(3);
+  });
+
+  it('每回合最多三次掷骰；全部保留时不能空掷', () => {
+    const state = yatzy.setup(1, {}, rng);
+    const second = yatzy.reduce(state, 0, { type: 'roll' }, ctx);
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    const third = yatzy.reduce(second.state, 0, { type: 'roll' }, ctx);
+    expect(third.ok).toBe(true);
+    if (!third.ok) return;
+    const fourth = yatzy.reduce(third.state, 0, { type: 'roll' }, ctx);
+    expect(fourth.ok).toBe(false);
+    if (!fourth.ok) expect(fourth.code).toBe('no_rolls_left');
+
+    const allHeld = stateWith({ held: [true, true, true, true, true] });
+    const emptyRoll = yatzy.reduce(allHeld, 0, { type: 'roll' }, ctx);
+    expect(emptyRoll.ok).toBe(false);
+    if (!emptyRoll.ok) expect(emptyRoll.code).toBe('nothing_to_roll');
+  });
+
+  it('填分后立刻进入下一回合，并关闭已填格子', () => {
+    const state = stateWith({ dice: [1, 1, 2, 2, 3] });
+    const result = yatzy.reduce(state, 0, { type: 'score', category: 'twoPairs' }, ctx);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.scores.twoPairs).toBe(6);
+    expect(result.state.round).toBe(2);
+    expect(result.state.rollsUsed).toBe(1);
+    expect(result.state.held).toEqual([false, false, false, false, false]);
+    expect(result.events.map((event) => event.type)).toContain('scored');
+
+    const again = yatzy.reduce(result.state, 0, { type: 'score', category: 'twoPairs' }, ctx);
+    expect(again.ok).toBe(false);
+    if (!again.ok) expect(again.code).toBe('category_taken');
+  });
+
+  it('填满十五格后结束，没有胜者但有分数名次', () => {
+    const state = stateWith({
+      dice: [1, 1, 1, 1, 1],
+      scores: filledExcept('yatzy'),
+      round: 15,
+    });
+    const result = yatzy.reduce(state, 0, { type: 'score', category: 'yatzy' }, ctx);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.finished).toBe(true);
+    expect(yatzy.finished(result.state)).toBe(true);
+    expect(yatzy.winner(result.state)).toBeNull();
+    expect(yatzy.turn(result.state)).toBeNull();
+    expect(yatzy.rankings?.(result.state)).toEqual([{ seat: 0, rank: 1, score: 50 }]);
+    expect(result.events.map((event) => event.type)).toContain('game_over');
+
+    const after = yatzy.reduce(result.state, 0, { type: 'roll' }, ctx);
+    expect(after.ok).toBe(false);
+    if (!after.ok) expect(after.code).toBe('game_over');
+  });
+
+  it('view 给出已填分、当前骰面潜力和上区奖励', () => {
+    const scores = { ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18 };
+    const state = stateWith({ dice: [6, 6, 6, 2, 2], scores });
+    const view = yatzy.view(state, 0, true);
+    expect(view.scores.ones).toBe(3);
+    expect(view.scores.onePair).toBeNull();
+    expect(view.potential.onePair).toBe(12);
+    expect(view.potential.fullHouse).toBe(22);
+    expect(view.potential.yatzy).toBe(0);
+    expect(view.potential.ones).toBeNull();
+    expect(view.upperSubtotal).toBe(63);
+    expect(view.upperBonus).toBe(50);
+    expect(view.total).toBe(113);
+    expect(view.round).toBe(1);
+    expect(view.rollsLeft).toBe(2);
+  });
+
+  it('拒绝错误座位', () => {
+    const result = yatzy.reduce(yatzy.setup(1, {}, rng), 1, { type: 'roll' }, ctx);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe('not_your_turn');
+  });
+});

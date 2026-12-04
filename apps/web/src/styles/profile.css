@@ -108,7 +108,7 @@
 /* ── 统计：四格，像书页边注 ───────────────────────── */
 .profile-page .profile-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(58px, auto));
+  grid-template-columns: repeat(auto-fit, minmax(58px, auto));
   gap: 0;
   border-left: 1px solid var(--border);
 }
@@ -145,6 +145,9 @@
 }
 .profile-page .profile-stat.stat-loss strong {
   color: var(--danger);
+}
+.profile-page .profile-stat.stat-solo strong {
+  color: var(--accent);
 }
 
 /* ── 历史账页 ────────────────────────────────────── */
@@ -217,13 +220,18 @@
 .profile-page .history-result.result-loss {
   color: var(--danger);
 }
-.profile-page .history-result.result-playing {
+.profile-page .history-result.result-playing,
+.profile-page .history-result.result-solo {
   color: var(--accent);
 }
 
 .profile-page .history-row .avatar {
   border-radius: 2px;
   filter: saturate(0.55) brightness(0.92);
+}
+.profile-page .history-row .avatar-solo {
+  filter: none;
+  color: var(--accent-ink);
 }
 
 .profile-page .history-body {
@@ -270,6 +278,10 @@
   border: 1px solid var(--border);
   border-radius: 0;
   color: var(--muted);
+}
+.profile-page .solo-tag {
+  border-color: color-mix(in oklab, var(--accent) 35%, var(--border));
+  color: var(--accent);
 }
 
 .profile-page .history-status {

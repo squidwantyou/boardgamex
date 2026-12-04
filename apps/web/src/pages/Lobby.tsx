@@ -38,6 +38,7 @@ export function Lobby() {
     enter,
     busyId,
     selectedUi,
+    selectedSolo,
     liveGame,
     toast,
   } = useLobby();
@@ -50,10 +51,12 @@ export function Lobby() {
           <h1>
             开一局{selectedUi?.meta.title ?? '桌游'}，
             <br />
-            把朋友拉进来。
+            {selectedSolo ? '自己和自己比。' : '把朋友拉进来。'}
           </h1>
           <p className="hero-sub">
-            不用注册，打开就能玩。刷新页面、关掉浏览器再回来，棋局都还在。
+            {selectedSolo
+              ? '不用注册，打开就能玩。每一局都独立结算，刷新页面也不会丢。'
+              : '不用注册，打开就能玩。刷新页面、关掉浏览器再回来，棋局都还在。'}
           </p>
 
           <div className="game-picker" role="tablist" aria-label="选择游戏">
@@ -78,22 +81,35 @@ export function Lobby() {
           </div>
 
           <div className="hero-actions">
-            <button
-              type="button"
-              className="btn btn-primary btn-lg"
-              onClick={() => void create('public')}
-              disabled={creating !== null}
-            >
-              {creating === 'public' ? '创建中…' : '创建公开房间'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline btn-lg"
-              onClick={() => void create('private')}
-              disabled={creating !== null}
-            >
-              {creating === 'private' ? '创建中…' : '创建私密房间'}
-            </button>
+            {selectedSolo ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-lg"
+                onClick={() => void create('private')}
+                disabled={creating !== null}
+              >
+                {creating !== null ? '准备中…' : '开始单人挑战'}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg"
+                  onClick={() => void create('public')}
+                  disabled={creating !== null}
+                >
+                  {creating === 'public' ? '创建中…' : '创建公开房间'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-lg"
+                  onClick={() => void create('private')}
+                  disabled={creating !== null}
+                >
+                  {creating === 'private' ? '创建中…' : '创建私密房间'}
+                </button>
+              </>
+            )}
           </div>
           <form className="code-join" onSubmit={joinByCode}>
             <input
@@ -182,7 +198,7 @@ export function Lobby() {
               onClick={() => void create('public')}
               disabled={creating !== null}
             >
-              开第一局
+              {selectedSolo ? '开始单人挑战' : '开第一局'}
             </button>
           </div>
         )}

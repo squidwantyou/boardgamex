@@ -21,6 +21,15 @@ export interface GameMeta {
   order?: number;
 }
 
+/**
+ * 单人游戏：一个房间只有房主一个座位。
+ *
+ * 以人数元信息为唯一事实来源，避免游戏作者还要额外声明一次 solo。
+ */
+export function isSoloGame(meta: Pick<GameMeta, 'minPlayers' | 'maxPlayers'>): boolean {
+  return meta.minPlayers === 1 && meta.maxPlayers === 1;
+}
+
 /** 一个“开局选项”的候选值。 */
 export interface GameOptionChoice {
   value: string;
@@ -104,6 +113,8 @@ export interface MatchView<V = GameView> {
   hostId: string;
   minPlayers: number;
   maxPlayers: number;
+  /** 单人游戏：创建即锁定为房主一人（服务端也会强制私密） */
+  solo: boolean;
   /** 本局选中的开局选项值 */
   options: GameOptionValues;
   you: { userId: string; seat: number | null; spectator: boolean };
@@ -132,6 +143,7 @@ export interface MatchSummary {
   playerCount: number;
   minPlayers: number;
   maxPlayers: number;
+  solo: boolean;
   players: { seat: number; userId: string; name: string }[];
   createdAt: number;
   startedAt: number | null;
@@ -178,7 +190,7 @@ export interface MeResponse {
 /* 玩家主页                                                             */
 /* ------------------------------------------------------------------ */
 
-export type ProfileResult = 'win' | 'loss' | 'draw' | 'playing' | 'waiting';
+export type ProfileResult = 'win' | 'loss' | 'draw' | 'solo' | 'playing' | 'waiting';
 
 export interface ProfileMatch {
   matchId: string;
@@ -186,6 +198,8 @@ export interface ProfileMatch {
   gameName: string;
   status: MatchStatus;
   visibility: Visibility;
+  /** 单人挑战；不参与胜负统计 */
+  solo: boolean;
   /** 该玩家在这局里的座位 */
   mySeat: number;
   result: ProfileResult;
@@ -206,6 +220,8 @@ export interface PlayerProfile {
     wins: number;
     losses: number;
     draws: number;
+    /** 已完成的单人挑战数；不计入胜负平 */
+    solo: number;
     /** 正在进行中的对局数 */
     active: number;
   };

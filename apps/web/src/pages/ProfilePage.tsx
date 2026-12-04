@@ -10,6 +10,7 @@ const RESULT_LABEL: Record<ProfileResult, string> = {
   win: '胜',
   loss: '负',
   draw: '和',
+  solo: '单人',
   playing: '进行中',
   waiting: '等待中',
 };
@@ -20,9 +21,15 @@ const STATUS_LABEL: Record<ProfileMatch['status'], string> = {
   finished: '已结束',
 };
 
+function statusLabel(match: ProfileMatch): string {
+  if (match.solo && match.status === 'waiting') return '等待开始';
+  return STATUS_LABEL[match.status];
+}
+
 function profileDescription(profile: PlayerProfile | null): string {
   if (!profile) return 'BGX 玩家主页：查看玩家资料和历史对局。';
-  return `${profile.user.name} 的 BGX 主页：共 ${profile.stats.total} 局，${profile.stats.wins} 胜 ${profile.stats.losses} 负 ${profile.stats.draws} 和。`;
+  const solo = profile.stats.solo > 0 ? `，${profile.stats.solo} 次单人挑战` : '';
+  return `${profile.user.name} 的 BGX 主页：共 ${profile.stats.total} 局，${profile.stats.wins} 胜 ${profile.stats.losses} 负 ${profile.stats.draws} 和${solo}。`;
 }
 
 function HistoryRow({ match }: { match: ProfileMatch }) {
@@ -35,26 +42,36 @@ function HistoryRow({ match }: { match: ProfileMatch }) {
           {RESULT_LABEL[match.result]}
         </span>
         <span
-          className="avatar avatar-sm"
+          className={`avatar avatar-sm${match.solo ? ' avatar-solo' : ''}`}
           style={{
-            background: opponent ? `hsl(${hueOf(opponent.userId)} 52% 40%)` : 'transparent',
+            background: match.solo
+              ? 'var(--accent)'
+              : opponent
+                ? `hsl(${hueOf(opponent.userId)} 52% 40%)`
+                : 'transparent',
           }}
           aria-hidden
         >
-          {opponent ? opponent.name.slice(0, 1) : '?'}
+          {match.solo ? '单' : opponent ? opponent.name.slice(0, 1) : '?'}
         </span>
         <span className="history-body">
           <span className="history-title">
             {match.gameName}
-            <span className="history-vs">vs</span>
-            <span className="history-opponent">{match.opponentName ?? '等待对手'}</span>
-            {match.visibility === 'private' && <span className="private-tag">私密</span>}
+            <span className="history-vs">·</span>
+            <span className="history-opponent">
+              {match.solo ? '单人挑战' : (match.opponentName ?? '等待对手')}
+            </span>
+            {match.solo ? (
+              <span className="private-tag solo-tag">单人</span>
+            ) : (
+              match.visibility === 'private' && <span className="private-tag">私密</span>
+            )}
           </span>
           <span className="history-meta">
             {timeAgo(when)} · {match.moveCount} 个动作 · #{match.matchId}
           </span>
         </span>
-        <span className={`history-status status-${match.status}`}>{STATUS_LABEL[match.status]}</span>
+        <span className={`history-status status-${match.status}`}>{statusLabel(match)}</span>
       </Link>
     </li>
   );
@@ -218,6 +235,12 @@ export function ProfilePage() {
             <strong>{stats.draws}</strong>
             <span>和</span>
           </div>
+          {stats.solo > 0 && (
+            <div className="profile-stat stat-solo">
+              <strong>{stats.solo}</strong>
+              <span>单人</span>
+            </div>
+          )}
         </div>
       </section>
 

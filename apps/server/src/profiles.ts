@@ -1,3 +1,4 @@
+import { isSoloGame } from '@bgx/protocol';
 import type { PlayerProfile, ProfileMatch, ProfileResult, Visibility } from '@bgx/protocol';
 import { db } from './db.js';
 import { AppError } from './errors.js';
@@ -48,6 +49,14 @@ function winnerOf(row: ProfileMatchRow): number | null {
     return engine.winner(state as never);
   } catch {
     return null;
+  }
+}
+
+function isSoloMatch(gameId: string): boolean {
+  try {
+    return isSoloGame(getGame(gameId).meta);
+  } catch {
+    return false;
   }
 }
 
@@ -118,9 +127,11 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
         .join('、') || null;
 
     const winner = winnerOf(row);
+    const solo = isSoloMatch(row.game_id);
     let result: ProfileResult;
     if (row.status === 'waiting') result = 'waiting';
     else if (row.status === 'active') result = 'playing';
+    else if (solo) result = 'solo';
     else if (winner === null) result = 'draw';
     else result = winner === row.my_seat ? 'win' : 'loss';
 
@@ -130,6 +141,7 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
       gameName: gameNameOf(row.game_id),
       status: row.status,
       visibility: row.visibility,
+      solo,
       mySeat: Number(row.my_seat),
       result,
       winner,
@@ -142,11 +154,12 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
     });
   }
 
-  const stats = { total: matches.length, wins: 0, losses: 0, draws: 0, active: 0 };
+  const stats = { total: matches.length, wins: 0, losses: 0, draws: 0, solo: 0, active: 0 };
   for (const match of matches) {
     if (match.result === 'win') stats.wins += 1;
     else if (match.result === 'loss') stats.losses += 1;
     else if (match.result === 'draw') stats.draws += 1;
+    else if (match.result === 'solo') stats.solo += 1;
     else if (match.result === 'playing') stats.active += 1;
   }
 

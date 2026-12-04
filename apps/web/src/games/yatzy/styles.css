@@ -1,0 +1,411 @@
+/* Yatzy：纸面计分表 + 骰子。只读主题变量，纸色/墨色主题通用。 */
+
+.yz {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.yz-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.yz-total {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.yz-total-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.yz-total strong {
+  font-family: var(--serif);
+  font-size: 52px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
+
+.yz-round {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.yz-round b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.yz-round .is-muted {
+  color: var(--accent);
+}
+
+/* ------------------------------- dice ----------------------------- */
+
+.yz-dice-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 0;
+}
+
+.yz-die {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  max-width: 70px;
+  min-width: 52px;
+  height: 84px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.yz-die:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--border));
+  transform: translateY(-2px);
+}
+
+.yz-die.is-held {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 10%, var(--panel));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 12%, transparent);
+  transform: translateY(-4px);
+}
+
+.yz-die:disabled {
+  cursor: default;
+  opacity: 0.92;
+}
+
+.yz-die-face {
+  display: grid;
+  grid-template-columns: repeat(3, 8px);
+  grid-template-rows: repeat(3, 8px);
+  gap: 3px;
+  padding: 3px;
+}
+
+.yz-pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.yz-pip.is-on {
+  background: currentColor;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15);
+}
+
+.yz-die-caption {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.yz-die.is-held .yz-die-caption {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* ----------------------------- controls --------------------------- */
+
+.yz-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.yz-roll {
+  min-width: 142px;
+}
+
+.yz-roll-count {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.yz-hint {
+  max-width: 360px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.yz-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.yz-confirm.is-ready {
+  border-style: solid;
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+  background: color-mix(in oklab, var(--accent) 7%, var(--panel));
+  color: var(--text);
+}
+
+.yz-confirm b {
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.yz-confirm-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------------------------- scorecard --------------------------- */
+
+.yz-scorecard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.yz-section {
+  min-width: 0;
+}
+
+.yz-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.yz-section-head h2 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.yz-section-head span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.yz-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.yz-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.yz-row:hover:not(:disabled) {
+  background: rgb(var(--tint-rgb) / 0.04);
+}
+
+.yz-row:disabled {
+  cursor: default;
+}
+
+.yz-row.is-used {
+  color: var(--muted);
+}
+
+.yz-row.is-used .yz-row-score {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.yz-row.is-pending {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+  color: var(--accent-strong);
+}
+
+.yz-row-label {
+  font-family: var(--serif);
+  font-size: 15px;
+  letter-spacing: 0.01em;
+}
+
+.yz-row-score {
+  min-width: 2ch;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.yz-row-potential {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.yz-row:hover:not(:disabled) .yz-row-potential {
+  color: var(--accent-strong);
+}
+
+.yz-bonus {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 8px 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.yz-bonus b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.yz-bonus .is-earned {
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+
+.yz-bonus-track {
+  height: 3px;
+  margin: 0 8px;
+  overflow: hidden;
+  background: var(--border-soft);
+}
+
+.yz-bonus-track i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+/* ----------------------------- responsive ------------------------- */
+
+@media (max-width: 760px) {
+  .yz {
+    gap: 16px;
+  }
+
+  .yz-top {
+    align-items: center;
+  }
+
+  .yz-total strong {
+    font-size: 42px;
+  }
+
+  .yz-dice-row {
+    gap: 8px;
+  }
+
+  .yz-die {
+    height: 72px;
+    min-width: 46px;
+    padding: 5px;
+    border-radius: 9px;
+  }
+
+  .yz-die-face {
+    grid-template-columns: repeat(3, 6px);
+    grid-template-rows: repeat(3, 6px);
+    gap: 2px;
+    padding: 2px;
+  }
+
+  .yz-pip {
+    width: 6px;
+    height: 6px;
+  }
+
+  .yz-die-caption {
+    font-size: 9px;
+  }
+
+  .yz-scorecard {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .yz-hint {
+    max-width: none;
+    text-align: center;
+  }
+
+  .yz-confirm {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 400px) {
+  .yz-die {
+    height: 64px;
+  }
+
+  .yz-die-caption {
+    display: none;
+  }
+
+  .yz-row {
+    padding: 8px 6px;
+  }
+}

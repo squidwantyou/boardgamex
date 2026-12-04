@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { isSoloGame } from '@bgx/protocol';
 import type { GameMeta, GameOptionValues, MatchSummary } from '@bgx/protocol';
 import { api, errorMessage } from '../../lib/api';
 import { useMe } from '../../hooks/useMe';
@@ -70,13 +71,16 @@ export function useLobby() {
 
   async function create(visibility: 'public' | 'private') {
     if (creating) return;
-    setCreating(visibility);
+    // 单人挑战没有邀请/公开列表的意义，客户端也统一走私密房；
+    // 服务端 createMatch 会再强制一次，防止直接调 API 绕过。
+    const effective: 'public' | 'private' = selectedSolo ? 'private' : visibility;
+    setCreating(effective);
     try {
       const defs = getGameUi(selectedGame)?.meta.options ?? [];
       const options = Object.fromEntries(
         defs.map((def) => [def.id, createOptions[def.id] ?? def.default]),
       );
-      const res = await api.createMatch(selectedGame, visibility, options);
+      const res = await api.createMatch(selectedGame, effective, options);
       navigate(`/m/${res.match.id}`);
     } catch (err) {
       show(errorMessage(err), 'error');
@@ -123,6 +127,7 @@ export function useLobby() {
 
   const selectedUi = getGameUi(selectedGame) ?? gameUis[0] ?? null;
   const liveGame = games.find((g) => g.id === selectedGame) ?? null;
+  const selectedSolo = selectedUi ? isSoloGame(selectedUi.meta) : false;
   const pickerGames = gameUis.map((ui) => {
     const live = games.find((g) => g.id === ui.meta.id);
     return {
@@ -155,6 +160,7 @@ export function useLobby() {
     busyId,
     selectedUi,
     liveGame,
+    selectedSolo,
     pickerGames,
     toast,
     show,
