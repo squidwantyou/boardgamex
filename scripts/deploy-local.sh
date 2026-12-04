@@ -41,7 +41,6 @@ sudo rsync -a --delete --chmod=D755,F644 \
   --exclude 'apps/web/src' \
   --exclude 'apps/web/dist' \
   --exclude 'bgx_seasons/src' \
-  --exclude 'bgx_seasons/docs' \
   "$ROOT"/ "$APP_DIR"/
 
 echo "==> 重启 bgx"
