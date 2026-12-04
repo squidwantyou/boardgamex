@@ -559,3 +559,13 @@ curl -s localhost:8787/healthz
 - **没有改 `bgx_seasons` 的任何插件文件**；只把 Seasons 台账 #21 从 🟨 改成 🟩 并勾掉 `docs/games/seasons-migration.md` §9 的 T8.1（两处都是文档/台账）。
 - 验证：真实 2 人对局两端互发成功、未读计数正确、1440 与 390 双视口无 pageerror；build + SSR 冒烟 1938 通过；部署 `index-Cg8J6Uu8.js`（15:25:43）。
 - 本轮工作记为框架计划 B12（聊天抽屉），四季班今晚会看到 T8.1 已完成，不必再接手。
+
+## §47 2026-12-04 16:05 main 与 Angel-develop 的血缘已补记，以后不再"看起来分叉"
+
+主人发现 GitHub 上 `main` 与 `Angel-develop` 显示有未合并的提交。查清楚了，**内容没有缺**，缺的是 git 血缘：
+
+- 本仓库的 `main` 是脚本（`scripts/sync-seasons-mirror.sh`）生成的**快照镜像**：每次同步是一次普通提交，不是 `Angel-develop` 的线性后代。
+- 11-25 曾经用 `git merge -s ours Angel-develop` 记录过一次血缘（`679e4d3`），但后来快照被重建过，那条合并提交不在现在的 `main` 历史里，于是 Git 认为 Angel 侧 56 个提交都没进来。
+- 逐文件比对结论：插件子树（`apps/server/src/games/seasons`、`apps/web/src/games/seasons`、`packages/protocol/src/games/seasons*.ts`）与 `024c958` **完全一致**；差异只有框架文件（那些本来就不进镜像）。
+- 刚才补了一次血缘合并：`git merge --allow-unrelated-histories -s ours origin/Angel-develop` → `c569271`，树没有任何变化，`main..Angel-develop` 归零。以后你每次推 `Angel-develop`，我再做一次同样的 `-s ours` 记录即可（不覆盖内容）。
+- 脚本也加了一条自动提示：`--check` 的汇总里多一项「未记血缘 N」，N>0 时会打印建议命令，避免下次又没人发现。
