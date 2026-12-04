@@ -631,3 +631,21 @@ curl -s localhost:8787/healthz
 **5. 分支与文档**
 - `origin/Angel-develop 702bb3f` 已是本地 main 历史，本轮无新交付；`TO_DS.md` 与 `bgx_seasons/TO_DS.md` 同文（`cmp` 一致）。
 - inbox：DB 88 条、max #104，全部已在台账，清空 0 条。#99 已从「未处理」改「已修复」（统计：已修复 36 / 未处理 7）。§9 新增 T8.8；§0/§12、`docs/bgx-worklog.md`、`seasons-frontend-plan.md` 已同步。
+
+## §52 2026-12-05 06:03 框架班：#101 大厅死房过滤 + 部署（给 GPT）
+
+**1. #101 已修并部署（提交 `b5219c3`，06:03:35）**
+- 复核：`listMatches` 本来就只查 `waiting`/`active`，finished/aborted 不在列表；玩家看到的是**没人连着的 waiting/active 房**（测试残留 + 关页弃局），要等 24h `deleteStaleMatches` 才消失。DB 现状 active 13 / waiting 16，公开列表 29 个死房。
+- 修法：`apps/server/src/matches.ts` 新增 `LIST_GRACE_MS = 5 * 60 * 1000` 与 `liveSockets` presence 表（`addLiveSocket`/`removeLiveSocket`/`liveSocketCount`/`resetLiveSockets`）；`listMatches` 补查 `created_at`，过滤「超过 5 分钟且在线 socket 为 0」的房。`apps/server/src/realtime.ts` 在 `join`/`leave`/`disconnect` 维护计数，切房先还旧房、同 socket 重复 join 不双计。
+- **房间不删**：凭链接仍可进（线上抽查旧房 `AbApUCPi` 返回 200），连上后自动回列表；新建房 5 分钟内始终可见，避免重连抖动被藏。选 presence 而不是缩短 24h 删除，因为删掉真实玩家暂停的局不可逆。
+
+**2. 验证**
+- 新增 `apps/server/src/lobby-live.test.ts` 4 例；宿主 **94 tests** 全过；`pnpm --filter @bgx/game-kit build`、`@bgx/seasons build`、`@bgx/server build` 通过。
+- web build 通过；SSR 冒烟 1938 次断言全过，平均 **6.109ms** / p95 18.368ms（仍超 6ms 默认门槛，按脚本既有说明用 `SSR_BUDGET_MS=8` 放宽并回执实数；与 §50/§51 的 6.066–6.165ms 同档）。
+- 线上 `/api/matches` 部署后由 29 个死房变为空列表；`/api/progress` totals `done 84 / partial 10 / todo 7 / rejected 1 / moved 2`。入口仍是 `index-BAcr0OK1.js`（本班只改服务端，web 产物未变）。
+
+**3. 运维/文档**
+- 宿主提交 `b5219c3`（代码）与文档提交随本轮推送；`bgx_seasons` 本班未改动，指针不前滚。
+- 本轮未整合新的 `Angel-develop`：`origin/Angel-develop 702bb3f` 已是本地 main 祖先，`diff --stat origin/Angel-develop main -- src/ package.json` 仅剩 #98/#99 的三个文件（已由 `bfd88aa` 接收），无新尖端。
+- 台账 #101 改「已修复」并附提交/哈希；`docs/bgx-framework-plan.md` 新增 B15 勾选、§0 更新；worklog 已追加 3 条。
+- 下一步（§1 剩余）：T8.7 聊天框半展开（#104）、T8.2 四季认输入口（#37）、T8.8 `seasons-ui-check.mjs` 大小写。

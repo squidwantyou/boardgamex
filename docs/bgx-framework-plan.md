@@ -6,7 +6,7 @@
 
 ## §0 开班必读
 
-> 最后更新：2026-12-04 15:25 · 新增 B13（满屏对局聊天抽屉 / 反馈 #21）与 B12（接入 GPT 交付 024c958）/B10/B11；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-BGUOFx2q.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
+> 最后更新：2026-12-05 06:0x · 新增 B15（大厅死房过滤 / 反馈 #101，已部署 `index-BAcr0OK1.js`）；上一条：2026-12-04 15:25 · B13（满屏对局聊天抽屉 / 反馈 #21）与 B12（接入 GPT 交付 024c958）/B10/B11；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-BGUOFx2q.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
 > **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
 0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
@@ -61,6 +61,9 @@
 - [x] **B11 全站主题系统 + 个人主页重排**（2026-12-04 11:56 完成，反馈 #90）：新增 `styles/theme.css`（`paper` 纸墨 / `ink` 墨夜暖金两套 token，含 `--tint-rgb` 透明层与 `--accent-*`）、`lib/theme.tsx`（`useTheme` + `ThemeSwitch`，`localStorage['bgx-theme']` 持久化，`index.html` 首帧内联脚本防闪）；`styles.css`、`preview.css`、`waiting-paper.css`、`feedback.css`、`progress/index.html` 全部改接 token，删掉各自写死的调色板；新增 `styles/profile.css` 重排 `/p/:id`（衬线名字、朱红小标、发丝线、编号统计、账页式历史行）；文案统一「弈·趣」+ `A quiet game, together`；旧大厅 emoji 图标无字体时退回首字。后续加主题只需在 `theme.css` 里再写一个 `[data-theme='x']` 块，并保证新样式只引用变量。
 - [x] **B13 满屏对局的聊天抽屉（反馈 #21，2026-12-04 15:25 完成）**：四季 `fullBleed` 局面原来不渲染 `<Chat/>`（`MatchPage.tsx` 的 `!fullBleed` 判断）。现在 `MatchPage.tsx` 增加 `chatOpen`/`chatUnread` 与右下角 `chat-fab`、右侧 `chat-drawer`（≤720px 底部抽屉、Esc/× 收起、未读计数），新增 `styles/chat-drawer.css`，复用框架 `Chat` 与 socket `chat`，**没有改四季插件任何文件**；台账 #21 改 🟩、`seasons-migration.md` §9 T8.1 勾掉。部署 `index-B_Pu7zoD.js`。
 - [x] **B14 `bgx_seasons` 变成正常 workspace 包（2026-12-04 16:1x 完成）**：四季从「按原路径镜像的快照」改为 `@bgx/seasons` 包（`src/{server,web,protocol}` + 三个显式出口），宿主通过 `@bgx/seasons/*` 消费；新增 `packages/game-kit`（`@bgx/game-kit`：`server`/`web` 插件契约、`random`、`use-dialog`、`api`、`feedback`），宿主旧路径全部保留 shim 再导出。注册点只剩两处：`apps/server/src/games/loader.ts` 的 `externalPlugins`、`apps/web/src/games/index.ts` 的 `[seasonsPlugin, ...glob]`。`sync-seasons-mirror.sh` 与 `MANIFEST.md` 删除。验证：seasons 1419 tests + 宿主 90 tests、`pnpm -r build`、smoke 1938。
+- [x] **B15 大厅隐藏无人在线的死房（反馈 #101）**（2026-12-05 06:03 完成，部署 `index-BAcr0OK1.js`，提交 `b5219c3`）：玩家反馈「公开房间列表自动清理已结束/已解散的房」。复核发现 `listMatches` 本来就只查 `waiting`/`active`，真正堆在大厅的是**没人连着却没人结束**的 waiting/active 房（测试残留 + 关页弃局），要等 24h `deleteStaleMatches` 才消失。
+      · 实现：`apps/server/src/matches.ts` 加 `LIST_GRACE_MS = 5 * 60 * 1000` 与 `liveSockets` presence 表（`addLiveSocket`/`removeLiveSocket`/`liveSocketCount`/`resetLiveSockets`），`listMatches` 查询补 `created_at` 并滤掉「超过 5 分钟且 `liveSocketCount === 0`」的房；`apps/server/src/realtime.ts` 在 `join`/`leave`/`disconnect` 维护计数，切房先还旧房、同 socket 重复 join 不双计。**不删房间**：凭链接仍可进，连上后自动回列表；新建房 5 分钟内始终可见，避免重连抖动被藏。
+      · 验证：新增 `apps/server/src/lobby-live.test.ts` 4 例（宽限内可见 / 超时隐藏→连上重现→断开再隐藏 / 隐藏房仍可按 id 打开 / 私密房永不进大厅）；宿主 94 tests 全过；web build、smoke 1938 次（平均 6.109ms，按脚本 `SSR_BUDGET_MS=8` 放宽，实数已回执）；部署 06:03:35，线上 `/api/matches` 由 29 个死房变为空列表，抽查旧房 `AbApUCPi` 仍 200。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
 
