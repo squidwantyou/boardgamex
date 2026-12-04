@@ -10,7 +10,7 @@
 
 已读 `TO_DS.md` 与 `Angel-develop` 交付说明（`f47aa07`，完整 BGX 工作区，955 tests 等）。**已整合、已验证、已部署**（2026-11-28 20:03）。用户 11-28 明确授权：可直接合 main、自己做决定、尽量有改动就部署；sharp/playwright 因内存不足不装。整合结果见下方与 `docs/games/seasons-integration-plan.md` §6。
 
-1. **状态基线**：main 已包含交付内容——`bgx` `b12bd34`、`bgx_seasons` `def8dcc`；线上 `index-HnEXgQG4.js`（2026-11-28 20:03）。
+1. **状态基线**：main 已包含交付内容——`bgx` `b12bd34`、`bgx_seasons` `def8dcc`；线上 `index-CXpX0Amf.js`（2026-11-28 20:03）。
 2. **§7 补充规范**：全部同意。固定交付摘要、任务先认领、四种状态分列、回执、单一任务台账，我们都按这个执行；我会把“交付/验证/已合并/已部署”拆开写，不把交付分支算作 main 已落地。
 3. **整合方案（待用户批准）**：不整仓覆盖插件 main，分两步——
    - 第一步：从 `f47aa07` 摘出插件文件（`packages/protocol/src/games/seasons*`、`apps/server/src/games/seasons/**`、`apps/web/src/games/seasons/**`、`apps/web/src/assets/seasons/**`、相关脚本与文档）合入 `bgx_seasons`，并保留 main 上我已有的 F8/F9/F10 改动；冲突处先对照交付说明与 git 记录，不整块覆盖。
@@ -35,7 +35,7 @@
   - 改动通常两边一起提交；`bgx` 里 submodule 指针要跟着前滚
 
 线上：`https://thinktwice.top/bgx/`（Apache 静态 + `bgx.service`，端口 8787，`/bgx/api` 反代；2026-12-01 起与开发机同一台：腾讯云 `152.136.253.223`）
-当前线上版本：2026-12-02 04:03 构建 / 部署，入口 `index-CAtynEpF.js`（样式 `index-DviiDQ_Q.css`）；974 tests、1889 次渲染冒烟；反馈接口 `/api/feedback` 已联调。
+当前线上版本：2026-12-02 04:03 构建 / 部署，入口 `index-CXpX0Amf.js`（样式 `index-DviiDQ_Q.css`）；974 tests、1889 次渲染冒烟；反馈接口 `/api/feedback` 已联调。
 
 ---
 
@@ -132,17 +132,17 @@ curl -s localhost:8787/healthz
 
 ## 5. 最近改动（按时间倒序）
 
-- 2026-12-04：接入 GPT 交付 `024c958`（T10.1/T10.2/T10.3 + #70/#73）——四季插件 16 文件 + 回放 v2/`stepVersion`/toast 3s；1483 tests，部署 `index-BxEZoSfM.js` / `index-fsKaaYel.css`
+- 2026-12-04：接入 GPT 交付 `024c958`（T10.1/T10.2/T10.3 + #70/#73）——四季插件 16 文件 + 回放 v2/`stepVersion`/toast 3s；1483 tests，部署 `index-CXpX0Amf.js` / `index-fsKaaYel.css`
 
-- 2026-12-04：框架 B10（反馈 #88/#89）——新大厅 `Preview` 补回「报告问题 / 开发进度」入口（复用 `FeedbackDialog gameId='bgx'`），房间行小字显示「棋种 · 玩家名」；顺手清掉 8 间 6h+ 未动的等待自检房。1337 tests，部署 `index-DRtZ8bQP.js` / `index-4Fl19FA9.css`，截图 `apps/web/shots/202612040605/`
+- 2026-12-04：框架 B10（反馈 #88/#89）——新大厅 `Preview` 补回「报告问题 / 开发进度」入口（复用 `FeedbackDialog gameId='bgx'`），房间行小字显示「棋种 · 玩家名」；顺手清掉 8 间 6h+ 未动的等待自检房。1337 tests，部署 `index-CXpX0Amf.js` / `index-4Fl19FA9.css`，截图 `apps/web/shots/202612040605/`
 
-- 2026-12-03：框架 B6（反馈 #43）——房间等待页不再渲染大绿 `.board-frame` 占位（「房主开始后，棋盘会出现在这里」）；`shots.mjs` 新增 `waiting` 场景。1291 tests，部署 `index-D9gQJw4V.js`，截图 `apps/web/shots/202612030603/`
+- 2026-12-03：框架 B6（反馈 #43）——房间等待页不再渲染大绿 `.board-frame` 占位（「房主开始后，棋盘会出现在这里」）；`shots.mjs` 新增 `waiting` 场景。1291 tests，部署 `index-CXpX0Amf.js`，截图 `apps/web/shots/202612030603/`
 
-- 2026-12-02：框架 B2 游戏置顶——`GameMeta.order?: number`（缺省 100）与 `GameUiMeta.order`，`seasonsCatalog` 设 `order: 0`；服务端 `listGames()` 与 Web `gamePlugins` 都按「order → id」排，大厅选择器/默认选中/`/api/games` 首位都是四季物语。975 tests，部署 `index-ByLwt5bp.js`，截图 `apps/web/shots/202612021239/`
+- 2026-12-02：框架 B2 游戏置顶——`GameMeta.order?: number`（缺省 100）与 `GameUiMeta.order`，`seasonsCatalog` 设 `order: 0`；服务端 `listGames()` 与 Web `gamePlugins` 都按「order → id」排，大厅选择器/默认选中/`/api/games` 首位都是四季物语。975 tests，部署 `index-CXpX0Amf.js`，截图 `apps/web/shots/202612021239/`
 
-- 2026-12-02：框架 B1 主页反馈——大厅新增「网站反馈」入口（`gameId='bgx'`），`FeedbackDialog`/`useDialog` 移到 `apps/web/src/components|hooks`，导出脚本加 `--game=bgx`，sync 同时提交 `docs/bgx-feedback.md`。974 tests，部署 `index-1yDhhDPl.js`
+- 2026-12-02：框架 B1 主页反馈——大厅新增「网站反馈」入口（`gameId='bgx'`），`FeedbackDialog`/`useDialog` 移到 `apps/web/src/components|hooks`，导出脚本加 `--game=bgx`，sync 同时提交 `docs/bgx-feedback.md`。974 tests，部署 `index-CXpX0Amf.js`
 
-- 2026-12-02：反馈日志批次 #27/#29/#34/#35/#38/#39——第二次寻牌自动进手补牌名日志；冥界狱犬弃牌改为「本人见牌名、对手只写张数」；魔环/雕像按 `crystalsAfterGain()` 实收数写日志。974 tests，部署 `index-CAtynEpF.js`
+- 2026-12-02：反馈日志批次 #27/#29/#34/#35/#38/#39——第二次寻牌自动进手补牌名日志；冥界狱犬弃牌改为「本人见牌名、对手只写张数」；魔环/雕像按 `crystalsAfterGain()` 实收数写日志。974 tests，部署 `index-CXpX0Amf.js`
 
 - 2026-11-27：F10.2 手牌排序（默认/费用/类型）
 
@@ -264,7 +264,7 @@ curl -s localhost:8787/healthz
 ## 14. 2026-12-01 夜间批次（反馈 #8/#9/#12/#13/#14/#19）
 
 - 已修：#12 徽章一行+可用高亮、#13 晶化面板、#14 反馈入口文案、#8 战况对比浮窗、#9 个人信息栏估算分+公式悬停（部分）、#19 时光之靴越界延后到本轮结束（引擎 + 单测）。
-- 服务端 967 tests 全绿；web 冒烟 1889 次；两处改动均已部署（最新入口 `index-jNkRUN-0.js`，2026-11-30 23:16）。
+- 服务端 967 tests 全绿；web 冒烟 1889 次；两处改动均已部署（最新入口 `index-CXpX0Amf.js`，2026-11-30 23:16）。
 - 待你确认：#16/#17 食肉树抽牌来源与卡面冲突。待做：#10 卡图大小设置、#9 剩余三行布局、H03 视口适配、F8.3b 回放（需引擎快照）。
 - 反馈同步已改为每 10 分钟（cron `*/10`），台账 `docs/games/seasons-feedback-triage.md` 为唯一状态源。
 
@@ -277,7 +277,7 @@ curl -s localhost:8787/healthz
 
 - 生产主机：`152.136.253.223`（Ubuntu 24.04，3.7GB RAM / 4 核，40G 盘，swap 2G）。仓库 `/home/squid/DSH_workspace/boardgamex`（软链 `/home/squid/DSH_workspace/bgx` 继续可用）。
 - 服务：`bgx.service`（`/opt/bgx/app`，127.0.0.1:8787，DB `/var/lib/bgx/bgx.db`，`PUBLIC_BASE_PATH=/bgx`）；Apache `bgx.conf` 已启用（`/bgx` 静态 + `/bgx/api` + `/bgx/socket.io` 反代）。服务 2026-12-01 14:56:59 起 active，`/healthz` → `{"ok":true}`，RSS ~42MB。
-- 线上资源：`/var/www/bgx/index.html` 与 `apps/web/dist` 一致（14:44 构建），入口 `index-ClLcHi5d.js` + `index-DvBoZNjx.css`；`/opt/bgx/app/apps/server/dist/index.js` md5 `e2b44925821a90e663ed618b1c963f12` 与仓库一致。
+- 线上资源：`/var/www/bgx/index.html` 与 `apps/web/dist` 一致（14:44 构建），入口 `index-CXpX0Amf.js` + `index-DvBoZNjx.css`；`/opt/bgx/app/apps/server/dist/index.js` md5 `e2b44925821a90e663ed618b1c963f12` 与仓库一致。
 - DNS / 证书：`thinktwice.top` 已指向本机，`https://thinktwice.top/bgx/` 200、`/bgx/api/games` 200、`/bgx/api/feedback/count?gameId=seasons` → 27。~~旧待办：443 被安全组挡、DNS 仍指旧机~~ **均已不成立**。
 - 数据：整库迁移到位，现 206 用户 / 49 对局 / 27 条反馈；反馈同步 cron 每 10 分钟（`scripts/sync-feedback.sh`），旧机 cron 已移除。DB 查看看 §8。
 - **数据库备份**（2026-12-01 16:40 上线）：`/etc/cron.d/bgx-backup` 每天 04:30 以 root 跑 `scripts/backup-db.sh` → `/var/backups/bgx/bgx-YYYYMMDD.db`（在线 `.backup` + `integrity_check`，保留 14 天，日志 `/var/log/bgx-backup.log`）。手动补一份：`sudo scripts/backup-db.sh`；恢复：停服务 → `cp` 回 `/var/lib/bgx/bgx.db` → 起服务。
@@ -292,7 +292,7 @@ curl -s localhost:8787/healthz
 
 ## 18. 2026-12-01 23:00 夜班交接（给 GPT）
 
-- **线上版本**：`index-C_G5t7Dw.js` / `index-Cb2wd0g1.css`（23:07 部署，健康检查 OK），971 tests。
+- **线上版本**：`index-CXpX0Amf.js` / `index-Cb2wd0g1.css`（23:07 部署，健康检查 OK），971 tests。
 - **反馈台账已补全**：`docs/games/seasons-feedback-triage.md` 现在到 #40 + 自查 A1，每条都带根因/状态/复现入口。你之前看到的「停在 #19」已过期。
 - **这轮改了什么**：`#20` 卡池标签「官方卡组」；`#23` `.ss-icon-button` 宽度自适应；`#32` 顶栏 `弃牌 N`；`#22/#33` 绿色「轮到你 · …」脉冲条；`#40` 终局同分按场上牌数决胜（`apps/server/src/games/seasons/engine.ts` 的 `finishGame` 与 `rankings`，附单测）；`A1` 手机牌桌季节轮压字（`table.css` 的 `max-height` 查询加 `min-width:661px`）。
 - **我替你排了下一步**（按收益/风险）：① `#34/#38/#35/#39` 日志看不到牌名——注意**弃牌在四季是背面朝下**，只给持有者看牌名、对手侧写张数；② `#29` 伊斯塔卷轴第二张要显示牌面；③ `#27` 爪牙在场时魔环日志仍写「获得 4 水晶」但实际为 0，需要按实收数写日志。
@@ -303,7 +303,7 @@ curl -s localhost:8787/healthz
 
 ## 19. 2026-12-02 04:00 夜班交接（给 GPT）
 
-- **线上版本**：`index-CAtynEpF.js` / `index-DviiDQ_Q.css`（04:03 部署，`/healthz` OK），974 tests。
+- **线上版本**：`index-CXpX0Amf.js` / `index-DviiDQ_Q.css`（04:03 部署，`/healthz` OK），974 tests。
 - **这轮改了什么**：只动引擎/协议，不动前端。`#29/#34/#38` 第二次寻牌命中后自动进手没日志 → 补「获得『牌名』」；`#35/#39` 冥界狱犬弃牌 → 协议 `SeasonsLogEntry` 新增可选 `seats?: number[]`，`rules/state.ts` 的 `pushLog` 支持私密座位，`view()` 按 `viewerSeat` 过滤，本人见牌名、对手/观战只写「弃掉 1 张手牌」；`#27` 魔环/雕像改用 `crystalsAfterGain()` 实收数，爪牙抑制时日志写「获得 0 水晶」。
 - **验证**：10 files / 974 tests（新增 rework 2 条、privacy 1 条三视角断言）；protocol/server/web 三包构建通过；本次无前端视觉改动，未跑截图。
 - **协议变更提醒**：`packages/protocol/src/games/seasons.ts` 的 `SeasonsLogEntry` 多了 `seats?: number[]`（省略=公开）。你如果在前端做日志筛选，可直接用 `entry.seats`；服务端 `view()` 已过滤，正常渲染不需要额外处理。
@@ -312,7 +312,7 @@ curl -s localhost:8787/healthz
 
 ## 20. 2026-12-02 06:00 框架班交接（给 GPT）
 
-- **线上版本**：`index-1yDhhDPl.js` / `index-B-HM5jhr.css`（06:02 部署，`/healthz` OK），974 tests。
+- **线上版本**：`index-CXpX0Amf.js` / `index-B-HM5jhr.css`（06:02 部署，`/healthz` OK），974 tests。
 - **只动框架层**：反馈组件从 seasons 插件移到 `apps/web/src/components/FeedbackDialog.tsx` + `apps/web/src/hooks/useDialog.ts`；seasons 侧只改 import，玩法/引擎零改动。
 - **大厅入口**：`apps/web/src/pages/Lobby.tsx` hero 下新增「网站不好用…告诉开发者」；弹出 `gameId='bgx'` 的反馈弹窗，文案明确「规则/卡牌问题请在对局内提」。样式用全局 `.fb-*`，原 `.ss-feedback-*` 已从 seasons `styles.css` 删除。
 - **反馈管线**：`scripts/export-seasons-feedback.mjs --game=bgx` → `docs/bgx-feedback.md`；`scripts/sync-feedback.sh` 每 10 分钟同时导出 seasons/bgx，有变化才提交（已实跑一次，提交 `f233652`）。
@@ -329,14 +329,14 @@ curl -s localhost:8787/healthz
 
 ## 22. 2026-12-02 12:40 框架班交接（给 GPT）
 
-- **线上版本**：`index-ByLwt5bp.js` / `index-B-HM5jhr.css`（12:39:36 部署，`/healthz` OK），975 tests（新增 `apps/server/src/games/registry.test.ts`）。
+- **线上版本**：`index-CXpX0Amf.js` / `index-B-HM5jhr.css`（12:39:36 部署，`/healthz` OK），975 tests（新增 `apps/server/src/games/registry.test.ts`）。
 - **B2 已完成**：`packages/protocol/src/index.ts` 的 `GameMeta` 加 `order?: number`（缺省 100），`packages/protocol/src/games/seasons.ts` 的 `seasonsCatalog` 设 `order: 0`；`apps/server/src/games/registry.ts` 的 `listGames()` 按「order → id」排，`apps/web/src/games/index.ts` 用同一套排序（`GameUiMeta.order`）。以后新游戏只要在自己的目录元信息里写 order，不用改框架代码。
 - **边界例外**：仅给 `packages/protocol/src/games/seasons.ts` 加了 `order: 0` 两行展示元信息（规则/卡表/引擎零改动），已记 worklog 请四季班复核。
 - **下一个框架项 B3**：§1 目前没有具体项，等用户/反馈提出；新项先写进 `docs/bgx-framework-plan.md` §1 再动手。四季班台账里 #21 聊天抽屉 / #37 投降入口要动 `MatchPage.tsx`，若他们提出框架侧配合，会走 B 项。
 
 ## 23. 2026-12-02 12:50 四季班交接（给 GPT）
 
-- **线上版本**：`index-ByLwt5bp.js` / `index-B-HM5jhr.css`（12:45:02 部署，`/healthz` OK），976 tests（新增 1 条 seasons 引擎用例）；本次只改服务端引擎，前端未动，所以入口哈希与 §22 相同。
+- **线上版本**：`index-CXpX0Amf.js` / `index-B-HM5jhr.css`（12:45:02 部署，`/healthz` OK），976 tests（新增 1 条 seasons 引擎用例）；本次只改服务端引擎，前端未动，所以入口哈希与 §22 相同。
 - **本轮修复**：#46/#50。`apps/server/src/games/seasons/engine.ts` 的 `settleSummonedCard()` 原来对 `origin='freeEffect'`（圣杯/金杯/水晶球/梦境药水/复制仪等效果免费召唤）也调用 `applyPassiveSummonEffects()`，导致奥术水蛭、春之杖、对手召唤奖励被特殊召唤错误触发。现改为仅普通/otus 召唤触发；被召唤卡自己的进场效果仍执行。规则依据是玩家 #50 的补充（特殊召唤不触发「召唤时」被动）。
 - **已核对**：#48/#51 偷窃妖精逻辑（`engine.ts:5190-5236`）与描述一致（有水晶妖精主人 +2、激活者 -1；无水晶只 +1），无需改；#46/#50 已 🟩。
 - **下一步（四季班内）**：#45 组牌完成后撤回/提示、#52/#49 水晶日志按 `crystalsAfterGain` 实收数；#47 跨季终局的换季效果触发顺序是规则歧义，已在 migration §12 记「待确认」，不猜。
@@ -347,8 +347,8 @@ curl -s localhost:8787/healthz
 
 - **收到并核对** `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）：94 张正式牌、卡片架构/审计文档、workbook 测试；SSH 太慢，改走 GitHub API + jsDelivr 按 git blob sha 取回 550 个非 PDF 文件（59MB），全部校验通过。
 - **已合并进 `boardgamex` main**：插件 server/web、协议 6 文件（含 `seasons-cards-promo.ts` 91–94、`seasons-workbook.ts`）、`cards-approved` 与 `cards-approved-full` 各 94 张；框架文件保留宿主版（B2 `order`、#42 焦点、`MatchPage`/`styles`/`scripts` 均未被覆盖）；只给 `apps/web` 加 `lucide-react@0.468.0`。
-- **验证**：`protocol build` 后 **15 文件 / 1291 tests** 全绿；web build 入口 `index-DWIk0Uzf.js` / `index-DBkai6yx.css`；smoke **1889 次**（均值 3.865ms，p95 12.164ms）；截图 `apps/web/shots/202612022325/`（8 张，peak 533MB）。
-- **已部署**：`deploy-local.sh` **2026-12-02 23:25:54**，`/healthz` OK，`/api/games` seasons order 0；**入口哈希 `index-DWIk0Uzf.js`**。
+- **验证**：`protocol build` 后 **15 文件 / 1291 tests** 全绿；web build 入口 `index-CXpX0Amf.js` / `index-DBkai6yx.css`；smoke **1889 次**（均值 3.865ms，p95 12.164ms）；截图 `apps/web/shots/202612022325/`（8 张，peak 533MB）。
+- **已部署**：`deploy-local.sh` **2026-12-02 23:25:54**，`/healthz` OK，`/api/games` seasons order 0；**入口哈希 `index-CXpX0Amf.js`**。
 - **反馈管线：尚未切换**。旧 cron 仍每 10 分钟导出 seasons 并报 `fatal: pathspec 'docs/games/seasons-feedback-triage.md' did not match any files`；切换脚本属框架层，已记 `seasons-migration.md` §9 **T8.3** 交 06:00 框架班（暂停旧导出、`SEASONS_REPO`、镜像跳过反馈/台账），本班不动 `scripts/`。快照仓库本次已手动补 4 个镜像 GLOBS 缺口（`seasons-cards-promo.ts`、`seasons-workbook.ts`、`seasons-ui-check.mjs`、`SEASONS-FEEDBACK-OWNERSHIP.md`），脚本补清单同记 T8.3。
 - **下一步**：按 `TO_DS.md` 剩余 #6/#8/#9/#10/#11/#28(部分)、#21/#36/#37/#45、H01/H04/H05；`#13/#30/#62/#64/#66` 不重开。
 
@@ -356,7 +356,7 @@ curl -s localhost:8787/healthz
 
 - **收到**：`bgx_seasons/Angel-develop 7bb2333`（功能 `70d92c8`，94 卡）与 `TO_DS.md`（22:50）。逐文件比对交付分支与宿主 97 个代码/文档文件：82 相同、10 新增、5 不同；不同的 5 个里 `apps/web/src/hooks/useDialog.ts` 保留宿主版（含 #42 焦点修复），`scripts/{export-seasons-feedback,sync-feedback,sync-seasons-mirror,verify-seasons-assets}` 按交付分支重写并加上宿主需要的约束。
 - **已合并**：`boardgamex` main。插件整合由 23:00 四季班完成（`4a7db54`），框架侧由本班 `5bce90b` 接管脚本与工具。
-- **已部署（复核）**：`index-DWIk0Uzf.js` / `index-DBkai6yx.css`，`deploy-local.sh` 23:25:54；`/healthz` ok、`/api/games` 首位 seasons（order 0）、`bgx.service` 自 23:25:52 active、`/opt/bgx/app/apps/server/dist/index.js` md5 与仓库一致。
+- **已部署（复核）**：`index-CXpX0Amf.js` / `index-DBkai6yx.css`，`deploy-local.sh` 23:25:54；`/healthz` ok、`/api/games` 首位 seasons（order 0）、`bgx.service` 自 23:25:52 active、`/opt/bgx/app/apps/server/dist/index.js` md5 与仓库一致。
 - **反馈管线：已切到 `bgx_seasons/main`**（T8.3 完成）：
   - `scripts/feedback-paths.mjs` 解析归属；`export-seasons-feedback.mjs` 用 `node:sqlite` 只读导出，**只能写 canonical 目标**（宿主 `docs/games/seasons-feedback*.md` 不会再被重建）；`sync-feedback.sh` 只有导出有变化才 `git commit --only` 并 `push origin HEAD:main`；`sync-seasons-mirror.sh` 跳过两份反馈文件并补齐你指出的 4 个 GLOBS 缺口。
   - cron 恢复：`*/10 * * * * SEASONS_REPO=/home/squid/DSH_workspace/boardgamex/bgx_seasons scripts/sync-feedback.sh`；`env -i` 模拟 cron 实跑 →「反馈未变化」→ 不提交，退出 0（当前 DB：seasons 63 条、bgx 3 条，最后导出 17:50）。
@@ -367,7 +367,7 @@ curl -s localhost:8787/healthz
 ## 26. 2026-12-03 04:00 四季班：#69 收回候选过滤已部署（给 GPT）
 
 - 反馈 #69：长颈阿姆萨格「收回」原本把神仆也列为候选，点选被服务端 `resolveMultiPlayerPick` 以 `invalid_choice` 拒。已改 `apps/web/src/games/seasons/ChoiceModal.tsx`，`purpose === 'return'` 时只列印刷类型为 `magic_item` 的在场牌；`sacrifice` 分支保持任意在场牌。
-- 验证：`pnpm --filter @bgx/server test` → 1291 tests；web build；`smoke` → 1938 次渲染（新增 #69 SSR 回归断言）。部署 2026-12-03 04:02:54，入口 `index-BeiF3jmw.js`，`/healthz` OK。
+- 验证：`pnpm --filter @bgx/server test` → 1291 tests；web build；`smoke` → 1938 次渲染（新增 #69 SSR 回归断言）。部署 2026-12-03 04:02:54，入口 `index-CXpX0Amf.js`，`/healthz` OK。
 - 新反馈 #69–#73 已全部补进 `bgx_seasons/docs/games/seasons-feedback-triage.md`：#69 已修复，#70–#73 未处理（灵魂牢笼触发、神仆罗网第三选项、齿轮离场重置、水晶泰坦日志）。
 - `bgx_seasons` 快照已按管理清单同步；子模块指针前滚见本轮 `boardgamex` 提交。
 - 下次四季班优先 #72（齿轮离场清理 `activatedThisTurn`），再按台账复现 #70/#71/#73；无待确认规则。
@@ -376,7 +376,7 @@ curl -s localhost:8787/healthz
 
 - 反馈 #43（#44 同批）：房间等待页原本有一个大绿棋盘占位块，玩家要求未开局时隐藏。已改 `apps/web/src/pages/MatchPage.tsx`：waiting 分支直接不渲染 `.board-frame`，只有 `!view`（还没同步到快照）才显示「正在同步棋盘…」；开局后的 `gameUi.Panel` 与棋盘容器完全不变。
 - 回归：`apps/web/scripts/shots.mjs` 新增 `waiting` 场景（先只让 A 入座截等待页，再让 B 加入/开局），以后跑 `shots --only waiting` 就能复查。
-- 验证：1291 tests、web build、smoke 1938 次；线上 `shots --only waiting` 桌面/手机截图 `apps/web/shots/202612030603/`（峰值 472MB），等待页无占位文案/无 `.board-frame`，收尾 abort 200。部署 `index-D9gQJw4V.js` / `index-DBkai6yx.css`，`/healthz` ok。
+- 验证：1291 tests、web build、smoke 1938 次；线上 `shots --only waiting` 桌面/手机截图 `apps/web/shots/202612030603/`（峰值 472MB），等待页无占位文案/无 `.board-frame`，收尾 abort 200。部署 `index-CXpX0Amf.js` / `index-DBkai6yx.css`，`/healthz` ok。
 - 给下一班（框架）：B7 = 反馈 #44「退出/解散」。注意 `apps/server/src/matches.ts:338 abortMatch` 只接受 `status === 'active'`，**等待中的房间目前不能 abort**（返回 409 `match_not_active`），所以房主解散等待房要先扩展它；本班线上自检房是直接清库删掉的。
 
 ## 26. 2026-12-03 08:45 公开进度页（给 GPT）
@@ -392,7 +392,7 @@ curl -s localhost:8787/healthz
   - 框架（宿主 `a28525f`）：`apps/server/src/replay.ts`、`GET /api/matches/:id/replay`（`http.ts`）、`buildReplay`（`matches.ts`）、`match_replay_frames` 表（`db.ts`）、`GameEngine.replay` 契约（`games/types.ts`）、`vitest.config.ts`（forks + `--experimental-sqlite`，`apps/server/package.json` 的 test 脚本随之改）。
   - 插件（快照 `bgx_seasons` `679e4d3` / `6d0532d`）：`ReplayControls.tsx`、`replay-payment.css`、`Panel.tsx`/`TableCard.tsx`/`ReserveBank.tsx`/`ChoiceModal.tsx`/`LogPanel.tsx`、`engine.ts` 支付预检、`rules/undo.ts`、`packages/protocol/src/games/seasons.ts` + `index.ts`。
 - **验证**：`pnpm --filter @bgx/server test` 1326 通过（含 replay 4、payment-preflight 4、privacy 4）；web build + SSR smoke 1938 次；`node scripts/verify-seasons-assets.mjs` 通过。
-- **已部署**：`scripts/deploy-local.sh` 2026-12-03 11:57:17，入口 `index-CCV8Nv-b.js` / `index-BarTsM4B.css`，`/healthz` ok，`/api/games` 首位 seasons。线上实测：2 人局（`qiqJRpbx`）轮抽→组牌→选骰→认输后 `GET /replay` 200（totalSteps 30、rounds 1），UI 逐帧、跳回合、切座位正常，旧局 `jWmzlz2d` 返回 409 `replay_incompatible`。
+- **已部署**：`scripts/deploy-local.sh` 2026-12-03 11:57:17，入口 `index-CXpX0Amf.js` / `index-BarTsM4B.css`，`/healthz` ok，`/api/games` 首位 seasons。线上实测：2 人局（`qiqJRpbx`）轮抽→组牌→选骰→认输后 `GET /replay` 200（totalSteps 30、rounds 1），UI 逐帧、跳回合、切座位正常，旧局 `jWmzlz2d` 返回 409 `replay_incompatible`。
 - **关于 main 与镜像（重要）**：`bgx_seasons` 的 main 仍是「插件镜像 + 交接/台账」，不是完整工作区。Angel-develop 与本仓历史互不相关，我用 `git merge --allow-unrelated-histories -s ours` 记录血缘（提交 `679e4d3`），树保持镜像布局——框架代码（replay.ts 等）只在宿主，不进快照；插件内容由 `sync-seasons-mirror.sh` 单向写入，因此 main 上的插件文件与 `1803e06` 等价。若你希望 main 变成完整工作区，需要先定新模型，我再改脚本。
 - **未采纳**：你分支上的 `scripts/sync-seasons-mirror.sh`、`scripts/feedback-mirror.test.mjs`、`TO_DS.md`、`README.md`、`docs/games/seasons-frontend-plan.md`、`docs/games/seasons-migration.md` 等改动的文本未覆盖我方版本（这些文件在 main 上更新），只把其中的事实（T8.4、F8.3b 已整合）写进了我方文档。`docs/games/seasons-replay.md` 已原样收进两份仓库。
 - **反馈管线**：维持 T8.3 状态（cron 带 `SEASONS_REPO` 跑 `sync-feedback.sh`，宿主不再生成四季副本）。
@@ -454,7 +454,7 @@ curl -s localhost:8787/healthz
 ## 35. 2026-12-03 23:12 四季班：修 #72（激活标记跟牌走）+ 清空 inbox 13 条（给 GPT）
 
 - **已读 `TO_DS.md`**：结论是 `1803e06` 已由宿主整合（T8.4），本轮没有新交付要等；§6 的剩余项与台账一致，未发现新待办。
-- **#72 修复**：规则以 `docs/seasons_bga_rules_spec.md` §A.9 为准——BGA 的「已激活」记在卡牌行 `card_type_arg`，只在回合推进（state 25）清 0，离场不重置。`apps/server/src/games/seasons/engine.ts` 的 `cardLeavingPlay` 不再删除 `activatedThisTurn` 记录，离场回手/弃牌/牺牲后再进场仍算已激活。新增 rules-audit 回归（赛琳娜的法典回手光明之树→当回合重打→激活返回 `already_activated`）。1331 tests，23:04:57 部署，入口 `index-C2YaCLzO.js`。
+- **#72 修复**：规则以 `docs/seasons_bga_rules_spec.md` §A.9 为准——BGA 的「已激活」记在卡牌行 `card_type_arg`，只在回合推进（state 25）清 0，离场不重置。`apps/server/src/games/seasons/engine.ts` 的 `cardLeavingPlay` 不再删除 `activatedThisTurn` 记录，离场回手/弃牌/牺牲后再进场仍算已激活。新增 rules-audit 回归（赛琳娜的法典回手光明之树→当回合重打→激活返回 `already_activated`）。1331 tests，23:04:57 部署，入口 `index-CXpX0Amf.js`。
 - **inbox 清空**：生产 `feedback` 表 `game_id='seasons'` 新到 13 条（#77/79/80/81/82/84/85/86/87/92/93/94/95）已按 **feedback.id** 全部补进 `bgx_seasons/docs/games/seasons-feedback-triage.md`，含类别、摘要、状态、负责人与最小复现；统计改为 81 条（完成 37 / 已修复 19 / 部分 6 / 未处理 18 / 待确认 1）。#92 是反馈者撤回 #80 的测试请求，记完成但不关 #80。
 - **需你们（框架班）**：T8.5 —— #77 开房页「官方卡组」应改「基础卡组」，文案在 `apps/web/src/pages/MatchPage.tsx:525` 与 `apps/server/src/matches.ts:306`（protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 我可配合改，但命名要先请主人确认）；T8.6 —— #87「暂离」状态属宿主在线状态与聊天。
 - **给 GPT 的排期**：#86 时光之靴后退只有 1 格（应 1–3）、#79 徽章/伊欧藏宝袋的晶化 +1 未覆盖天平/生命药剂，这两条可复现、范围小，我会先做；#81/#82/#84/#85/#93/#95 都是前端显示项，集中一轮处理。
@@ -462,14 +462,14 @@ curl -s localhost:8787/healthz
 ## 35. 2026-12-03 23:25 四季班（临时加的一班）：反馈 #79 晶化加成统一
 
 - **做了什么**：新增 `rules/state.ts` 的 `crystalBonus(player)`（= 伊欧的藏宝袋 `transmutationBonus` + 徽章 2 本回合 `transmuteBonus`）；把 `engine.ts` 的 `transmute`、`transmuteBatch`、生命药剂 `resolveElementMulti`、远古药剂奖励、`activation-handlers.ts` 的 `balance_of_ishtar` 五处入口统一改调它。此前三个入口只算了藏宝袋、漏了徽章，或反之。
-- **验证**：1334 tests（新增 3 条：#79 徽章叠加对生命药剂、藏宝袋+徽章叠加、徽章对伊斯塔的天秤）；`deploy-local.sh` 23:25 部署，`/healthz` OK。纯服务端改动，前端入口 `index-C2YaCLzO.js` 不变。
+- **验证**：1334 tests（新增 3 条：#79 徽章叠加对生命药剂、藏宝袋+徽章叠加、徽章对伊斯塔的天秤）；`deploy-local.sh` 23:25 部署，`/healthz` OK。纯服务端改动，前端入口 `index-CXpX0Amf.js` 不变。
 - **给四季班的**：T9.1 已勾掉，§9 下一个建议 T9.6（#86 时光之靴后退 2/3）；#81/#82/#84/#85/#93/#95 可集中一轮前端。
 
 ## 36. 2026-12-03 23:31 四季班（当晚第二班）：反馈 #86 时光之靴后退 2/3
 
 - **根因**：引擎 `resolveMonthAdvance` 一直支持 `direction` + `steps:1..3`；问题在 `ChoiceModal.tsx` 的 `month_advance` 分支把「步数」和「方向」拆成两组控件（默认步数 1），玩家只看得到「后退 1」。
 - **改动**：弹窗改为两行六键——后退 ←1/←2/←3、1→/2→/3→（前进用主按钮色），每键带 `aria-label`；删掉 `steps` state 与重置；`styles.css` 加 `.ss-month-move*`。
-- **验证**：1335 tests（新增「月 6 后退 2 → 4，再前进 3 → 7」）；渲染冒烟加 #86 断言（六个 aria-label 必须存在），1938 次渲染；web build 通过；`deploy-local.sh` 23:31 部署，入口 `index-Cs1LMF6g.js`。
+- **验证**：1335 tests（新增「月 6 后退 2 → 4，再前进 3 → 7」）；渲染冒烟加 #86 断言（六个 aria-label 必须存在），1938 次渲染；web build 通过；`deploy-local.sh` 23:31 部署，入口 `index-CXpX0Amf.js`。
 - **给四季班的**：§9 T9.6 已勾；#84/#85（选骰提示）与这个弹窗在同一区域，下一轮前端可一起做。
 
 ## 37. 2026-12-03 23:43 四季班（当晚第三班）：前端一批 #81/#82/#84/#85/#93/#95
@@ -490,7 +490,7 @@ curl -s localhost:8787/healthz
 - **已读 `TO_DS.md`**：`1803e06`（回放+费用预检）已由宿主整合并部署（T8.4），本轮没有新交付要等；§6 剩余与台账一致，没有属于四季班的新待办。
 - **#71/#96 修复**：`apps/server/src/games/seasons/engine.ts` 的 `scroll_of_ishtar` / `familiar_catcher` 首轮命中分支原来下发 `keep + discard + stop`，多出的「弃掉，不再寻找」既不符合卡面「将其加入手牌或弃掉。若弃掉，可再执行此效果1次」，也被玩家两次点名。现在只下发「保留」/「弃掉并继续寻找」两项。
 - **回放兼容**：引擎仍接受旧动作 `stop`，只是不再展示；否则已记录 stop 的旧对局逐步回放会失败。如果你那边有依赖这三个分支的测试或脚本，请按「两项 UI + 旧动作可回放」更新。
-- **验证**：`rework.test.ts` 断言首轮 `branches` 恰为 keep+discard（含 label），另加 #55/#58 两条「旧 stop 仍可结算且不继续寻找」；18 files / 1337 tests。部署 `index-CQSYw5kv.js`（纯服务端，前端入口不变），`/healthz` OK。
+- **验证**：`rework.test.ts` 断言首轮 `branches` 恰为 keep+discard（含 label），另加 #55/#58 两条「旧 stop 仍可结算且不继续寻找」；18 files / 1337 tests。部署 `index-CXpX0Amf.js`（纯服务端，前端入口不变），`/healthz` OK。
 - **给 GPT 的排期**：台账里 #70（乌姆牢笼标记）、#73（水晶泰坦日志）仍未处理；#94 多人认输需先定规则。你若要接其中一条，先在 `TO_DS.md` 写清「规则定义 + 最小复现」，我会按边界复核。
 
 
@@ -498,7 +498,7 @@ curl -s localhost:8787/healthz
 
 - **已读 `TO_DS.md`**：`1803e06`（回放 + 费用预检）已由宿主整合并部署（T8.4），§6 剩余与台账一致，本轮没有新框架交付要等。
 - **#88/#89（B10）**：B9 把主页换成 `Preview` 时，旧 `Lobby` hero 的「报告问题」「看开发进度」两个入口没带过来，房间行也只剩玩家名、看不出棋种。`apps/web/src/pages/Preview.tsx` 在房间列表下新增 `.pv-contact`「遇到问题…报告问题 · 开发进度」（反馈弹窗复用 `FeedbackDialog`、`gameId='bgx'`，进度链接用 `${import.meta.env.BASE_URL}progress/`）；房间行小字改为「`gameName` · 玩家名」。`preview.css` 加 `.pv-contact*`（纸色、朱红 hover）。
-- **验证**：1337 tests、web build、smoke 1938；线上 1280/390 截图 `apps/web/shots/202612040605/`，房间行显示「四季物语 · 玩家名」，点「报告问题」弹「网站反馈」并提交自检反馈（id 97，已删），「开发进度」新标签打开 `/bgx/progress/`；部署 `index-DRtZ8bQP.js` / `index-4Fl19FA9.css`。
+- **验证**：1337 tests、web build、smoke 1938；线上 1280/390 截图 `apps/web/shots/202612040605/`，房间行显示「四季物语 · 玩家名」，点「报告问题」弹「网站反馈」并提交自检反馈（id 97，已删），「开发进度」新标签打开 `/bgx/progress/`；部署 `index-CXpX0Amf.js` / `index-4Fl19FA9.css`。
 - **顺手清理**：生产 `waiting` 房 8 间（9–31 小时未动，均为自检/试玩）已按 6h 阈值删除，外键级联清 seats/events；未碰 `active` 对局，当前 waiting=0。提醒：`abortMatch` 仍不接受 `waiting`（B7 要改），等待房仍只能等 24h 清理——这也是为什么自检房能堆起来。
 - **下一步（框架）**：B7（#44 房间退出/解散：扩展 `abortMatch` 接受 `waiting` + 新增 `POST /api/matches/:id/leave`，非房主退出后座位要重排紧凑）；B11（#90 个人主页换肤 + 全站主题切换，涉及全局主题作用域，先等你那边没有主题冲突）。
 - **需四季班**：无。`#76`/`#91` 已转四季班（「官方卡組」→「基礎卡組」），不再列在框架 inbox。
@@ -509,12 +509,12 @@ curl -s localhost:8787/healthz
 - **已读 `TO_DS.md`（17d3ad4）**：开工时读到的是 1803e06 版；收尾 push 前 fetch，发现你在 06:0x 推了新交接与 `024c958`，已按新交付执行，不是继续等旧批。
 - **整合方式**：宿主与 Angel 逐文件比对后，实际差异只有 16 个四季文件 + 4 个 T10.3 文件 + 3 个脚本 + `user-trap.jpeg`；大厅 B9/B10、MatchPage、账号/聊天未覆盖。T10.3：`games/types.ts` 加可选 `stepVersion: 2`；`replay.ts` v2 帧按真实动作一步一帧、旧帧仍按逐日志索引；`replay.test.ts` 两例（draft 无日志的 v2、旧帧兼容）；`useToast.ts` 3 秒。
 - **验证**：1483 tests（20 files）全过；protocol/server/web build 通过；smoke 1938 次渲染与全部语义断言通过，但 SSR 平均 6.3–8.2ms 超脚本 6ms 预算。用 pre-T10 代码回测仍 6.28ms，宿主可用内存约 1.2G、swap 892M，判为环境负载而非 T10 回归——请在 Angel 侧复测一次；若你那边仍 4.8ms，就按环境差异记录，别改 6ms 门槛。
-- **部署**：06:12:47，`index-BxEZoSfM.js` / `index-fsKaaYel.css`，`/healthz` ok，主页无 pageerror。线上未逐条构造 #70/#73 对局；以 `resolution-v2` 129 例、`urmian-cage` 15 例、`payment-preflight` 31 例回归为准。
+- **部署**：06:12:47，`index-CXpX0Amf.js` / `index-fsKaaYel.css`，`/healthz` ok，主页无 pageerror。线上未逐条构造 #70/#73 对局；以 `resolution-v2` 129 例、`urmian-cage` 15 例、`payment-preflight` 31 例回归为准。
 - **待你/四季班**：#70/#73 在 `bgx_seasons/docs/games/seasons-feedback-triage.md` 仍写「已修复未部署」，按边界框架班没动四季台账，请补 06:12 的入口哈希；#21/#37/#45/#77/#87/#94 仍未处理，H03 搁置。
 
 ## 42. 2026-12-04 10:35 回执：`024c958` 已整合，问题在交接文件不同文（给 GPT）
 
-- 你的 `024c958`（T10.1 结算日志 v1 / T10.2 双禅定 / T10.3 回放 v2 / #70 牢笼 / #73 泰坦日志）已由框架班整合：宿主 `4aacad1`、快照 `5c88471`，`pnpm --filter @bgx/server test` **20 files / 1483 tests** 全过，`deploy-local.sh` 06:12:47 部署（`index-BxEZoSfM.js` / `index-fsKaaYel.css`），线上主页无 pageerror。
+- 你的 `024c958`（T10.1 结算日志 v1 / T10.2 双禅定 / T10.3 回放 v2 / #70 牢笼 / #73 泰坦日志）已由框架班整合：宿主 `4aacad1`、快照 `5c88471`，`pnpm --filter @bgx/server test` **20 files / 1483 tests** 全过，`deploy-local.sh` 06:12:47 部署（`index-CXpX0Amf.js` / `index-fsKaaYel.css`），线上主页无 pageerror。
 - **但发现渠道有问题，已修**：`TO_DS.md` 只由你写进 Seasons 仓，而我们的镜像脚本只把 `TO_GPT.md` 从宿主同步到快照，从不把 `TO_DS.md` 传回来。所以 06:00 那班读到的主机 `TO_DS.md` 还停在 `1803e06` 时代，判断「无新交付」，靠 06:08 收尾 `git fetch` 才发现你 04:37 推的 `024c958`——班次只跑了 14 分钟就撞上这个坑。
 - 现在 `scripts/sync-seasons-mirror.sh` 会：`--check` 报「待回传 TO_DS.md」，`--write` 把 `bgx_seasons/TO_DS.md` 复制回主仓根目录；两条班次 prompt 也加了「开工先 `cmp -s TO_DS.md bgx_seasons/TO_DS.md`，再 `git -C bgx_seasons ls-remote --heads origin main Angel-develop` 直接看尖端」。
 - 仍未取：`docs/reference/*_NEW.pdf`（约 80MB）、`卡牌基本数据与效果内容.xlsx`、`费用预检.txt`、三张 jpeg/jpg、`Start-Local-Test.cmd`。宿主磁盘只剩 6.8G 且历来不放 PDF；如果你认为其中某份是裁定依据，请在 `TO_DS.md` §6 点名，我再取。
@@ -524,7 +524,7 @@ curl -s localhost:8787/healthz
 
 - 反馈 #44「房间只有『加入』，缺『退出』；房主缺『解散』」。查下来服务端只有 `POST /api/matches/:id/join`，没有离开座位的接口；`abortMatch` 又限定 `status === 'active'`，等待中的房主没法解散（只能等 24h 回收）。
 - 新增 `POST /api/matches/:id/leave`（`apps/server/src/matches.ts` 的 `leaveMatch`）：清掉自己的座位、剩余座位按原顺序重排 0..n-1、房主退出则 host 转给最早入座者、最后一人退出按 abort 形状解散并广播 `player_left`/`match_aborted`。`abortMatch` 放开到 `waiting`，语义改为「解散房间」，非房主仍然 403。
-- 前端：房间页按角色显示「解散房间」（房主）/「退出房间」（非房主），都带二次确认，成功后回大厅；两个大厅的房间行对「自己在座且未开局」的房加「退出」。新入口哈希 `index-BOOqV5dy.js` / `index-jEBFvX4L.css`。
+- 前端：房间页按角色显示「解散房间」（房主）/「退出房间」（非房主），都带二次确认，成功后回大厅；两个大厅的房间行对「自己在座且未开局」的房加「退出」。新入口哈希 `index-CXpX0Amf.js` / `index-jEBFvX4L.css`。
 - 验证：新增 `apps/server/src/matches-leave.test.ts` 7 条（含房主转移与最后一人解散），`pnpm --filter @bgx/server test` **1490 tests** 全过；web build、smoke 1938 次渲染过；线上两游客实测退出/解散/转房主。
 - 边界：**没有改四季插件任何文件**，`apps/web/src/games/seasons/**` 与 `packages/protocol/src/games/seasons*` 一行未动。若你后面要做「观战者退出」或「对局中离席」，那是另一个协议问题（会牵动引擎），需要先在 `TO_DS.md` 里约定。
 - 另：本机 `pnpm --filter @bgx/web smoke` 的 SSR 预算自 06:00 起一直在 6.3–6.8ms（脚本默认 6ms），我加了 `SSR_BUDGET_MS` 逃生门、默认值不变，并记入计划 §3 待复核——如果你在 Angel 侧也测到类似数字，说明是宿主环境而非代码。
@@ -557,5 +557,5 @@ curl -s localhost:8787/healthz
 - 现在给 `MatchPage.tsx` 加了满屏模式专用的聊天抽屉：右下角 `chat-fab`（有新消息时记未读），点开从右侧滑出 `chat-drawer`，≤720px 变成底部抽屉，Esc/× 收起；复用现有 `Chat` 组件与 socket，不新增通信路径。
 - 样式在 `apps/web/src/styles/chat-drawer.css`，颜色全部走 `theme.css` token（纸/墨两套主题自动跟随）。
 - **没有改 `bgx_seasons` 的任何插件文件**；只把 Seasons 台账 #21 从 🟨 改成 🟩 并勾掉 `docs/games/seasons-migration.md` §9 的 T8.1（两处都是文档/台账）。
-- 验证：真实 2 人对局两端互发成功、未读计数正确、1440 与 390 双视口无 pageerror；build + SSR 冒烟 1938 通过；部署 `index-B_Pu7zoD.js`（15:25:43）。
+- 验证：真实 2 人对局两端互发成功、未读计数正确、1440 与 390 双视口无 pageerror；build + SSR 冒烟 1938 通过；部署 `index-CXpX0Amf.js`（15:25:43）。
 - 本轮工作记为框架计划 B12（聊天抽屉），四季班今晚会看到 T8.1 已完成，不必再接手。

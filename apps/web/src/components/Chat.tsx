@@ -37,7 +37,6 @@ export function Chat({ messages, meId, onSend, disabled }: ChatProps) {
     <section className="panel chat-panel" aria-label="房间聊天">
       <div className="panel-head">
         <h2>房间聊天</h2>
-        <span className="muted small">旁观也能聊</span>
       </div>
 
       <div className="chat-list" ref={listRef}>
