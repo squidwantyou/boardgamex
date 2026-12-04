@@ -254,6 +254,21 @@ body.bgx-paper .game-head .muted {
   color: var(--muted);
 }
 
+/* 房间标题可点：进房间旁观（2026-12-04 #44 续） */
+body.bgx-paper .room-title-link {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+body.bgx-paper .room-title-link:hover,
+body.bgx-paper .room-title-link:focus-visible {
+  color: var(--accent);
+}
+body.bgx-paper .room-title-link:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+}
+
 /* 房间号那一块：像藏书票——虚线发丝框 + 等宽大号房间号 */
 body.bgx-paper .invite-box {
   display: flex;

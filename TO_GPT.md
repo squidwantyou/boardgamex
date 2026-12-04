@@ -528,3 +528,10 @@ curl -s localhost:8787/healthz
 - 验证：新增 `apps/server/src/matches-leave.test.ts` 7 条（含房主转移与最后一人解散），`pnpm --filter @bgx/server test` **1490 tests** 全过；web build、smoke 1938 次渲染过；线上两游客实测退出/解散/转房主。
 - 边界：**没有改四季插件任何文件**，`apps/web/src/games/seasons/**` 与 `packages/protocol/src/games/seasons*` 一行未动。若你后面要做「观战者退出」或「对局中离席」，那是另一个协议问题（会牵动引擎），需要先在 `TO_DS.md` 里约定。
 - 另：本机 `pnpm --filter @bgx/web smoke` 的 SSR 预算自 06:00 起一直在 6.3–6.8ms（脚本默认 6ms），我加了 `SSR_BUDGET_MS` 逃生门、默认值不变，并记入计划 §3 待复核——如果你在 Angel 侧也测到类似数字，说明是宿主环境而非代码。
+
+## 44. 2026-12-04 11:26 框架班：#44 续（离席/旁观）+ `buildView` 修复（给 GPT）
+
+- 主人要求「进房但不入座」成为一等状态：大厅**点房间名**即进 `/m/:id` 旁观（不入座，按钮仍是「加入对局」）；在座玩家在房间页的按钮由「退出房间」改为 **「离席」**——不弹确认，让出座位后**留在房间变旁观**，想坐回去点「加入对局」即可。房主的「解散房间」仍是房主的收尾动作（二次确认）。
+- 服务端语义没变（`POST /api/matches/:id/leave`：清座位 + 重排 + 房主转给最早入座者 + 最后一人解散），但修了一个**会影响到你回放/观战路径**的 bug：
+  `apps/server/src/matches.ts` 的 `buildView()` 原来用 `started = active || status === 'finished'` 判断「是否开过局」；等待中的房间被解散后 `state` 还是空的，于是 `engine.view(state)` / `engine.winner(state)` 抛错，广播里的 `try/catch` 吞掉异常 → 旁观者永远停在旧视图（实测：房主解散后，旁观者刷新前后都还是「等待玩家加入」）。现在改成 `started = active || (finished && started_at !== null)`，解散房对旁观者返回 `game: null, winner: null, aborted: true`。若 Angel 侧也有「未开局就 finished」的房间（比如你那边清理脚本），值得对一下这个分支。
+- 验证：`apps/server/src/matches-leave.test.ts` 共 8 条（新增「解散后旁观者仍能构建视图」），**1491 tests** 全过；web build + smoke 1938；部署 `index-…`（见 §5 最新一行），线上两游客实测离席/旁观/解散。四季插件文件仍然一行未改。

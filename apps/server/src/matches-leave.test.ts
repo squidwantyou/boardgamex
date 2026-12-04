@@ -9,6 +9,7 @@ vi.mock('./config.js', async (original) => {
 import { createUser } from './db.js';
 import {
   abortMatch,
+  buildView,
   createMatch,
   getMatchRow,
   getSummary,
@@ -100,6 +101,21 @@ describe('abortMatch 在等待中即解散（反馈 #44：房主解散）', () =
 
     expect(summary.status).toBe('finished');
     expect(getMatchRow(id)!.aborted).toBe(1);
+  });
+
+  it('解散后的等待房仍能为旁观者构建视图（status=finished，game=null）', () => {
+    const host = createUser('房主');
+    const b = createUser('乙');
+    const id = room(host, [b]);
+
+    abortMatch(id, host);
+
+    const view = buildView(id, b.id);
+    expect(view.status).toBe('finished');
+    expect(view.aborted).toBe(true);
+    expect(view.game).toBeNull();
+    expect(view.startedAt).toBeNull();
+    expect(view.you).toEqual({ userId: b.id, seat: 1, spectator: false });
   });
 
   it('非房主不能解散', () => {

@@ -691,11 +691,19 @@ body.pv-body {
   background: var(--pv-muted);
 }
 .pv-room-name {
+  display: block;
   font-family: var(--pv-serif);
   font-size: 21px;
   line-height: 1.35;
   color: var(--pv-ink);
+  text-decoration: none;
+  transition: color 0.2s ease;
 }
+.pv-room-name:hover,
+.pv-room-name:focus-visible {
+  color: var(--pv-accent);
+}
+.pv-room-name:focus-visible { outline: 1px solid var(--pv-accent); outline-offset: 3px; }
 .pv-room-name small {
   display: block;
   margin-top: 5px;
@@ -731,22 +739,6 @@ body.pv-body {
   justify-content: flex-end;
   gap: 2px;
 }
-.pv-room-leave {
-  appearance: none;
-  border: 0;
-  background: none;
-  padding: 4px 2px;
-  margin-right: 10px;
-  font-family: var(--pv-sans);
-  font-size: 12px;
-  letter-spacing: 0.14em;
-  color: var(--pv-muted);
-  cursor: pointer;
-  border-bottom: 1px solid transparent;
-  transition: color 0.2s ease, border-color 0.2s ease;
-}
-.pv-room-leave:hover:not(:disabled) { color: var(--pv-accent); border-bottom-color: var(--pv-accent); }
-.pv-room-leave:disabled { opacity: 0.5; cursor: default; }
 .pv-room-go {
   justify-self: end;
   padding-bottom: 3px;

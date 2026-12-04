@@ -95,7 +95,6 @@ export function Preview() {
     joinByCode,
     joining,
     enter,
-    leave,
     busyId,
     toast,
   } = useLobby();
@@ -317,12 +316,12 @@ export function Preview() {
                         <i className="pv-dot" aria-hidden />
                         {waiting ? '等人中' : '进行中'}
                       </span>
-                      <span className="pv-room-name">
+                      <Link to={`/m/${match.id}`} className="pv-room-name" title="进入房间旁观">
                         {isHost ? '我的房间' : `${match.hostName} 的房间`}
                         <small>
                           {match.gameName} · {names || '还没有人入座'}
                         </small>
-                      </span>
+                      </Link>
                       <span className="pv-seats" aria-label={`${match.playerCount} / ${match.maxPlayers} 席`}>
                         {Array.from({ length: match.maxPlayers }).map((_, seat) => (
                           <i
@@ -334,16 +333,6 @@ export function Preview() {
                       </span>
                       <span className="pv-room-age">{timeAgo(match.createdAt)}</span>
                       <span className="pv-room-actions">
-                        {joined && waiting && (
-                          <button
-                            type="button"
-                            className="pv-room-leave"
-                            disabled={busyId === match.id}
-                            onClick={() => void leave(match)}
-                          >
-                            退出
-                          </button>
-                        )}
                         <button
                           type="button"
                           className="pv-room-go"

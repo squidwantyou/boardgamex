@@ -528,7 +528,9 @@ export function buildView(matchId: string, userId: string): MatchView {
   const mine = seats.find((s) => s.user_id === userId) ?? null;
   const viewerSeat = mine ? mine.seat : null;
   const active = row.status === 'active';
-  const started = active || row.status === 'finished';
+  // 「已结束」不等于「开过局」：等待中的房间被房主解散时 state 还是空的，
+  // 不能拿去喂 engine.view/winner，否则 buildView 抛错、广播被吞，旁观者永远停在旧状态。
+  const started = active || (row.status === 'finished' && row.started_at !== null);
 
   const players: PlayerInfo[] = seats.map((s) => ({
     seat: s.seat,

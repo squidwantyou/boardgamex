@@ -32,7 +32,8 @@
       · 原始方案里「Web 只影响查表、不影响大厅」的判断有误：大厅选择器直接用 `listGameUis()`，所以 Web 侧也必须加 order，已一并修。
 - [x] **B5 反馈框焦点被抢（#42）**（2026-12-02 12:5x 完成）：`apps/web/src/hooks/useDialog.ts` 的 effect 依赖 `[onClose]` 改为 ref + `[]`，见 `docs/bgx-feedback-triage.md` #42。
 - [x] **B6 等待页占位块（#43）**（2026-12-03 06:03 完成，部署 `index-D9gQJw4V.js`）：`MatchPage.tsx` waiting 分支不再渲染大绿 `.board-frame`；`apps/web/scripts/shots.mjs` 新增 `waiting` 场景（先进 A、截完等待页再让 B 加入）作回归。线上 waiting 桌面/手机截图 `apps/web/shots/202612030603/`，页面无占位文案与 `.board-frame`，开局后棋盘不受影响。
-- [x] **B7 房间退出/解散按钮（#44）**（2026-12-04 10:49 完成，部署 `index-BOOqV5dy.js`）：房主「解散」复用已有 `POST /api/matches/:id/abort`（仅房主）；非房主「退出」需要新增 `POST /api/matches/:id/leave`（离开但不结束房间，`matches.ts` + 协议 + 房间页按钮 + 二次确认）。
+- [x] **B7 房间退出/解散按钮（#44）**（2026-12-04 10:49 完成，部署 `index-YhgqryRA.js`）：房主「解散」复用已有 `POST /api/matches/:id/abort`（仅房主）；非房主「退出」需要新增 `POST /api/matches/:id/leave`（离开但不结束房间，`matches.ts` + 协议 + 房间页按钮 + 二次确认）。
+      · 2026-12-04 11:26 续（主人要求更顺）：房间页「退出房间」改「离席」，不弹确认、让座后留在房间当旁观；大厅点房间名 = 进房旁观（不入座），房间行不再放「退出」。同时修 `buildView`：`finished` 但 `started_at === null`（等待中被解散）不再喂给 `engine.view/winner`，否则广播被 try/catch 吞掉、旁观者永远停在旧状态（新增测试覆盖）。
       · 2026-12-04 10:49 收尾：`leaveMatch` 新增、`abortMatch` 接受 waiting；测试 `apps/server/src/matches-leave.test.ts` 7 条；线上 Playwright 两游客实测（退出→座位重排、房主退出→房主转移、房主解散→finished/aborted=1）；顺手给 `seasons-render-smoke.mjs` 加了 `SSR_BUDGET_MS` 环境变量（默认仍 6ms），因为宿主当前 SSR 平均 6.5ms 超预算（见 §3 待复核）。
       · 2026-12-03 06:03 发现：`matches.ts:338 abortMatch` 目前 `status !== 'active'` 直接 409 `match_not_active`，**等待中的房间不能 abort**（线上自检房只能靠 24h `deleteStaleMatches` 或直接改库清掉）。B7 做房主解散时必须让 abort 接受 `waiting`（事件/状态机一并考虑），否则「解散」在等待页仍不可用。
 - [x] **B8 公开进度页**（2026-12-03 08:45 完成，用户要求）：把两份 bug 台账渲染成公开静态页 `/bgx/progress/`，不改现有主页与游戏页。
