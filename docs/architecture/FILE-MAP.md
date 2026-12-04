@@ -8,8 +8,8 @@
 
 | 班次 | 时间 | 职责 | 典型改动 |
 | --- | --- | --- | --- |
-| **框架改进班**（`schedule-4af54630`） | 06:00 | BGX 框架：大厅、房间、用户、聊天、反馈管线、观战、部署、工程化、架构文档 | `apps/server/src/*.ts`、`apps/server/src/games/{loader,registry,types}.ts`、`apps/web/src/{pages,components,lib,hooks}/*`、`apps/web/src/styles.css`、`packages/protocol/src/index.ts`、`scripts/`、`docs/architecture/`、`docs/bgx-*` |
-| **bgx_seasons 游戏推进班**（`schedule-93e1ea80`） | 23:00 / 04:00 | 只改四季物语这个**游戏插件**：规则、卡表、裁定、牌桌 UI、游戏内反馈处理 | `apps/server/src/games/seasons/**`、`apps/web/src/games/seasons/**`、`packages/protocol/src/games/seasons*.ts`、`docs/games/seasons-*` |
+| **框架改进班**（`schedule-4af54630`） | 06:00 | BGX 框架：大厅、房间、用户、聊天、反馈管线、观战、部署、工程化、架构文档 | `apps/server/src/*.ts`、`apps/server/src/games/{loader,registry}.ts`、`apps/web/src/{pages,components,lib,hooks}/*`、`apps/web/src/styles/{theme,preview,profile,waiting-paper,chat-drawer}.css`、`packages/{protocol,game-kit}/src/**`、`scripts/`、`docs/architecture/`、`docs/bgx-*` |
+| **bgx_seasons 游戏推进班**（`schedule-93e1ea80`） | 23:00 / 04:00 | 只改四季物语这个**游戏插件**：规则、卡表、裁定、牌桌 UI、游戏内反馈处理 | `bgx_seasons/src/**`（`server/`、`web/`、`protocol/`）、`bgx_seasons/docs/games/seasons-*` |
 
 **开工必读顺序（两个班相同，不能跳）**：本文件 §0/§7 → 本班计划文档（`docs/bgx-framework-plan.md` 或 `docs/games/seasons-migration.md`）→ `docs/bgx-worklog.md` 末尾几条 → `TO_GPT.md` → **仓库根 `TO_DS.md`（GPT 的交接，随时可能更新，不论新旧都必须读）**。读完在 `docs/bgx-worklog.md` 记一行「已读 TO_DS.md：结论/待办摘要」；`TO_DS.md` §6「下一步与负责人」里属于本班的条目要补进本班计划文档。**2026-12-03 教训**：两个班都没读 `TO_DS.md`，重复等一个已经交付的 PR，进度分叉。
 
@@ -21,11 +21,12 @@
 | --- | --- | --- |
 | `apps/server/` | Fastify + Socket.IO 服务端 | 框架 |
 | `apps/web/` | React SPA（Vite） | 框架 |
-| `packages/protocol/` | 前后端共享类型与 Zod schema | 框架（游戏类型文件归季节） |
+| `packages/protocol/` | 前后端共享类型与 Zod schema（对局、聊天、回放、进度） | 框架 |
+| `packages/game-kit/` | 游戏插件契约与共用件：`server`（引擎/插件接口）、`web`（UI 插件接口）、`random`、`use-dialog`、`api`（HTTP 客户端）、`feedback`（反馈弹窗） | 框架 |
 | `scripts/` | 部署、备份、反馈导出、资产校验、截图等运维脚本 | 框架 |
 | `docs/` | 全部文档 | 按子目录分 |
 | `TO_GPT.md` / `TO_DS.md` | 与远端协作者（GPT）的通信板 | 共用，追加 |
-| `bgx_seasons/` | submodule：四季插件的独立仓库（含同一批文档的镜像） | 季节 |
+| `bgx_seasons/` | submodule：**四季物语的完整 workspace 包**（`@bgx/seasons`，源码 + 素材 + 文档 + 测试），宿主通过 `@bgx/seasons/{server,web,protocol}` 消费 | 季节 |
 | `pnpm-workspace.yaml`、根 `package.json` | 工作区与命令入口 | 框架 |
 
 ## §2 协议层 `packages/protocol/src/`
@@ -33,8 +34,7 @@
 | 文件 | 作用 | 归属 |
 | --- | --- | --- |
 | `index.ts` | 通用类型：`MatchView`、`GameEvent`、`GameCatalog`、`GameMeta`、`GameOptionDefinition`、房间/玩家摘要 | 框架（改这里影响全部游戏，谨慎） |
-| `games/seasons.ts` | 四季的动作/视图/目录类型与 schema（`SeasonsAction`、`SeasonsGameView`、`seasonsCatalog`） | 季节 |
-| `games/seasons-cards.ts` / `-ext.ts` / `-all.ts` | 四季卡表（基础 50 + 两套扩展，90 张） | 季节 |
+| （四季协议已迁出） | 见 `bgx_seasons/src/protocol/`（通过 `@bgx/seasons/protocol` 消费） | 季节 |
 | `games/reversi.ts`、`games/plane-bomb.ts` | 另外两个游戏的类型 | 框架（示例游戏，改动走框架班） |
 
 ## §3 服务端 `apps/server/src/`
@@ -53,7 +53,8 @@
 | `games/loader.ts` | 启动时扫描 `games/<id>/index.ts` 注册插件（顺序 = readdir 顺序） | 框架（谨慎） |
 | `games/registry.ts` | 插件注册表、`getGame`、`listGames`（`/api/games` 的数据源） | 框架（谨慎） |
 | `games/types.ts` | `GameEngine` / `GamePlugin` 插件契约 | 框架（契约，改动需两个班都知道） |
-| `games/seasons/**` | **四季插件**：`index.ts`(plugin)、`engine.ts`(状态机 1000+ 行)、`rules/{choice,dice,play,state,const,random}.ts`、`cards/{registry,effects,base,support,activation-handlers,event-handlers}.ts`、三个测试文件 | 季节 |
+| `games/loader.ts` | 目录扫描 + `externalPlugins`（来自 `@bgx/seasons/server` 的注册入口） | 框架 |
+| （四季引擎已迁出） | 见 `bgx_seasons/src/server/`：`index.ts`(plugin)、`engine.ts`、`rules/`、`cards/`、测试 | 季节 |
 | `games/reversi/`、`games/plane-bomb/` | 另外两个游戏插件 | 框架 |
 
 ## §4 前端 `apps/web/src/`
@@ -80,8 +81,9 @@
 | `styles.css` | 全局样式与响应式断点（640px 等） | 框架 |
 | `games/types.ts` | `GameUiPlugin` / `GameUiMeta` / `GamePanelProps` 前端插件契约 | 框架（契约） |
 | `games/index.ts` | 自动发现 `games/<id>/index.tsx` | 框架 |
-| `games/seasons/ReplayControls.tsx` | 回放工具栏：轮抽起点、前后步进、跳回合、切座位 | 季节 |
-| `games/seasons/**` | **四季 UI 插件**：`index.tsx`(plugin)、`Panel.tsx`(牌桌)、`ChoiceModal`、`LogPanel`、`ReserveBank`、`ResultScreen`、`Glossary`、`Onboarding`、`art.ts`、`card-copy.ts`、`styles.css`/`table.css`/`tokens.css` | 季节 |
+| （四季 UI 已迁出） | 见 `bgx_seasons/src/web/`：`index.tsx`(plugin)、`Panel.tsx`、`ChoiceModal`、`LogPanel`、`ReserveBank`、`ResultScreen`、`ReplayControls`、`Glossary`、`Onboarding`、`art.ts`、`card-copy.ts`、`styles.css`/`table.css`/`tokens.css`、`assets/seasons/` | 季节 |
+| `styles/theme.css` | 主题 token（`paper` / `ink`）与字体栈；新增主题只加一个 `[data-theme='x']` 块 | 框架 |
+| `lib/theme.tsx` | 主题读写、`useTheme`、`ThemeSwitch`（`localStorage['bgx-theme']`，首帧内联脚本在 `index.html`） | 框架 |
 | `games/{reversi,plane-bomb}/` | 另外两个游戏的 UI | 框架 |
 
 ## §5 脚本 `scripts/`
@@ -95,7 +97,6 @@
 | `export-seasons-feedback.mjs` | 导出反馈（`--game=seasons|bgx`）；目标路径由 `feedback-paths.mjs` 决定 | 框架 |
 | `feedback-paths.mjs` | 反馈归属解析：seasons → bgx_seasons 仓库，bgx → 宿主；`SEASONS_REPO` 可覆盖 | 框架 |
 | ~~`build-progress-page.mjs`~~ | 已删除（2026-12-03 改为后端实时供数）：进度页数据改由 `apps/server/src/progress.ts` 提供 `GET /api/progress`，不再有 cron/生成脚本 | 框架 |
-| `sync-seasons-mirror.sh` | 四季插件主仓 → `bgx_seasons` 快照的单向同步；默认 `--check`（有差异退出 1），`--write --prune` 写入并重建 MANIFEST；**两班收工前都要跑** | 框架 |
 | `verify-seasons-assets.mjs` | 校验四季卡图/素材哈希 | 季节 |
 | `qa-seasons-browser.mjs` / `start-seasons-local.mjs` / `extract-seasons-markers.mjs` / `rebuild-seasons-full-faces.mjs` | 四季素材与本地联调工具 | 季节 |
 | `make-architecture-diagram.py` / `make-plane-bomb-onepager.py` | 文档配图生成 | 框架 |

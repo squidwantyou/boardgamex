@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把旧项目的卡图/骰子/元素图标转成 webp，输出到 apps/web/src/assets/seasons/。
+"""把旧项目的卡图/骰子/元素图标转成 webp，输出到 bgx_seasons/src/web/assets/seasons/。
 
 用法：
   python3 apps/web/scripts/build-seasons-assets.py [--src 旧项目 public/assets] [--out 输出目录]

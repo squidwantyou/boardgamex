@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(import.meta.url);
 const sharp = require('sharp');
-const assets = path.join(root, 'apps/web/src/assets/seasons');
+const assets = path.join(root, 'bgx_seasons/src/web/assets/seasons');
 const workbook = JSON.parse(await fs.readFile(path.join(root, 'docs/audit/card-workbook-source.json'), 'utf8'));
 const manifest = JSON.parse(await fs.readFile(path.join(root, 'docs/audit/card-image-manifest.json'), 'utf8'));
 const mapping = new Map(manifest.map((card) => [card.id, card]));

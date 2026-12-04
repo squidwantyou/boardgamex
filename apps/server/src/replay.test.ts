@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
-import type { SeasonsAction, SeasonsGameView } from '@bgx/protocol/games/seasons';
-import type { SeasonsState } from './games/seasons/engine.js';
+import type { SeasonsAction, SeasonsGameView } from '@bgx/seasons/protocol/seasons';
+import type { SeasonsState } from '@bgx/seasons/server/engine.js';
 // Vite 5 does not recognize this prefix-only builtin; this is the real Node SQLite module.
 vi.mock('node:sqlite', () => process.getBuiltinModule('node:sqlite'));
 vi.mock('./config.js', async (original) => {
@@ -13,7 +13,7 @@ import { db, createUser, type UserRow } from './db.js';
 import { applyAction, buildReplay, createMatch, getMatchRow, joinMatch, startMatch } from './matches.js';
 import { replayIndex } from './replay.js';
 import { getGame, registerGame } from './games/registry.js';
-import { plugin } from './games/seasons/index.js';
+import { plugin } from '@bgx/seasons/server';
 import { registerHttp } from './http.js';
 
 const users = [createUser('A'), createUser('B')];

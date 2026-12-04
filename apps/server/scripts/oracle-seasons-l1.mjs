@@ -12,8 +12,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { seasons } from '../dist/games/seasons/engine.js';
-import { BASE_MAX_ENERGY } from '../dist/games/seasons/rules/const.js';
+import { seasons } from '../../../bgx_seasons/dist/server/engine.js';
+import { BASE_MAX_ENERGY } from '../../../bgx_seasons/dist/server/rules/const.js';
 import { CARD_BY_ID } from '@bgx/protocol/games/seasons-cards-all';
 
 const OLD = '/home/squid/seasons_web/seasons-web/src/games/seasons/index.js';

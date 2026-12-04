@@ -1,7 +1,15 @@
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { plugin as seasonsPlugin } from '@bgx/seasons/server';
 import { registerGame } from './registry.js';
 import type { AnyGamePlugin } from './types.js';
+
+/**
+ * 独立仓库里的游戏插件（作为 workspace 包引入）。
+ * 目录扫描只能发现 apps/server/src/games/ 下的游戏；四季物语在 bgx_seasons 包里，
+ * 由这里显式注册——加下一个独立包时也只改这一处。
+ */
+const externalPlugins: AnyGamePlugin[] = [seasonsPlugin as AnyGamePlugin];
 
 /**
  * 自动发现 src/games/<id>/index.ts（编译后是 dist/games/<id>/index.js）。
@@ -15,6 +23,11 @@ export async function registerDiscoveredGames(): Promise<string[]> {
   const ext = here.endsWith('.ts') ? '.ts' : '.js';
   const entries = await readdir(fileURLToPath(dir), { withFileTypes: true });
   const ids: string[] = [];
+
+  for (const plugin of externalPlugins) {
+    registerGame(plugin);
+    ids.push(plugin.meta.id);
+  }
 
   for (const entry of entries) {
     if (!entry.isDirectory() || entry.name.startsWith('_') || entry.name.startsWith('.')) continue;

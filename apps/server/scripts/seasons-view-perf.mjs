@@ -4,8 +4,8 @@
  * 从完整一局里取若干状态，反复调用 view() 计时，并统计单次 JSON 体积。
  * 用法：pnpm --filter @bgx/server build && node apps/server/scripts/seasons-view-perf.mjs
  */
-import { seasons } from '../dist/games/seasons/engine.js';
-import { BASE_CARD_BY_ID } from '../dist/games/seasons/cards/base.js';
+import { seasons } from '../../../bgx_seasons/dist/server/engine.js';
+import { BASE_CARD_BY_ID } from '../../../bgx_seasons/dist/server/cards/base.js';
 
 const ELEMENTS = ['water', 'air', 'fire', 'earth'];
 function makeRng(seed) {

@@ -3,8 +3,8 @@
  * 四季物语 L2 冒烟：跑 N 局自动对局，每步检查不变式。
  * 用法：pnpm --filter @bgx/server build && node apps/server/scripts/seasons-soak.mjs [局数] [人数] [随机卡池大小]
  */
-import { seasons } from '../dist/games/seasons/engine.js';
-import { CARD_BY_ID } from '../dist/games/seasons/cards/base.js';
+import { seasons } from '../../../bgx_seasons/dist/server/engine.js';
+import { CARD_BY_ID } from '../../../bgx_seasons/dist/server/cards/base.js';
 
 const GAMES = Number(process.argv[2] ?? 200);
 const PLAYERS = Number(process.argv[3] ?? 2);

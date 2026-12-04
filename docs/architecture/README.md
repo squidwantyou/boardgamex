@@ -116,7 +116,7 @@ Cookie 为 `bgx_sid`：HttpOnly、`Path=/bgx`、SameSite=Lax，线上加 `Secure
 | `rematch` | `{ matchId }` |
 | `error` | `{ code, message, actionId? }` |
 
-动作类型由游戏决定：黑白棋 `move` / `resign`；炸飞机 `place` / `fire` / `resign`；四季物语 `draft-pick` / `organize` / `draft-dice` / `summon` / `activate` / `end-turn` / `resolve-choice` / `resign` 等（见 `packages/protocol/src/games/seasons.ts`）。所有入站消息先过 Zod。
+动作类型由游戏决定：黑白棋 `move` / `resign`；炸飞机 `place` / `fire` / `resign`；四季物语 `draft-pick` / `organize` / `draft-dice` / `summon` / `activate` / `end-turn` / `resolve-choice` / `resign` 等（见 `bgx_seasons/src/protocol/seasons.ts`，通过 `@bgx/seasons/protocol` 消费）。所有入站消息先过 Zod。
 
 ### 3.3 领域服务
 
@@ -261,7 +261,7 @@ COMMIT;
 
 ## 8. 新增一个游戏
 
-1. `packages/protocol/src/games/<id>.ts`：catalog、视图类型、动作类型、Zod schema
+1. 协议：`packages/protocol/src/games/<id>.ts`，或独立仓库里的游戏包（如 `bgx_seasons/src/protocol/`）：catalog、视图类型、动作类型、Zod schema
 2. `apps/server/src/games/<id>/`：纯函数 `engine.ts` + 导出 `plugin` 的 `index.ts`
 3. `apps/web/src/games/<id>/`：导出 `GameUiPlugin` 的 `index.tsx` 与棋盘组件
 4. 补引擎单测；`pnpm --filter @bgx/server test`、`pnpm --filter @bgx/web build`、`pnpm --filter @bgx/web smoke`，再 `bash scripts/deploy-local.sh`

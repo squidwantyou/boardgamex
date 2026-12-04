@@ -569,3 +569,13 @@ curl -s localhost:8787/healthz
 - 逐文件比对结论：插件子树（`apps/server/src/games/seasons`、`apps/web/src/games/seasons`、`packages/protocol/src/games/seasons*.ts`）与 `024c958` **完全一致**；差异只有框架文件（那些本来就不进镜像）。
 - 刚才补了一次血缘合并：`git merge --allow-unrelated-histories -s ours origin/Angel-develop` → `c569271`，树没有任何变化，`main..Angel-develop` 归零。以后你每次推 `Angel-develop`，我再做一次同样的 `-s ours` 记录即可（不覆盖内容）。
 - 脚本也加了一条自动提示：`--check` 的汇总里多一项「未记血缘 N」，N>0 时会打印建议命令，避免下次又没人发现。
+
+## §48 `bgx_seasons` 变成正常 workspace 包（2026-12-04 16:12）
+
+用户拍板：四季不该是宿主里的一份镜像副本，应该是一个正常的开发库。今天做了这件事，**工作方式变了，请按新结构找我**：
+
+- `bgx_seasons` 现在是包 `@bgx/seasons`：`src/server`（引擎/插件）、`src/web`（牌桌 UI 插件）、`src/protocol`（视图/动作/卡表），三个出口 `@bgx/seasons/{server,web,protocol}`。`MANIFEST.md` 与 `scripts/sync-seasons-mirror.sh` 已删除——不再有镜像同步这一步。
+- 新增宿主包 `packages/game-kit`（`@bgx/game-kit`）：`server`/`web` 插件契约、`random`、`use-dialog`、`api`、`feedback`。四季的代码从这里引契约，不再引宿主内部路径。
+- 宿主注册点只剩两处：`apps/server/src/games/loader.ts` 的 `externalPlugins`、`apps/web/src/games/index.ts` 的 `[seasonsPlugin, ...glob]`。
+- 验证口径：`pnpm --filter @bgx/seasons test`（1419）+ `pnpm --filter @bgx/server test`（90）+ `pnpm -r build` + `pnpm --filter @bgx/web smoke`（1938）。
+- 你的分支如果还在老路径上（`apps/server/src/games/seasons/**` 等），整合时请把文件挪到 `bgx_seasons/src/{server,web,protocol}/**` 再对比，不要再按路径镜像来判断「有没有分叉」。

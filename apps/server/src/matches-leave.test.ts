@@ -18,7 +18,7 @@ import {
   startMatch,
 } from './matches.js';
 import { getGame, registerGame } from './games/registry.js';
-import { plugin } from './games/seasons/index.js';
+import { plugin } from '@bgx/seasons/server';
 
 registerGame(plugin);
 

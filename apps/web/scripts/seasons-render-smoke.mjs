@@ -14,10 +14,13 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { seasons } from '../../server/dist/games/seasons/engine.js';
+import { seasons } from '../../../bgx_seasons/dist/server/engine.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
+// 四季物语的源码在独立仓库 bgx_seasons 里，Vite 通过 /@fs 绝对路径加载。
+const SEASONS_SRC = path.resolve(ROOT, '../../bgx_seasons/src/web');
+const seasonsModule = (file) => `/@fs${path.join(SEASONS_SRC, file)}`;
 const GAMES = Number(process.argv[2] ?? 3);
 const ELEMENTS = ['water', 'air', 'fire', 'earth'];
 
@@ -123,6 +126,7 @@ function candidates(state) {
 
 const server = await createServer({
   root: ROOT,
+  configFile: path.join(ROOT, 'vite.config.ts'),
   logLevel: 'error',
   appType: 'custom',
   server: { middlewareMode: true },
@@ -171,8 +175,8 @@ function makeView(state, seat) {
 let renders = 0;
 const pendingSeen = new Set();
 try {
-  const panelMod = await server.ssrLoadModule('/src/games/seasons/Panel.tsx');
-  const pluginMod = await server.ssrLoadModule('/src/games/seasons/index.tsx');
+  const panelMod = await server.ssrLoadModule(seasonsModule('Panel.tsx'));
+  const pluginMod = await server.ssrLoadModule(seasonsModule('index.tsx'));
   const Panel = panelMod.SeasonsPanel;
   const plugin = pluginMod.plugin;
   if (typeof Panel !== 'function') throw new Error('Panel.tsx 未导出 SeasonsPanel');
@@ -332,7 +336,7 @@ try {
   }
 
   // 合成各类 pendingChoice，直接渲染 ChoiceModal，覆盖真实对局里不一定触发的分支。
-  const choiceMod = await server.ssrLoadModule('/src/games/seasons/ChoiceModal.tsx');
+  const choiceMod = await server.ssrLoadModule(seasonsModule('ChoiceModal.tsx'));
   const ChoiceModal = choiceMod.ChoiceModal;
   const modalState = seasons.setup(2, {}, makeRng(9));
   const modalView = makeView(modalState, 0);
@@ -396,7 +400,7 @@ try {
 
   durs.sort((a, b) => a - b);
   // 术语浮层里的骰面图例（F10.1）：SSR 直接渲染一次，确认图例与说明都在。
-  const glossaryMod = await server.ssrLoadModule('/src/games/seasons/Glossary.tsx');
+  const glossaryMod = await server.ssrLoadModule(seasonsModule('Glossary.tsx'));
   const Glossary = glossaryMod.Glossary;
   const glossaryHtml = renderToStaticMarkup(createElement(Glossary, { onClose: () => {} }));
   renders += 1;

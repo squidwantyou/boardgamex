@@ -1,0 +1,49 @@
+{
+  "name": "@bgx/game-kit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": {
+      "types": "./src/server.ts",
+      "default": "./dist/server.js"
+    },
+    "./random": {
+      "types": "./src/random.ts",
+      "default": "./dist/random.js"
+    },
+    "./web": {
+      "types": "./src/web.ts",
+      "default": "./dist/web.js"
+    },
+    "./use-dialog": {
+      "types": "./src/use-dialog.ts",
+      "default": "./dist/use-dialog.js"
+    },
+    "./api": {
+      "types": "./src/api.ts",
+      "default": "./dist/api.js"
+    },
+    "./feedback": {
+      "types": "./src/feedback/FeedbackDialog.tsx",
+      "default": "./src/feedback/FeedbackDialog.tsx"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@bgx/protocol": "workspace:*",
+    "zod": "^3.24.1"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.3",
+    "react": "^19.0.0",
+    "typescript": "^5.7.2",
+    "react-dom": "^19.0.0",
+    "@types/react-dom": "^19.0.2"
+  }
+}

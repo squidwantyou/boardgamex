@@ -10,7 +10,9 @@
     "test": "node --experimental-sqlite ./node_modules/vitest/vitest.mjs run"
   },
   "dependencies": {
+    "@bgx/game-kit": "workspace:*",
     "@bgx/protocol": "workspace:*",
+    "@bgx/seasons": "workspace:*",
     "@fastify/cookie": "^11.0.1",
     "fastify": "^5.2.1",
     "socket.io": "^4.8.1",

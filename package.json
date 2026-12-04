@@ -5,7 +5,7 @@
   "scripts": {
     "build": "pnpm -r run build",
     "dev": "pnpm --parallel --filter @bgx/protocol --filter @bgx/server --filter @bgx/web run dev",
-    "test": "pnpm --filter @bgx/server run test",
+    "test": "pnpm --filter @bgx/seasons test && pnpm --filter @bgx/server test",
     "deploy": "bash scripts/deploy.sh",
     "smoke": "node apps/web/scripts/e2e-smoke.mjs",
     "cards:audit": "node scripts/audit-card-workbook.cjs",
@@ -13,6 +13,7 @@
     "cards:images": "node scripts/import-card-images.cjs",
     "cards:verify": "node scripts/verify-seasons-assets.mjs",
     "test:local": "node scripts/start-local.cjs",
-    "test:ui": "node apps/web/scripts/seasons-ui-check.mjs"
+    "test:ui": "node apps/web/scripts/seasons-ui-check.mjs",
+    "test:seasons": "pnpm --filter @bgx/seasons test"
   }
 }

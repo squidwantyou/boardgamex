@@ -5,7 +5,7 @@ import {
   seasonsDefaultOptions,
   seasonsOptionsSchema,
   type SeasonsAction,
-} from '@bgx/protocol/games/seasons';
+} from '@bgx/seasons/protocol/seasons';
 
 function parse(action: unknown) {
   return seasonsActionSchema.safeParse(action);

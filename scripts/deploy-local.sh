@@ -19,6 +19,12 @@ echo "==> MemAvailable: $((avail_kb / 1024))MB"
 echo "==> 构建 protocol"
 NODE_OPTIONS=--max-old-space-size=320 pnpm --filter @bgx/protocol build
 
+echo "==> 构建 game-kit"
+NODE_OPTIONS=--max-old-space-size=320 pnpm --filter @bgx/game-kit build
+
+echo "==> 构建 seasons（独立仓库，被 server/web 以 workspace 包引用）"
+NODE_OPTIONS=--max-old-space-size=384 pnpm --filter @bgx/seasons build
+
 echo "==> 构建 server"
 NODE_OPTIONS=--max-old-space-size=384 pnpm --filter @bgx/server build
 
@@ -34,6 +40,9 @@ sudo rsync -a --delete --chmod=D755,F644 \
   --exclude 'data' \
   --exclude 'apps/web/src' \
   --exclude 'apps/web/dist' \
+  --exclude 'bgx_seasons/src' \
+  --exclude 'bgx_seasons/docs' \
+  --exclude 'bgx_seasons/node_modules' \
   "$ROOT"/ "$APP_DIR"/
 
 echo "==> 重启 bgx"

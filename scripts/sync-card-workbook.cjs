@@ -56,7 +56,7 @@ function update(file) {
 for (const file of ['seasons-cards.ts', 'seasons-cards-ext.ts']) {
   update(path.join(root, 'packages/protocol/src/games', file));
 }
-const copyPath = path.join(root, 'apps/web/src/games/seasons/card-copy.ts');
+const copyPath = path.join(root, 'bgx_seasons/src/web/card-copy.ts');
 const oldCopy = fs.readFileSync(copyPath, 'utf8');
 for (const match of oldCopy.matchAll(/(\d+): \{ nameZh: ("(?:\\.|[^"])*")/g)) {
   const card = rows.find((row) => row.id === Number(match[1]));
@@ -95,8 +95,8 @@ const visit = (dir) => {
     }
   }
 };
-for (const dir of ['apps/server/src/games/seasons', 'apps/web/src/games/seasons']) visit(path.join(root, dir));
-fs.writeFileSync(path.join(root, 'packages/protocol/src/games/seasons-workbook.ts'),
+for (const dir of ['bgx_seasons/src/server', 'bgx_seasons/src/web']) visit(path.join(root, dir));
+fs.writeFileSync(path.join(root, 'bgx_seasons/src/protocol-workbook.ts'),
   `// Generated from the approved workbook; suggested effects override printed text.\nexport const WORKBOOK_CARDS = ${JSON.stringify(rows.map(({ id, row, name, short, type, points, desc, resolvedCosts }) =>
     ({ id, row, name, short, type, points: points === '-' ? null : Number(points), desc, costs: resolvedCosts })), null, 2)} as const;\n`);
 console.log(`Synchronized ${rows.length} workbook records; ${replacements.length} historical aliases.`);

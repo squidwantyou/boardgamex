@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
-import { seasons } from '../../server/dist/games/seasons/engine.js';
+import { seasons } from '../../../bgx_seasons/dist/server/engine.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'shots', 'cage-log-20261204');
@@ -203,7 +203,7 @@ function view(value = state, seat = 0) {
 const client = `
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {SeasonsPanel} from '/src/games/seasons/Panel.tsx';
+import {SeasonsPanel} from '@bgx/seasons/web/panel';
 import {useToast} from '/src/hooks/useToast.ts';
 import {Toast} from '/src/components/Toast.tsx';
 function App() {
