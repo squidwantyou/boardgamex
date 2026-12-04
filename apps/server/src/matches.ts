@@ -175,9 +175,7 @@ export function createMatch(
   const now = Date.now();
   const id = newMatchId();
   const seed = newSeed();
-  // 单人挑战没有“邀请”语义，也不应该出现在公开大厅；这里直接落成私密房，
-  // 即使客户端传了 public 也不改变。
-  const effectiveVisibility: Visibility = isSoloGame(engine.meta) ? 'private' : visibility;
+  // 单人游戏也可以公开围观，按玩家选择的可见性创建；不再强制私密。
   // waiting 阶段没有引擎状态；房主点开始后才按实际人数 setup。
   const state = 'null';
 
@@ -186,7 +184,7 @@ export function createMatch(
       `INSERT INTO matches
          (id, game_id, host_id, status, visibility, options, seed, state, version, seq, created_at)
        VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, 0, 0, ?)`,
-    ).run(id, gameId, host.id, effectiveVisibility, JSON.stringify(options), seed, state, now);
+    ).run(id, gameId, host.id, visibility, JSON.stringify(options), seed, state, now);
     db.prepare(
       'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at) VALUES (?, 0, ?, ?, ?)',
     ).run(id, host.id, host.name, now);
@@ -625,7 +623,7 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
   ) as { id: string }[];
   return rows
     .map((r) => getSummary(String(r.id)))
-    .filter((m): m is MatchSummary => m !== null && !m.solo);
+    .filter((m): m is MatchSummary => m !== null);
 }
 
 export function rematch(matchId: string, user: UserRow): string {
@@ -640,8 +638,8 @@ export function rematch(matchId: string, user: UserRow): string {
   const now = Date.now();
   const seed = newSeed();
   const options = storedOptions(engine, row);
-  // 单人重开也必须是私密房，避免历史数据或旧客户端把 1/1 房带进公开大厅。
-  const visibility = isSoloGame(engine.meta) ? 'private' : row.visibility;
+  // 重开沿用原房间的可见性；单人房同样可以是公开或私密。
+  const visibility = row.visibility;
 
   tx(() => {
     db.prepare(

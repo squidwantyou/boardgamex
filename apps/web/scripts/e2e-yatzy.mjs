@@ -115,17 +115,41 @@ async function main() {
   });
   const matchId = created.data.match.id;
   check(
-    '单人房创建为私密，1/1 人，等待开始',
+    '公开单人房创建为 public，1/1 人，等待开始',
     created.data.match.solo === true &&
-      created.data.match.visibility === 'private' &&
+      created.data.match.visibility === 'public' &&
       created.data.match.playerCount === 1 &&
       created.data.match.status === 'waiting',
   );
 
   const listed = (await api('/api/matches?status=all')).data.matches;
-  check('单人房不出现在公开大厅', !listed.some((m) => m.id === matchId));
+  check('公开单人房出现在大厅', listed.some((m) => m.id === matchId));
 
+  const guest = await api('/api/me');
+  const guestSocket = await connect(guest.sid);
+  const guestWaiting = await joinRoom(guestSocket, matchId);
+  check(
+    '旁观者可以进入公开单人房等待页',
+    guestWaiting.you.spectator === true && guestWaiting.game === null,
+  );
+
+  const guestStarted = waitFor(
+    guestSocket,
+    'update',
+    (m) => m?.view?.matchId === matchId && m.view.status === 'active',
+    'guest started',
+  );
   await api(`/api/matches/${matchId}/start`, { method: 'POST', cookie: host.sid });
+  await guestStarted;
+  const guestActive = await joinRoom(guestSocket, matchId);
+  check(
+    '开局后旁观者能收到 active 快照并看到棋盘',
+    guestActive.you.spectator === true &&
+      guestActive.status === 'active' &&
+      guestActive.currentSeat === 0 &&
+      guestActive.game.round === 1,
+  );
+
   const started = (await api(`/api/matches/${matchId}`, { cookie: host.sid })).data.match;
   check(
     '房主开始后 active',
@@ -166,10 +190,12 @@ async function main() {
   const error = await errorPromise;
   check('三次掷骰后拒绝继续重掷', error.code === 'no_rolls_left');
 
+  const chanceDice = view.game.dice.slice();
   view = await act(socket, matchId, { type: 'score', category: 'chance' });
   check(
     '填入机会后进入第 2 回合并自动掷骰',
     typeof view.game.scores.chance === 'number' &&
+      JSON.stringify(view.game.diceByCategory.chance) === JSON.stringify(chanceDice) &&
       view.game.round === 2 &&
       view.game.rollsUsed === 1 &&
       view.game.rollsLeft === 2,
@@ -202,6 +228,22 @@ async function main() {
       profile.stats.draws === 0,
   );
 
+  const privateMatch = await api('/api/matches', {
+    method: 'POST',
+    cookie: host.sid,
+    body: { gameId: 'yatzy', visibility: 'private' },
+  });
+  const listedAfterPrivate = (await api('/api/matches?status=all')).data.matches;
+  check(
+    '私密单人房保持 private 且不出现在大厅',
+    privateMatch.data.match.visibility === 'private' &&
+      !listedAfterPrivate.some((m) => m.id === privateMatch.data.match.id),
+  );
+  await api(`/api/matches/${privateMatch.data.match.id}/abort`, {
+    method: 'POST',
+    cookie: host.sid,
+  });
+
   const multi = await api('/api/matches', {
     method: 'POST',
     cookie: host.sid,
@@ -213,6 +255,7 @@ async function main() {
   );
   await api(`/api/matches/${multi.data.match.id}/abort`, { method: 'POST', cookie: host.sid });
 
+  guestSocket.disconnect();
   socket.disconnect();
 
   if (failures > 0) {

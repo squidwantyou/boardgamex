@@ -385,11 +385,12 @@ setup(playerCount, options, rng) {
 把 catalog 写成 `minPlayers: 1, maxPlayers: 1` 就是单人游戏；框架用 `isSoloGame(meta)` 识别，游戏作者不需要额外声明 `solo`。
 
 1. 单人房**保留等待页**：创建后只坐房主一人，仍由房主点「开始游戏」调用 `POST /api/matches/:id/start`，然后按 1 人 `setup`。框架不会自动开局。
-2. 创建时服务端强制 `visibility='private'`（即使请求传 `public`），并且公开大厅列表会过滤掉单人房；单人局不需要邀请码。
-3. `MatchView` / `MatchSummary` 会带 `solo: true`。前端可用它隐藏邀请、加入、认输、聊天，并把「还差 N 人」改成单人文案；后端的 `minPlayers`/`maxPlayers` 也仍然是 1。
+2. 单人房**和其他房间一样可选公开/私密**：`createMatch` 尊重请求的 `visibility`；公开单人房进入大厅、任何人可旁观，私密单人房只凭邀请链接。不要假定单人局一定私密。
+3. `MatchView` / `MatchSummary` 会带 `solo: true`。前端可用它把「还差 N 人」改成单人文案，但不能一概隐藏邀请/聊天：公开单人房应保留邀请链接、观战和聊天；私密单人房才隐藏聊天。后端 `minPlayers`/`maxPlayers` 仍然是 1。
 4. 单人游戏通常没有对手：`winner(state)` 返回 `null`，`resignable()` 返回 `false`。玩家主页会把已结束的单人局记为 `result: 'solo'`，计入 `stats.solo`，不计胜负平；`opponentName` 为 `null`。
 5. 同时行动/没有固定回合的游戏，`turn` 可以返回 `null`；单人 Yatzy 未结束时返回 `0`。
-6. `rematch` 会复制原来的座位到新的等待房，并同样强制私密；单人重开仍是一人房。
+6. `rematch` 会复制原来的座位到新的等待房，并沿用原房间的 `visibility`；单人重开仍是一人房。
+7. 单人终局可以只在前端生成分享图（例如 Canvas 下载 PNG），不要把截图/导出做成服务端接口；分数已经在 `view` 里，前端足够。
 
 参考实现：`packages/protocol/src/games/yatzy.ts`、`apps/server/src/games/yatzy/`、`apps/web/src/games/yatzy/`；框架回归测试在 `apps/server/src/solo.test.ts`。
 
@@ -661,6 +662,8 @@ bash scripts/deploy.sh
 - [ ] 引擎单测通过，隐藏信息不出现在 `view`
 - [ ] 本地 e2e 通过，再部署
 - [ ] 单人游戏：`minPlayers/maxPlayers` 都为 1，等待页可开始，主页计为单人而非胜负
+- [ ] 单人游戏：公开房能进大厅并被旁观，私密房不进大厅；`rematch` 沿用原可见性
+- [ ] 单人游戏：终局分享图（如有）只在前端生成，不新增服务端接口
 - [ ] 线上检查大厅、对局、观战、rematch、页面 meta
 
 做到以上，框架不需要为这个游戏改动一行代码。

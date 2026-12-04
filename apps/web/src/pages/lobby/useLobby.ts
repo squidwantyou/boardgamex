@@ -71,16 +71,14 @@ export function useLobby() {
 
   async function create(visibility: 'public' | 'private') {
     if (creating) return;
-    // 单人挑战没有邀请/公开列表的意义，客户端也统一走私密房；
-    // 服务端 createMatch 会再强制一次，防止直接调 API 绕过。
-    const effective: 'public' | 'private' = selectedSolo ? 'private' : visibility;
-    setCreating(effective);
+    // 单人游戏也可以公开围观；公开/私密完全由玩家选择。
+    setCreating(visibility);
     try {
       const defs = getGameUi(selectedGame)?.meta.options ?? [];
       const options = Object.fromEntries(
         defs.map((def) => [def.id, createOptions[def.id] ?? def.default]),
       );
-      const res = await api.createMatch(selectedGame, effective, options);
+      const res = await api.createMatch(selectedGame, visibility, options);
       navigate(`/m/${res.match.id}`);
     } catch (err) {
       show(errorMessage(err), 'error');

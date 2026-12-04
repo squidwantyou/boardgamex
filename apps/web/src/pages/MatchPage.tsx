@@ -394,7 +394,7 @@ export function MatchPage() {
   function headline(): string {
     if (!view) return '正在进入房间…';
     if (waiting) {
-      if (solo) return '准备好了吗？';
+      if (solo) return isHost ? '准备好了吗？' : '旁观 · 等待开局';
       if (playerCount < minPlayers) return '等待玩家加入';
       return isHost ? '可以开始了' : isPlayer ? '等待房主开始' : '旁观 · 等待开局';
     }
@@ -406,7 +406,11 @@ export function MatchPage() {
   function statusLine(): string {
     if (!view) return '正在同步房间状态';
     if (waiting) {
-      if (solo) return '一个人也能开局 · 点击「开始游戏」进入挑战';
+      if (solo) {
+        return isHost
+          ? '一个人也能开局 · 点击「开始游戏」进入挑战'
+          : '等待房主开始这局单人挑战';
+      }
       const need = minPlayers - playerCount;
       return need > 0
         ? `还差 ${need} 人 · 房主开始后进入对局`
@@ -453,11 +457,9 @@ export function MatchPage() {
         </Link>
         <div className="topbar-mid">
           <span className="room-code">{solo ? '单人挑战' : `房间 #${matchId}`}</span>
-          {!solo && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copyInvite()}>
-              复制邀请链接
-            </button>
-          )}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copyInvite()}>
+            复制邀请链接
+          </button>
         </div>
         <span className={`conn conn-${conn}`}>
           <span className="conn-dot" aria-hidden />
@@ -501,9 +503,12 @@ export function MatchPage() {
               <div className={`invite-box${solo ? ' invite-box-solo' : ''}`}>
                 <div>
                   <p className="invite-label">{solo ? '单人挑战' : '房间号'}</p>
-                  <p className="invite-code">{solo ? (view?.gameName ?? '一人一局') : matchId}</p>
+                  <p className="invite-code">{matchId}</p>
                   {solo && (
                     <p className="muted small invite-solo-note">
+                      {(view?.visibility ?? summary?.visibility) === 'private'
+                        ? '私密局不会出现在大厅，拿到邀请链接的人可以围观。'
+                        : '公开局会出现在大厅，任何人都能围观。'}{' '}
                       准备好后开始，十五回合后结算。
                     </p>
                   )}
@@ -563,11 +568,9 @@ export function MatchPage() {
                       {busy === 'leave' ? '离席中…' : '离席'}
                     </button>
                   )}
-                  {!solo && (
-                    <button type="button" className="btn btn-ghost" onClick={() => void copyInvite()}>
-                      复制邀请链接
-                    </button>
-                  )}
+                  <button type="button" className="btn btn-ghost" onClick={() => void copyInvite()}>
+                    复制邀请链接
+                  </button>
                 </div>
               </div>
             )}
@@ -658,7 +661,8 @@ export function MatchPage() {
             </div>
           </section>
 
-          {!fullBleed && !solo && (
+          {!fullBleed &&
+            (!solo || (view?.visibility ?? summary?.visibility) === 'public') && (
             <Chat
               messages={messages}
               meId={me?.id ?? null}

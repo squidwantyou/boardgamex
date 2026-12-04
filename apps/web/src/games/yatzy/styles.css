@@ -409,3 +409,59 @@
     padding: 8px 6px;
   }
 }
+
+/* ---------------------------- result card ------------------------- */
+
+.yz-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.yz-result-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 220px;
+}
+
+.yz-result-copy strong {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.yz-result-copy span {
+  max-width: 440px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.yz-result-note {
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.yz-result-note.is-error {
+  color: var(--danger);
+}
+
+@media (max-width: 560px) {
+  .yz-result {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .yz-result .btn {
+    width: 100%;
+  }
+}

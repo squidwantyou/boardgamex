@@ -8,33 +8,9 @@ import {
   type YatzyGameView,
 } from '@bgx/protocol/games/yatzy';
 import type { GamePanelProps, GameUiPlugin } from '../types';
+import { YATZY_LABELS as LABELS, YATZY_SHORT_LABELS as SHORT_LABELS } from './labels';
+import { saveResultImage } from './resultImage';
 import './styles.css';
-
-const LABELS: Record<YatzyCategory, string> = {
-  ones: '一点',
-  twos: '二点',
-  threes: '三点',
-  fours: '四点',
-  fives: '五点',
-  sixes: '六点',
-  onePair: '一对',
-  twoPairs: '两对',
-  threeOfAKind: '三条',
-  fourOfAKind: '四条',
-  smallStraight: '小顺',
-  largeStraight: '大顺',
-  fullHouse: '葫芦',
-  chance: '机会',
-  yatzy: 'Yatzy',
-};
-
-const SHORT_LABELS: Record<YatzyCategory, string> = {
-  ...LABELS,
-  onePair: '一对',
-  twoPairs: '两对',
-  threeOfAKind: '三条',
-  fourOfAKind: '四条',
-};
 
 /** 3×3 点位；数字是骰面，数组是该骰面亮起的格位。 */
 const PIPS: Record<number, number[]> = {
@@ -118,6 +94,8 @@ function ScoreRows({
 function Panel({ view, mySeat, disabled, onAction }: GamePanelProps<YatzyGameView>) {
   const game = view.game;
   const [pending, setPending] = useState<YatzyCategory | null>(null);
+  const [savingImage, setSavingImage] = useState(false);
+  const [imageState, setImageState] = useState<'idle' | 'done' | 'error'>('idle');
   const locked = disabled || mySeat !== 0 || view.status !== 'active';
 
   useEffect(() => {
@@ -144,6 +122,20 @@ function Panel({ view, mySeat, disabled, onAction }: GamePanelProps<YatzyGameVie
     if (locked || game.finished || game.scores[category] !== null) return;
     setPending(null);
     send({ type: 'score', category });
+  }
+
+  async function saveImage() {
+    if (savingImage) return;
+    setSavingImage(true);
+    setImageState('idle');
+    try {
+      await saveResultImage(view);
+      setImageState('done');
+    } catch {
+      setImageState('error');
+    } finally {
+      setSavingImage(false);
+    }
   }
 
   const pendingPoints = pending === null ? 0 : (game.potential[pending] ?? 0);
@@ -268,6 +260,27 @@ function Panel({ view, mySeat, disabled, onAction }: GamePanelProps<YatzyGameVie
           />
         </section>
       </div>
+
+      {game.finished && (
+        <div className="yz-result">
+          <div className="yz-result-copy">
+            <strong>保存这局战绩</strong>
+            <span>生成一张包含十五格分数的图片；只在本机处理，不上传。</span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void saveImage()}
+            disabled={savingImage}
+          >
+            {savingImage ? '正在生成…' : '保存战绩图'}
+          </button>
+          {imageState === 'done' && <span className="yz-result-note">已保存</span>}
+          {imageState === 'error' && (
+            <span className="yz-result-note is-error">生成失败，请重试</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

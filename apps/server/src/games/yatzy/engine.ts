@@ -20,6 +20,8 @@ export interface YatzyState {
   /** 当前回合，1–15；填满后固定为 15 */
   round: number;
   scores: Partial<Record<YatzyCategory, number>>;
+  /** 每个已填格子当时掷出的五颗骰子，用于终局战绩图；旧状态没有该字段 */
+  diceByCategory: Partial<Record<YatzyCategory, number[]>>;
   finished: boolean;
 }
 
@@ -133,6 +135,7 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
       ...initialRound(rng),
       round: 1,
       scores: {},
+      diceByCategory: {},
       finished: false,
     };
   },
@@ -177,11 +180,13 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
 
       const points = scoreCategory(category, state.dice);
       const scores = { ...state.scores, [category]: points };
+      // 先留一份本回合的骰面，再进入下一回合；这是战绩图逐格骰形的唯一来源。
+      const diceByCategory = { ...state.diceByCategory, [category]: state.dice.slice() };
       if (filledCount(scores) === YATZY_CATEGORIES.length) {
         const total = totalOf(scores);
         return {
           ok: true,
-          state: { ...state, scores, finished: true, round: 15 },
+          state: { ...state, scores, diceByCategory, finished: true, round: 15 },
           events: [
             { type: 'scored', category, points, total },
             { type: 'game_over', total, level: 'major' },
@@ -198,6 +203,7 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
           ...next,
           round: state.round + 1,
           scores,
+          diceByCategory,
         },
         events: [
           { type: 'scored', category, points, total: totalOf(scores) },
@@ -216,6 +222,13 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
       YATZY_CATEGORIES.map((category) => [category, state.scores[category] ?? null]),
     ) as Record<YatzyCategory, number | null>;
 
+    const diceByCategory = Object.fromEntries(
+      YATZY_CATEGORIES.map((category) => [
+        category,
+        state.diceByCategory?.[category]?.slice() ?? null,
+      ]),
+    ) as Record<YatzyCategory, number[] | null>;
+
     const potential = Object.fromEntries(
       YATZY_CATEGORIES.map((category) => [
         category,
@@ -232,6 +245,7 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
       rollsLeft: state.finished ? 0 : MAX_ROLLS - state.rollsUsed,
       round: state.round,
       scores: emptyScores,
+      diceByCategory,
       potential,
       upperSubtotal: upperSubtotalOf(state.scores),
       upperBonus: upperBonusOf(state.scores),

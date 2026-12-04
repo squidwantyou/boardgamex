@@ -82,14 +82,24 @@ export function Lobby() {
 
           <div className="hero-actions">
             {selectedSolo ? (
-              <button
-                type="button"
-                className="btn btn-primary btn-lg"
-                onClick={() => void create('private')}
-                disabled={creating !== null}
-              >
-                {creating !== null ? '准备中…' : '开始单人挑战'}
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-lg"
+                  onClick={() => void create('public')}
+                  disabled={creating !== null}
+                >
+                  {creating === 'public' ? '准备中…' : '开始单人挑战'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-lg"
+                  onClick={() => void create('private')}
+                  disabled={creating !== null}
+                >
+                  {creating === 'private' ? '准备中…' : '私密挑战'}
+                </button>
+              </>
             ) : (
               <>
                 <button

@@ -25,23 +25,35 @@ import { YATZY_CATEGORIES } from '@bgx/protocol/games/yatzy';
 registerGame(plugin);
 
 describe('单人模式：Yatzy 接入框架', () => {
-  it('创建单人房时强制私密，不进入公开大厅，也不自动开局', () => {
+  it('单人房可选公开或私密；公开房进大厅并可旁观，等待期不自动开局', () => {
     const host = createUser('单人玩家');
-    const summary = createMatch('yatzy', host, 'public', {});
+    const publicMatch = createMatch('yatzy', host, 'public', {});
 
-    expect(summary.solo).toBe(true);
-    expect(summary.visibility).toBe('private');
-    expect(summary.minPlayers).toBe(1);
-    expect(summary.maxPlayers).toBe(1);
-    expect(summary.playerCount).toBe(1);
-    expect(getMatchRow(summary.id)!.status).toBe('waiting');
-    expect(getSummary(summary.id)!.visibility).toBe('private');
-    expect(listMatches('all').some((match) => match.id === summary.id)).toBe(false);
+    expect(publicMatch.solo).toBe(true);
+    expect(publicMatch.visibility).toBe('public');
+    expect(publicMatch.minPlayers).toBe(1);
+    expect(publicMatch.maxPlayers).toBe(1);
+    expect(publicMatch.playerCount).toBe(1);
+    expect(getMatchRow(publicMatch.id)!.status).toBe('waiting');
+    expect(getSummary(publicMatch.id)!.visibility).toBe('public');
+    expect(listMatches('all').some((match) => match.id === publicMatch.id)).toBe(true);
 
-    const view = buildView(summary.id, host.id);
-    expect(view.solo).toBe(true);
-    expect(view.game).toBeNull();
-    expect(view.you).toEqual({ userId: host.id, seat: 0, spectator: false });
+    const hostView = buildView(publicMatch.id, host.id);
+    expect(hostView.solo).toBe(true);
+    expect(hostView.game).toBeNull();
+    expect(hostView.you).toEqual({ userId: host.id, seat: 0, spectator: false });
+
+    const spectator = createUser('围观群众');
+    const spectatorView = buildView(publicMatch.id, spectator.id);
+    expect(spectatorView.you).toEqual({
+      userId: spectator.id,
+      seat: null,
+      spectator: true,
+    });
+
+    const privateMatch = createMatch('yatzy', host, 'private', {});
+    expect(privateMatch.visibility).toBe('private');
+    expect(listMatches('all').some((match) => match.id === privateMatch.id)).toBe(false);
   });
 
   it('房主开始后进入 active，单人没有认输，回合属于 0 号座', () => {
@@ -96,7 +108,7 @@ describe('单人模式：Yatzy 接入框架', () => {
     const nextId = rematch(summary.id, host);
     const next = getSummary(nextId)!;
     expect(next.status).toBe('waiting');
-    expect(next.visibility).toBe('private');
+    expect(next.visibility).toBe('public');
     expect(next.solo).toBe(true);
     expect(next.playerCount).toBe(1);
     expect(buildView(nextId, host.id).game).toBeNull();

@@ -166,7 +166,7 @@ export function Preview() {
 
           <section className="pv-hero">
             <div className="pv-hero-copy">
-              <p className="pv-label">{selectedSolo ? 'A quiet game, just you' : 'A quiet game, together'}</p>
+              <p className="pv-label">{selectedSolo ? 'A solo game, open or quiet' : 'A quiet game, together'}</p>
               <h1 className="pv-h1">
                 <span>入席，</span>
                 <span>开局。</span>
@@ -174,14 +174,24 @@ export function Preview() {
 
               <div className="pv-actions">
                 {selectedSolo ? (
-                  <button
-                    type="button"
-                    className="pv-btn pv-btn-primary"
-                    onClick={() => void create('private')}
-                    disabled={creating !== null}
-                  >
-                    {creating !== null ? '正在准备…' : `开始${gameTitle} ↗`}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="pv-btn pv-btn-primary"
+                      onClick={() => void create('public')}
+                      disabled={creating !== null}
+                    >
+                      {creating === 'public' ? '正在准备…' : `开始${gameTitle} ↗`}
+                    </button>
+                    <button
+                      type="button"
+                      className="pv-btn pv-btn-ghost"
+                      onClick={() => void create('private')}
+                      disabled={creating !== null}
+                    >
+                      {creating === 'private' ? '正在准备…' : '私密挑战 ↗'}
+                    </button>
+                  </>
                 ) : (
                   <>
                     <button

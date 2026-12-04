@@ -61,11 +61,8 @@ function HistoryRow({ match }: { match: ProfileMatch }) {
             <span className="history-opponent">
               {match.solo ? '单人挑战' : (match.opponentName ?? '等待对手')}
             </span>
-            {match.solo ? (
-              <span className="private-tag solo-tag">单人</span>
-            ) : (
-              match.visibility === 'private' && <span className="private-tag">私密</span>
-            )}
+            {match.solo && <span className="private-tag solo-tag">单人</span>}
+            {match.visibility === 'private' && <span className="private-tag">私密</span>}
           </span>
           <span className="history-meta">
             {timeAgo(when)} · {match.moveCount} 个动作 · #{match.matchId}

@@ -30,6 +30,7 @@ function stateWith(patch: Partial<YatzyState> = {}): YatzyState {
     rollsUsed: 1,
     round: 1,
     scores: {},
+    diceByCategory: {},
     finished: false,
     ...patch,
   };
@@ -151,6 +152,7 @@ describe('yatzy engine', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.state.scores.twoPairs).toBe(6);
+    expect(result.state.diceByCategory.twoPairs).toEqual([1, 1, 2, 2, 3]);
     expect(result.state.round).toBe(2);
     expect(result.state.rollsUsed).toBe(1);
     expect(result.state.held).toEqual([false, false, false, false, false]);
@@ -184,9 +186,16 @@ describe('yatzy engine', () => {
 
   it('view 给出已填分、当前骰面潜力和上区奖励', () => {
     const scores = { ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18 };
-    const state = stateWith({ dice: [6, 6, 6, 2, 2], scores });
+    const state = stateWith({
+      dice: [6, 6, 6, 2, 2],
+      scores,
+      diceByCategory: { ones: [1, 1, 1, 4, 6], yatzy: [6, 6, 6, 6, 6] },
+    });
     const view = yatzy.view(state, 0, true);
     expect(view.scores.ones).toBe(3);
+    expect(view.diceByCategory.ones).toEqual([1, 1, 1, 4, 6]);
+    expect(view.diceByCategory.yatzy).toEqual([6, 6, 6, 6, 6]);
+    expect(view.diceByCategory.onePair).toBeNull();
     expect(view.scores.onePair).toBeNull();
     expect(view.potential.onePair).toBe(12);
     expect(view.potential.fullHouse).toBe(22);
@@ -197,6 +206,13 @@ describe('yatzy engine', () => {
     expect(view.total).toBe(113);
     expect(view.round).toBe(1);
     expect(view.rollsLeft).toBe(2);
+  });
+
+  it('旧对局没有逐格骰面时，view 返回 null 而不是崩溃', () => {
+    const state = stateWith({ scores: { ones: 1 } });
+    delete (state as { diceByCategory?: unknown }).diceByCategory;
+    const view = yatzy.view(state, 0, true);
+    expect(view.diceByCategory.ones).toBeNull();
   });
 
   it('拒绝错误座位', () => {
