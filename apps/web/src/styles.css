@@ -662,6 +662,21 @@ input {
   font-weight: 700;
 }
 
+/* 房间标题可点：进房旁观（2026-12-04） */
+.room-title-link {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+.room-title-link:hover,
+.room-title-link:focus-visible {
+  color: var(--accent, #6ee7a8);
+}
+.room-title-link:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+}
+
 .room-players {
   display: flex;
   flex-wrap: wrap;
