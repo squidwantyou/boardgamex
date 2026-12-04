@@ -7,6 +7,7 @@ import { timeAgo } from '../lib/format';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useLobby } from './lobby/useLobby';
 import '../styles/preview.css';
+import { ThemeSwitch } from '../lib/theme';
 
 const SEAT_CN = ['一', '二', '三', '四', '五', '六'];
 
@@ -101,7 +102,7 @@ export function Preview() {
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   // 预览页是浅色纸主题，页面底色也要跟着换（全局 body 是深色）。
-  usePageMeta('BGX · 棋局', '开一桌四季物语，或黑白棋、炸飞机。不用注册，入席即开局。');
+  usePageMeta('BGX · 弈·趣', '开一桌四季物语，或黑白棋、炸飞机。不用注册，入席即开局。');
 
   // 视口进入时让下方段落浮起（首屏已有 CSS 入场动画，这里只管折叠线以下）。
   useEffect(() => {
@@ -143,7 +144,7 @@ export function Preview() {
                 BG
               </span>
               <span className="pv-brand-name">BGX</span>
-              <span className="pv-brand-sub">棋局</span>
+              <span className="pv-brand-sub">弈·趣</span>
             </Link>
             <nav className="pv-nav">
               <a href="#pv-rooms" className="pv-nav-keep">
@@ -158,12 +159,13 @@ export function Preview() {
               <Link to="/classic" className="pv-nav-keep">
                 旧版大厅
               </Link>
+              <ThemeSwitch className="pv-theme" />
             </nav>
           </header>
 
           <section className="pv-hero">
             <div className="pv-hero-copy">
-              <p className="pv-label">Online Board Games</p>
+              <p className="pv-label">A quiet game, together</p>
               <h1 className="pv-h1">
                 <span>入席，</span>
                 <span>开局。</span>
@@ -207,7 +209,7 @@ export function Preview() {
                 <span className="pv-art-vertical">一桌一局</span>
                 <span className="pv-art-aside">
                   <span className="pv-art-rule" />
-                  <span className="pv-art-latin">Board Game Salon</span>
+                  <span className="pv-art-latin">Yi · Qu</span>
                   <span className="pv-art-caption">四季物语 · 黑白棋 · 炸飞机</span>
                 </span>
               </div>
@@ -366,7 +368,7 @@ export function Preview() {
           </p>
 
           <footer className="pv-foot">
-            <span>BGX · 棋局</span>
+            <span>BGX · 弈·趣</span>
             <a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer">
               京ICP备2025114848号-1
             </a>

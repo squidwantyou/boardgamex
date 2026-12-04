@@ -58,6 +58,7 @@
       · 线上：`deploy-local.sh` 06:12:47，`/healthz` ok，入口 `index-BGUOFx2q.js` / `index-fsKaaYel.css`，主页无 pageerror；#70/#73 的台账在四季侧，需四季班补「已部署 06:12」入口（框架班不越界）。
 - [ ] **B11 个人主页换肤与全站主题切换（#90）**：`/p/:id` 仍是旧深色样式；希望「一键切换整个网站的页面风格」并记住选择。需先定主题作用域（新大厅 `[data-theme='paper']`、等待态 `bgx-paper`、牌桌深色），再加全站偏好存储（localStorage + 首屏判定），避免把牌桌也强行刷成纸色。
       · 待办：`/classic` 观察一到两周无人使用后可以删掉（删前先跑一次 `git log` 确认没人回退过）。
+- [x] **B11 全站主题系统 + 个人主页重排**（2026-12-04 11:56 完成，反馈 #90）：新增 `styles/theme.css`（`paper` 纸墨 / `ink` 墨夜暖金两套 token，含 `--tint-rgb` 透明层与 `--accent-*`）、`lib/theme.tsx`（`useTheme` + `ThemeSwitch`，`localStorage['bgx-theme']` 持久化，`index.html` 首帧内联脚本防闪）；`styles.css`、`preview.css`、`waiting-paper.css`、`feedback.css`、`progress/index.html` 全部改接 token，删掉各自写死的调色板；新增 `styles/profile.css` 重排 `/p/:id`（衬线名字、朱红小标、发丝线、编号统计、账页式历史行）；文案统一「弈·趣」+ `A quiet game, together`；旧大厅 emoji 图标无字体时退回首字。后续加主题只需在 `theme.css` 里再写一个 `[data-theme='x']` 块，并保证新样式只引用变量。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
 

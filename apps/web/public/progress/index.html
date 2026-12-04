@@ -4,11 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('bgx-theme');
+      document.documentElement.dataset.theme = t === 'ink' ? 'ink' : 'paper';
+    } catch (e) {}
+  })();
+</script>
 <title>BGX · 开发进度</title>
 <style>
 /* 开发进度页——与 /preview 同一套「和纸」语汇：奶油纸、墨色衬线、朱红小标、hairline。
    这是一张独立静态页（public/progress），所以样式内联；变量与 preview.css 的 [data-theme='paper'] 对齐。 */
-:root {
+:root,
+:root[data-theme='paper'] {
   --desk: #e9e5dd;
   --paper: #faf8f2;
   --panel: #f4eee1;
@@ -18,8 +27,7 @@
   --line: #ddd5c5;
   --line-strong: #c9bfac;
   --accent: #a8453a;
-  --serif: 'Songti SC', 'SimSun', 'Noto Serif CJK SC', 'Noto Serif SC', Georgia, serif;
-  --sans: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --band: #2f4850;
   --done: #4a6b4f;
   --partial: #a8802c;
   --todo: #8d867a;
@@ -27,11 +35,34 @@
   --moved: #3f5f74;
   --other: #8d867a;
 }
+:root[data-theme='ink'] {
+  color-scheme: dark;
+  --desk: #12100d;
+  --paper: #1b1813;
+  --panel: #221e18;
+  --ink: #efe7d7;
+  --ink-soft: #cdc2ae;
+  --muted: #9c9184;
+  --line: #332d24;
+  --line-strong: #3f382c;
+  --accent: #c8a15a;
+  --band: #1d1a14;
+  --done: #86a98b;
+  --partial: #d9a94f;
+  --todo: #9c9184;
+  --rejected: #c08a9c;
+  --moved: #8fb0c6;
+  --other: #9c9184;
+}
+:root {
+  --serif: 'Songti SC', 'SimSun', 'Noto Serif CJK SC', 'Noto Serif SC', Georgia, serif;
+  --sans: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+}
 *{box-sizing:border-box}
 body{margin:0;background:var(--desk);color:var(--ink);font:14.5px/1.75 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:inherit;text-decoration:none}
 ::selection{background:rgba(168,69,58,.16)}
-.band{height:46px;margin:0 -64px 34px;border-bottom:1px solid var(--line);background-color:#2f4850;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='54' viewBox='0 0 120 54'%3E%3Cg fill='none' stroke='%23c8a15a' stroke-opacity='0.55' stroke-width='0.7'%3E%3Cpath d='M-30 54 A30 30 0 0 1 30 54'/%3E%3Cpath d='M-20 54 A20 20 0 0 1 20 54'/%3E%3Cpath d='M-10 54 A10 10 0 0 1 10 54'/%3E%3Cpath d='M30 54 A30 30 0 0 1 90 54'/%3E%3Cpath d='M40 54 A20 20 0 0 1 80 54'/%3E%3Cpath d='M50 54 A10 10 0 0 1 70 54'/%3E%3Cpath d='M90 54 A30 30 0 0 1 150 54'/%3E%3Cpath d='M100 54 A20 20 0 0 1 140 54'/%3E%3Cpath d='M110 54 A10 10 0 0 1 130 54'/%3E%3C/g%3E%3Cg fill='%23c8a15a' fill-opacity='0.75'%3E%3Ccircle cx='0' cy='8' r='1.1'/%3E%3Ccircle cx='60' cy='8' r='1.1'/%3E%3Ccircle cx='120' cy='8' r='1.1'/%3E%3C/g%3E%3C/svg%3E");background-size:120px 54px;background-repeat:repeat-x}
+.band{height:46px;margin:0 -64px 34px;border-bottom:1px solid var(--line);background-color:var(--band);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='54' viewBox='0 0 120 54'%3E%3Cg fill='none' stroke='%23c8a15a' stroke-opacity='0.55' stroke-width='0.7'%3E%3Cpath d='M-30 54 A30 30 0 0 1 30 54'/%3E%3Cpath d='M-20 54 A20 20 0 0 1 20 54'/%3E%3Cpath d='M-10 54 A10 10 0 0 1 10 54'/%3E%3Cpath d='M30 54 A30 30 0 0 1 90 54'/%3E%3Cpath d='M40 54 A20 20 0 0 1 80 54'/%3E%3Cpath d='M50 54 A10 10 0 0 1 70 54'/%3E%3Cpath d='M90 54 A30 30 0 0 1 150 54'/%3E%3Cpath d='M100 54 A20 20 0 0 1 140 54'/%3E%3Cpath d='M110 54 A10 10 0 0 1 130 54'/%3E%3C/g%3E%3Cg fill='%23c8a15a' fill-opacity='0.75'%3E%3Ccircle cx='0' cy='8' r='1.1'/%3E%3Ccircle cx='60' cy='8' r='1.1'/%3E%3Ccircle cx='120' cy='8' r='1.1'/%3E%3C/g%3E%3C/svg%3E");background-size:120px 54px;background-repeat:repeat-x}
 .wrap{max-width:1120px;margin:26px auto;padding:0 64px 56px;background:var(--paper);border:1px solid var(--line-strong);box-shadow:0 30px 70px -60px rgba(35,33,32,.55)}
 h1{margin:0;padding-top:0;font-family:var(--serif);font-weight:400;font-size:40px;line-height:1.2;letter-spacing:.01em;border-top:1px solid transparent}
 .wrap::before{content:'';display:block;height:16px;margin:0 -64px 0;background:var(--paper)}

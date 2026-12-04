@@ -1,0 +1,354 @@
+/*
+ * 个人主页（/p/:id）的排版层 —— 2026-12-04
+ *
+ * 目标：不新造一套配色，只把「大厅那套纸墨语言」搬到主页上：
+ *   衬线名字、朱红小标、发丝线、编号式统计、把历史对局做成「账页行」而不是卡片。
+ * 颜色全部来自 styles/theme.css，两套主题（纸 / 墨）自动跟随。
+ */
+
+.profile-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 30px 24px 64px;
+}
+
+.profile-page .back-link {
+  display: inline-block;
+  margin-bottom: 18px;
+  font-size: 11.5px;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+.profile-page .back-link:hover {
+  color: var(--accent);
+}
+
+/* ── 头部：像一张扉页 ─────────────────────────────── */
+.profile-page .profile-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 28px;
+  padding: 34px 4px 28px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.profile-page .profile-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 2px;
+  font-family: var(--serif);
+  font-size: 28px;
+}
+
+.profile-page .profile-identity .eyebrow {
+  margin: 0 0 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.profile-page .profile-name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(28px, 3.2vw, 40px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.profile-page .profile-name .you-tag {
+  font-family: var(--font);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--muted);
+}
+
+.profile-page .profile-meta {
+  margin: 10px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.profile-page .profile-rename {
+  margin-top: 14px;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.profile-page .profile-rename:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* ── 统计：四格，像书页边注 ───────────────────────── */
+.profile-page .profile-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(58px, auto));
+  gap: 0;
+  border-left: 1px solid var(--border);
+}
+
+.profile-page .profile-stat {
+  min-width: 58px;
+  padding: 4px 18px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.profile-page .profile-stat strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.profile-page .profile-stat span {
+  display: block;
+  margin-top: 6px;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--muted);
+}
+
+.profile-page .profile-stat.stat-win strong {
+  color: var(--ok);
+}
+.profile-page .profile-stat.stat-loss strong {
+  color: var(--danger);
+}
+
+/* ── 历史账页 ────────────────────────────────────── */
+.profile-page .profile-history {
+  margin-top: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.profile-page .profile-history .panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-page .profile-history .panel-head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.profile-page .profile-history .panel-head .muted {
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+}
+
+.profile-page .history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.profile-page .history-row {
+  display: grid;
+  grid-template-columns: 44px 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 4px;
+  border-top: 1px solid var(--border-soft);
+  border-radius: 0;
+  text-decoration: none;
+  color: inherit;
+  transition: background 0.2s ease, padding 0.2s ease;
+}
+.profile-page .history-row:first-child {
+  border-top: 0;
+}
+.profile-page .history-row:hover {
+  padding-left: 12px;
+  background: color-mix(in oklab, var(--panel-2) 55%, transparent);
+}
+
+.profile-page .history-result {
+  font-family: var(--serif);
+  font-size: 19px;
+  line-height: 1;
+  color: var(--muted);
+}
+.profile-page .history-result.result-win {
+  color: var(--ok);
+}
+.profile-page .history-result.result-loss {
+  color: var(--danger);
+}
+.profile-page .history-result.result-playing {
+  color: var(--accent);
+}
+
+.profile-page .history-row .avatar {
+  border-radius: 2px;
+}
+
+.profile-page .history-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.profile-page .history-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--serif);
+  font-size: 17px;
+  color: var(--text);
+}
+
+.profile-page .history-vs {
+  font-family: var(--font);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.profile-page .history-opponent {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-page .history-meta {
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.profile-page .private-tag {
+  font-family: var(--font);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--muted);
+}
+
+.profile-page .history-status {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.profile-page .history-status.status-active {
+  color: var(--accent);
+}
+
+.profile-page .profile-empty {
+  padding: 26px 4px 6px;
+  color: var(--muted);
+}
+
+.profile-page .profile-history-foot {
+  margin-top: 18px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+/* ── 改昵称弹窗：与反馈弹窗同一张纸 ──────────────── */
+.profile-page .dialog-backdrop {
+  background: var(--scrim);
+}
+.profile-page .dialog {
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--panel);
+  box-shadow: none;
+  color: var(--text);
+}
+.profile-page .dialog-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 24px;
+  letter-spacing: 0.01em;
+}
+.profile-page .dialog-hint {
+  color: var(--muted);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+}
+.profile-page .input {
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--panel-2);
+  color: var(--text);
+}
+.profile-page .input:focus {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+
+@media (max-width: 760px) {
+  .profile-page {
+    padding: 20px 16px 48px;
+  }
+  .profile-page .profile-hero {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 18px;
+    padding: 26px 0 22px;
+  }
+  .profile-page .profile-stats {
+    grid-column: 1 / -1;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-left: 0;
+    border-top: 1px solid var(--border-soft);
+  }
+  .profile-page .profile-stat {
+    padding: 0 12px 0 0;
+  }
+  .profile-page .history-row {
+    grid-template-columns: 34px 24px minmax(0, 1fr);
+    row-gap: 6px;
+  }
+  .profile-page .history-status {
+    grid-column: 3;
+    font-size: 10.5px;
+  }
+}

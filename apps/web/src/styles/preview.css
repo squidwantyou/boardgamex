@@ -8,28 +8,29 @@
  * 加一套主题 = 在文件末尾追加一个 [data-theme='xxx'] 变量块，下面组件规则不用改。
  */
 
-/* ---------- 主题：和纸（paper） ---------- */
-[data-theme='paper'] {
-  --pv-desk: #e9e5dd; /* 书页外面的桌面 */
-  --pv-paper: #faf8f2; /* 书页 */
-  --pv-panel: #f4eee1; /* 米色栏块 */
-  --pv-panel-2: #efe7d7;
-  --pv-ink: #232120;
-  --pv-ink-soft: #4a463f;
-  --pv-muted: #8d867a;
-  --pv-line: #ddd5c5;
-  --pv-line-strong: #c9bfac;
-  --pv-accent: #a8453a; /* 朱红 */
-  --pv-accent-soft: #c27b6a;
-  --pv-indigo: #2f4850; /* 深靛，取自参考站的封面 */
-  --pv-gold: #c8a15a;
-  --pv-serif: 'Songti SC', 'SimSun', 'Noto Serif CJK SC', 'Noto Serif SC', 'Source Han Serif SC', Georgia, 'Times New Roman', serif;
-  --pv-sans: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+/* ---------- 主题变量：全部映射到全局主题 token（styles/theme.css） ---------- */
+.pv {
+  --pv-desk: var(--bg); /* 书页外面的桌面 */
+  --pv-paper: var(--panel); /* 书页 */
+  --pv-panel: var(--panel-2); /* 米色栏块 */
+  --pv-panel-2: color-mix(in oklab, var(--panel-2) 70%, var(--panel));
+  --pv-ink: var(--text);
+  --pv-ink-soft: var(--ink-soft);
+  --pv-muted: var(--muted);
+  --pv-line: var(--border);
+  --pv-line-strong: color-mix(in oklab, var(--border) 70%, var(--text));
+  --pv-accent: var(--accent); /* 朱红 */
+  --pv-accent-soft: color-mix(in oklab, var(--accent) 60%, var(--muted));
+  --pv-indigo: var(--band); /* 深靛：主题装饰带 */
+  --pv-gold: var(--gold);
+  --pv-serif: var(--serif);
+  --pv-sans: var(--font);
   --pv-radius: 1px;
+  --pv-art-ink: #f6efdd; /* 画幅上的米白字，两种主题都压在深色画幅上 */
 }
 
 body.pv-body {
-  background: #e9e5dd;
+  background: var(--bg);
 }
 
 /* ---------- 基础 ---------- */
@@ -338,7 +339,7 @@ body.pv-body {
   background-image:
     radial-gradient(140% 100% at 100% 0%, rgba(200, 161, 90, 0.16), transparent 55%),
     radial-gradient(120% 90% at 0% 100%, rgba(200, 161, 90, 0.1), transparent 60%);
-  color: #f3ead6;
+  color: var(--pv-art-ink);
   overflow: hidden;
 }
 .pv-art::before,
@@ -373,7 +374,7 @@ body.pv-body {
   letter-spacing: 0.12em;
   line-height: 1.12;
   text-align: center;
-  color: #f6efdd;
+  color: var(--pv-art-ink);
 }
 .pv-art-aside {
   display: flex;
@@ -814,7 +815,7 @@ body.pv-body {
   margin: 0 -72px;
   padding: 20px 72px;
   border-top: 1px solid var(--pv-line);
-  background: #f6f1e6;
+  background: var(--pv-panel);
   font-size: 10px;
   letter-spacing: 0.2em;
   color: var(--pv-muted);
@@ -1212,4 +1213,24 @@ body.pv-body {
     opacity: 1;
     transform: none;
   }
+}
+
+/* 主题切换器：跟着顶栏的排版走，做成一个小方印 */
+.pv .pv-theme {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--pv-line-strong);
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  color: var(--pv-muted);
+  font-family: var(--pv-serif);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.pv .pv-theme:hover,
+.pv .pv-theme:focus-visible {
+  color: var(--pv-accent);
+  border-color: var(--pv-accent);
+  background: transparent;
 }

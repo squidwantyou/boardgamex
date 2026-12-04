@@ -1,11 +1,26 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="paper">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0e1114" />
-    <meta name="description" content="BGX 在线桌游：黑白棋、炸飞机，多人在线对战。" />
-    <title>BGX · 在线桌游</title>
+    <meta name="theme-color" content="#e9e5dd" />
+    <meta name="description" content="BGX 弈·趣：四季物语、黑白棋、炸飞机，多人在线对局。" />
+    <title>BGX · 弈·趣</title>
+    <script>
+      // 在首帧之前定下主题，避免闪一下白/黑（2026-12-04）
+      (function () {
+        try {
+          var saved = localStorage.getItem('bgx-theme');
+          var theme = saved === 'ink' || saved === 'paper' ? saved : 'paper';
+          document.documentElement.dataset.theme = theme;
+          var color = theme === 'ink' ? '#12100d' : '#e9e5dd';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', color);
+        } catch (error) {
+          /* localStorage 被禁用时就用默认主题 */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -4,6 +4,7 @@ import { api, errorMessage } from '../lib/api';
 import { useMe } from '../hooks/useMe';
 import { hueOf } from '../lib/format';
 import { AuthDialog } from './AuthDialog';
+import { ThemeSwitch } from '../lib/theme';
 
 export function Header() {
   const { me } = useMe();
@@ -34,7 +35,7 @@ export function Header() {
             ●
           </span>
           <span className="brand-name">BGX</span>
-          <span className="brand-sub">在线桌游</span>
+          <span className="brand-sub">弈·趣</span>
         </Link>
 
         <div className="header-right">
@@ -91,6 +92,7 @@ export function Header() {
               大厅
             </Link>
           )}
+          <ThemeSwitch />
         </div>
       </div>
 

@@ -65,10 +65,13 @@
 | `pages/MatchPage.tsx` | 对局页：连接、快照/增量、动作发送、聊天、认输、再来一局、`fullBleed` 布局 | 框架（谨慎：所有游戏都跑它） |
 | `pages/ProfilePage.tsx` | 玩家主页 | 框架 |
 | `pages/lobby/useLobby.ts` | 大厅的数据与动作（games/matches 轮询、建房、房间号加入、选中棋种、toast）；旧大厅与 `/preview` 共用 | 框架（改动会同时影响两套大厅） |
-| `pages/Preview.tsx` | 新大厅皮肤（`/preview`，和纸书页风）；只在 `/preview` 路由挂载，旧版大厅不受影响 | 框架 |
+| `pages/Preview.tsx` | 新大厅（`/`，2026-12-03 起即主页；`/preview` 等价，旧大厅在 `/classic`），和纸书页风 | 框架 |
+| `styles/theme.css` | **全站主题 token 层**：`:root` / `[data-theme='paper']`（纸墨）与 `[data-theme='ink']`（墨夜暖金）两套颜色、字体、圆角、阴影变量；所有页面样式都应引用这里的变量，不要再写死 hex | 框架 |
+| `lib/theme.tsx` | 主题读写与切换器：`useTheme()`、`ThemeSwitch`；写 `localStorage['bgx-theme']`，`index.html` 有首帧内联脚本防闪 | 框架 |
+| `styles/profile.css` | 个人主页（`/p/:id`）排版层：衬线名字、朱红小标、发丝线、统计栏、账页式历史行 | 框架 |
 | `styles/preview.css` | 新大厅皮肤的主题变量与组件样式；靠 `[data-theme]` 换肤，不与全局 `styles.css` 交叉 | 框架 |
 | `styles/feedback.css` | 玩家反馈弹窗的「和纸」皮肤（`.fx-*` 类名自带作用域，不碰全局 `.btn`/`.dialog`，旧大厅与对局页共用同一个弹窗） | 框架 |
-| `styles/waiting-paper.css` | 等待房间页（`/m/:id` 未开局）的「和纸」主题：在 `body.bgx-paper` 下重映射 `:root` 的深色变量 + 补几处写死的深色；开局后由 `body.bgx-fullbleed` 接管，互不重叠 | 框架 |
+| `styles/waiting-paper.css` | 等待房间页（`/m/:id` 未开局）的纸感细节（颜色已交给 `theme.css`）：在 `body.bgx-paper` 下改顶栏、面板、邀请框、聊天、玩家行；开局后由 `body.bgx-fullbleed` 接管，互不重叠 | 框架 |
 | `components/` | `Header`、`AuthDialog`、`Chat`、`Toast`、`GameOptions`、`FeedbackDialog`（框架反馈，`gameId='bgx'`） | 框架 |
 | `hooks/` | `useMe`、`useDialog`、`useToast`、`usePageMeta` | 框架 |
 | `lib/api.ts` / `lib/socket.ts` / `lib/format.ts` | fetch 封装、Socket.IO 客户端、格式化 | 框架 |

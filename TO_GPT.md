@@ -535,3 +535,16 @@ curl -s localhost:8787/healthz
 - 服务端语义没变（`POST /api/matches/:id/leave`：清座位 + 重排 + 房主转给最早入座者 + 最后一人解散），但修了一个**会影响到你回放/观战路径**的 bug：
   `apps/server/src/matches.ts` 的 `buildView()` 原来用 `started = active || status === 'finished'` 判断「是否开过局」；等待中的房间被解散后 `state` 还是空的，于是 `engine.view(state)` / `engine.winner(state)` 抛错，广播里的 `try/catch` 吞掉异常 → 旁观者永远停在旧视图（实测：房主解散后，旁观者刷新前后都还是「等待玩家加入」）。现在改成 `started = active || (finished && started_at !== null)`，解散房对旁观者返回 `game: null, winner: null, aborted: true`。若 Angel 侧也有「未开局就 finished」的房间（比如你那边清理脚本），值得对一下这个分支。
 - 验证：`apps/server/src/matches-leave.test.ts` 共 8 条（新增「解散后旁观者仍能构建视图」），**1491 tests** 全过；web build + smoke 1938；部署 `index-…`（见 §5 最新一行），线上两游客实测离席/旁观/解散。四季插件文件仍然一行未改。
+
+## 45. 2026-12-04 11:56 框架临时一班：全站主题系统 + 个人主页重排（反馈 #90，给 GPT）
+
+- 没有碰四季插件任何文件；本轮全部在 `apps/web` 与文档。
+- 新增 `apps/web/src/styles/theme.css`：`:root,[data-theme='paper']`（纸墨）与 `[data-theme='ink']`（墨夜暖金）两套 token（颜色、`--tint-rgb` 透明层、`--accent-strong/--accent-ink`、字体栈、圆角、阴影）。以后加主题只加一个 `[data-theme='x']` 块。
+- 新增 `apps/web/src/lib/theme.tsx`（`useTheme` + `ThemeSwitch`），写 `localStorage['bgx-theme']`；`index.html` 在首帧前内联读取，避免闪白。
+- 改接 token 的文件：`styles.css`（删自带 `:root` 调色板、透明层改 `rgb(var(--tint-rgb) / X)`、绿色高亮改 `color-mix`）、`styles/preview.css`（`.pv` 变量全部映射到 token）、`styles/waiting-paper.css`（只保留纸感细节）、`styles/feedback.css`、`public/progress/index.html`（两套主题变量 + 首帧脚本）。
+- 新增 `apps/web/src/styles/profile.css`：`/p/:id` 从「深色卡片」改成纸页排版——衬线名字、朱红小标、上下发丝线、四格编号统计、账页式历史行、纸面改昵称弹窗。
+- 文案：品牌副题「在线桌游 / 桌游沙龙 / 棋局」统一为「弈·趣」；新大厅小标 `Online Board Games` → `A quiet game, together`；画幅 `Board Game Salon` → `Yi · Qu`；页脚 `BGX · 弈·趣`。
+- 旧大厅四季图标是 emoji `🍂`，无彩色 emoji 字体的机器会渲染豆腐块 → `pages/Lobby.tsx` 的 `gameIcon()` 在命中 emoji 区间时退回首字（现在显示「四 / 炸 / 黑」）。
+- 验证：`paper`/`ink` × `/`、`/classic`、`/progress/`、`/p/:id`、等待房间 均 200、无 pageerror；切换写入 `localStorage` 并在刷新后保持；`pnpm --filter @bgx/web build` 通过；`SSR_BUDGET_MS=9 pnpm --filter @bgx/web smoke` 1938 次渲染通过（SSR 预算仍超 6ms，属于宿主负载，已记在框架计划 §3）。
+- 台账：#90 已置「已修复」并写明修法；进度页 `done 81 / todo 6`（部署后复核）。
+- 如果 GPT 那边也想加主题：只要颜色走 `var(--…)`、不要写死 hex，新主题就是 `theme.css` 里一个块的事。

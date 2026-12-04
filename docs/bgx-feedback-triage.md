@@ -15,7 +15,7 @@
 | 76 | 12-03 12:14 | 有问题 | 四季「官方卡組」的译名应改为「基礎卡組」 | 四季 | 转四季班 | 12-04 06:05 框架班 inbox 整理转出；与 #91 为同一条 |
 | 88 | 12-03 17:00 | 有问题 | 大厅游戏桌列表看不出是什么游戏 | 框架 | 已修复（12-04 06:03 部署 `index-BGUOFx2q.js`，线上 Playwright 1280/390 房间行小字均为「四季物语 · 玩家名」，截图 `apps/web/shots/202612040605/lobby-b10-*.png`） | 根因：B9 换新大厅时房间行只保留房主与玩家名；修法：`Preview.tsx` 小字改为 `{match.gameName} · {names}` |
 | 89 | 12-03 17:01 | 有问题 | 大厅没有报告 bug 按钮与开发进度链接 | 框架 | 已修复（12-04 06:03 部署 `index-BGUOFx2q.js`，线上房间列表下新增「报告问题 · 开发进度」；点报告问题弹「网站反馈」并成功提交自检反馈（已删），进度链接新标签打开 `/bgx/progress/`；截图 `apps/web/shots/202612040605/`） | 根因：B9 换新大厅时漏掉旧 `Lobby` hero 的两个入口；修法：`Preview.tsx` 房间列表下加 `.pv-contact`，复用 `FeedbackDialog gameId='bgx'`，链接用 `${import.meta.env.BASE_URL}progress/` |
-| 90 | 12-03 17:18 | 有问题 | `/p/:id` 个人主页仍是旧风格；希望全站一键换主题并记住 | 框架 | 待处理 | 属个人主页与主题系统，排 B11（下一框架项） |
+| 90 | 12-03 17:18 | 有问题 | `/p/:id` 个人主页仍是旧风格；希望全站一键换主题并记住 | 框架 | 已修复 | 2026-12-04 修复：①新建 `apps/web/src/styles/theme.css`（`paper` 纸墨 / `ink` 墨夜暖金两套 token，含 `--serif/--sans/--tint-rgb/--accent-*`）与 `apps/web/src/lib/theme.tsx`（`useTheme`/`ThemeSwitch`，写 `localStorage['bgx-theme']`，`index.html` 首帧内联脚本防闪烁）；②`styles.css` / `preview.css` / `waiting-paper.css` / `feedback.css` 全部改为引用 token，删掉各自写死的调色板；`progress/index.html` 也拆成两套；③`/p/:id` 重写为 `.profile-page` 排版层（`styles/profile.css`：衬线名字、朱红小标、发丝线、编号统计、账页式历史行、纸面改昵称弹窗）；④顶栏与两处大厅加主题切换按钮（纸/墨），刷新后保持；⑤旧大厅四季图标 emoji 无字体时退回首字（`gameIcon()`）。验证：paper/ink × `/`、`/classic`、`/progress/`、`/p/:id`、等待房间 均无 pageerror、切换持久化；1938 次渲染冒烟通过；部署入口 `index-Cdsrvhti.js` / `index-…css`。 |
 | 91 | 12-03 17:20 | 其他 | 要求把 #76 归入 bgx_seasons 的反馈列表 | 四季 | 转四季班 | 与 #76 重复，一并转出 |
 
 ## 新增条目的格式

@@ -3,26 +3,9 @@
    再补几处写死深色的地方（header 毛玻璃、主按钮渐变、胶囊圆角、阴影）。
    大厅的新皮肤有自己的 preview.css；这一层只负责对局页的等待态。 */
 
+/* 颜色一律来自 styles/theme.css（2026-12-04 起全局主题化）；这一层只做组件层面的「纸感」细节：
+   去毛玻璃、方角、发丝线、衬线标题、虚线藏书票框等。 */
 body.bgx-paper {
-  color-scheme: light;
-  --bg: #e9e5dd;
-  --bg-soft: #f2eee6;
-  --panel: #faf8f2;
-  --panel-2: #f4eee1;
-  --border: #ddd5c5;
-  --border-soft: #e8e1d3;
-  --text: #232120;
-  --muted: #8d867a;
-  --accent: #a8453a;
-  --accent-dim: #8f3a30;
-  --danger: #9b3b34;
-  --amber: #a8802c;
-  --radius: 2px;
-  --radius-sm: 2px;
-  --shadow: none;
-  --font: Inter, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
-  --serif: 'Noto Serif CJK SC', 'Songti SC', SimSun, Georgia, serif;
-
   background: var(--bg);
   color: var(--text);
   font-size: 14.5px;
@@ -30,7 +13,7 @@ body.bgx-paper {
 
 /* 顶栏：去掉毛玻璃与深色底，换成纸面 + 发丝线 */
 body.bgx-paper .site-header {
-  background: rgba(250, 248, 242, 0.92);
+  background: color-mix(in oklab, var(--panel) 92%, transparent);
   border-bottom: 1px solid var(--border);
   backdrop-filter: blur(10px);
 }
@@ -94,7 +77,7 @@ body.bgx-paper .btn-primary {
 }
 
 body.bgx-paper .btn-primary:hover:not(:disabled) {
-  background: #3a3735;
+  background: color-mix(in oklab, var(--text) 92%, var(--panel));
   filter: none;
 }
 
@@ -193,7 +176,7 @@ body.bgx-paper .conn-dot {
 }
 
 body.bgx-paper .conn-online .conn-dot {
-  background: #4a6b4f;
+  background: var(--ok);
   box-shadow: none;
 }
 

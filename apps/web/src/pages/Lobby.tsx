@@ -7,6 +7,16 @@ import { getGameUi } from '../games';
 import { GameOptions } from '../components/GameOptions';
 import { useLobby } from './lobby/useLobby';
 
+/**
+ * 旧大厅的棋种图标：多数是 emoji（🍂），没有彩色 emoji 字体的机器会渲染成豆腐块。
+ * 这里把「宽字符 emoji」换回棋种名字的首字，交给衬线字体，形成一枚字印。
+ */
+function gameIcon(icon: string | undefined, title: string): string {
+  if (!icon) return title.slice(0, 1) || '◌';
+  if (/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(icon)) return title.slice(0, 1);
+  return icon;
+}
+
 export function Lobby() {
   const {
     me,
@@ -57,7 +67,7 @@ export function Lobby() {
                 onClick={() => setSelectedGame(item.id)}
               >
                 <span className="pick-icon" aria-hidden>
-                  {item.icon}
+                  {gameIcon(item.icon, item.name)}
                 </span>
                 <span className="pick-text">
                   <span className="pick-name">{item.name}</span>
@@ -117,7 +127,7 @@ export function Lobby() {
           <div className="hero-card">
             <div className="hero-card-head">
               <span className="hero-card-icon" aria-hidden>
-                {selectedUi?.meta.icon ?? '◌'}
+                {gameIcon(selectedUi?.meta.icon, selectedUi?.meta.title ?? liveGame?.name ?? '桌游')}
               </span>
               <div>
                 <h2>{liveGame?.name ?? selectedUi?.meta.title ?? '桌游'}</h2>
