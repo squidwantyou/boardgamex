@@ -144,12 +144,12 @@ node apps/web/scripts/e2e-yatzy.mjs        # Yatzy / 单人模式端到端（默
 3. **事件日志与幂等**：每次动作写入 `match_events` 与 `match_actions`（`action_id` 幂等，重复提交不会执行两次），`matches.state` 存当前快照。
 4. **按玩家投影**：`buildView(matchId, userId)` 对每个连接重新计算 `view`；隐藏信息（对手舰队、未结算报点、可落子位置）不会下发。引擎代码不进前端 bundle。
 5. **会话**：首次请求自动创建匿名用户与 httpOnly Cookie（`bgx_sid`，Path=`/bgx`），Socket.IO 握手复用同一个 Cookie。
-6. **随机与开局**：每局创建时生成只存服务端的 `seed`，引擎 `setup` 通过注入的 `RandomSource` 得到可复现随机序列；房间支持 2-N 人，房主点击「开始对局」后框架才按实际人数初始化并开战；等待阶段没有引擎状态。
+6. **随机与开局**：每局创建时生成只存服务端的 `seed`，引擎 `setup` 通过注入的 `RandomSource` 得到可复现随机序列；房间支持 1-N 人（1/1 为单人，2-N 为多人）；房主点击「开始对局」后框架才按实际人数初始化并开战；等待阶段没有引擎状态。
 
 ## 部署
 
 ```bash
-pnpm deploy
+pnpm run deploy
 ```
 
 `scripts/deploy.sh` 会：
@@ -178,7 +178,7 @@ sudo systemctl restart bgx
 2. 在 `apps/server/src/games/<id>/` 实现纯函数引擎并导出 `plugin`
 3. 在 `apps/web/src/games/<id>/` 实现 `GameUiPlugin` 并导出 `plugin`
 4. 写引擎单测，跑 `pnpm test && pnpm build`
-5. `pnpm deploy`，线上验证大厅、对局、观战、断线重连
+5. `pnpm run deploy`，线上验证大厅、对局、观战、断线重连
 
 不用改框架。详细接口、示例代码与检查清单见 **[docs/games/developing-games.md](docs/games/developing-games.md)**。
 

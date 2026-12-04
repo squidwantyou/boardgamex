@@ -1297,6 +1297,8 @@ input {
   bottom: 26px;
   left: 50%;
   z-index: 50;
+  /* 只是状态提示，不该挡住下面的骰子/计分格点击。 */
+  pointer-events: none;
   max-width: min(520px, calc(100vw - 32px));
   padding: 11px 18px;
   border: 1px solid var(--border);
