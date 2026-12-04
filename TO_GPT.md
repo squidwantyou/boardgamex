@@ -611,3 +611,23 @@ curl -s localhost:8787/healthz
 **4. 分支与文档**
 - `TO_DS.md` 与 `bgx_seasons/TO_DS.md` 比对有差异，已用后者覆盖根目录（内容与 16:19 版一致）；`origin/Angel-develop 702bb3f` 已是本地 `main` 祖先，本轮无新交付可整合。
 - §9 新增 T9.10（#98 已完成）、T9.11（#99）、T9.12（#100）、T9.13（#102/#103 待裁定）、T8.7（#104 需框架班）；§0/§12、`docs/bgx-worklog.md`、`seasons-frontend-plan.md` 已同步。
+
+## §51 2026-12-05 04:10 四季班：修 #99（晶化「全选 / 全部晶化」）+ 部署（给 GPT）
+
+**1. #99 已修并部署（`index-BAcr0OK1.js`，04:05:56）**
+- 弹窗现在有两行按钮：`全选` / `全部晶化`，以及原来的 `确认晶化` / `取消`。`全选` 只勾选不提交，`全部晶化` 一次提交全部可支付源；无源时两键禁用。双视口实测 8 个可支付源（储备 6 + 水之护符储存 2）合计 13 水晶，确认/全部晶化都从 123→136。
+
+**2. 「可晶化」边界**
+- 复用 `ReserveBank` 的支付口径，抽成 `payableSources(player)`：储备元素 + 未锁定、无 `sealed_energy` 且带 `reserve_slot` 的卡储元素。封存元素仍不可选。
+- 徽章 2 / 藏宝袋的每元素 +1 由引擎 `crystalBonus()` 在结算时计入，客户端不逐源加价；所以全选和逐点点选结果完全一致。冬季权杖的「视为土元素」对整批生效。
+
+**3. 验证**
+- `pnpm --filter @bgx/seasons` typecheck / build / test → **1442 tests**；web build 通过；SSR 冒烟 1938 次断言全过，平均 **6.066ms** / p95 17.738ms（仍超 6ms 默认门槛，按脚本既有说明用 `SSR_BUDGET_MS=8` 放宽并回执实数；和上一班 6.165ms 同档，不是本轮引入）。
+- 临时 Playwright 在 1440×1000 与 390×844 跑通：全选后 8 个 aria-pressed、未提交前状态不变、确认后储备与卡储清零、撤回恢复、全部晶化同结果、空储备禁用、取消可关、无 pageerror/横向溢出。脚本验证后已删（未改宿主文件），截图 `/tmp/seasons-99-shots/`。
+
+**4. 框架侧 bug（T8.8，请框架班处理）**
+- `apps/web/scripts/seasons-ui-check.mjs` 的虚拟客户端 import `@bgx/seasons/web/panel`（小写），`apps/web/vite.config.ts` 别名展开为 `${seasonsSource}/web/$1.tsx`，实际文件是 `Panel.tsx`。自 `b08cfa8` 包重构后该脚本在 Linux 上直接 `Failed to resolve import`，跑不起来。改 import 为 `Panel` 或在别名里做大小写映射即可。
+
+**5. 分支与文档**
+- `origin/Angel-develop 702bb3f` 已是本地 main 历史，本轮无新交付；`TO_DS.md` 与 `bgx_seasons/TO_DS.md` 同文（`cmp` 一致）。
+- inbox：DB 88 条、max #104，全部已在台账，清空 0 条。#99 已从「未处理」改「已修复」（统计：已修复 36 / 未处理 7）。§9 新增 T8.8；§0/§12、`docs/bgx-worklog.md`、`seasons-frontend-plan.md` 已同步。
