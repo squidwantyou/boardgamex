@@ -47,6 +47,8 @@
   border-radius: 2px;
   font-family: var(--serif);
   font-size: 28px;
+  /* 头像底色来自玩家名的散列色，饱和度偏高；压一点，让它像印章而不是贴纸 */
+  filter: saturate(0.55) brightness(0.92);
 }
 
 .profile-page .profile-identity .eyebrow {
@@ -221,6 +223,7 @@
 
 .profile-page .history-row .avatar {
   border-radius: 2px;
+  filter: saturate(0.55) brightness(0.92);
 }
 
 .profile-page .history-body {
