@@ -162,7 +162,7 @@ is_managed() {
 
 # —— 检查 ——
 report() {
-  local missing=0 drift=0 extra=0 dupes=0 rel
+  local missing=0 drift=0 extra=0 dupes=0 inbound=0 rel
   list_source
   while IFS= read -r rel; do
     if [ ! -f "$MIRROR/$rel" ]; then
@@ -181,7 +181,11 @@ report() {
       dupes=$((dupes + 1)); printf '  旧副本 %s\n' "$rel"
     fi
   done
-  CHECK_SUMMARY="缺少 $missing · 漂移 $drift · 多余 $extra · 旧副本 $dupes"
+  # TO_DS.md 由 GPT 在 Seasons 仓库维护，方向是 MIRROR → ROOT；不同文就是“待回传”
+  if [ -f "$MIRROR/TO_DS.md" ] && ! cmp -s "$MIRROR/TO_DS.md" "$ROOT/TO_DS.md"; then
+    inbound=1; printf '  待回传 %s（以 Seasons 仓为准）\n' "TO_DS.md"
+  fi
+  CHECK_SUMMARY="缺少 $missing · 漂移 $drift · 多余 $extra · 旧副本 $dupes · 待回传 $inbound"
 }
 
 canonical_of() {
@@ -214,6 +218,10 @@ write_sync() {
         rm -f "$MIRROR/$rel"; printf '  删除旧副本 %s\n' "$rel"
       fi
     done
+  fi
+  if [ -f "$MIRROR/TO_DS.md" ] && ! cmp -s "$MIRROR/TO_DS.md" "$ROOT/TO_DS.md"; then
+    cp -a "$MIRROR/TO_DS.md" "$ROOT/TO_DS.md"
+    printf '  回传  TO_DS.md（Seasons 仓 → BGX 主仓）\n'
   fi
   regen_manifest
 }
@@ -272,7 +280,7 @@ echo
 if [ "$MODE" = "check" ]; then
   report
   echo "检查结果：$CHECK_SUMMARY"
-  if [ "$CHECK_SUMMARY" != "缺少 0 · 漂移 0 · 多余 0 · 旧副本 0" ]; then
+  if [ "$CHECK_SUMMARY" != "缺少 0 · 漂移 0 · 多余 0 · 旧副本 0 · 待回传 0" ]; then
     echo "→ 有差异；确认后运行：bash scripts/sync-seasons-mirror.sh --write --prune"
     exit 1
   fi
@@ -285,7 +293,7 @@ write_sync
 echo
 report
 echo "写入完成：$CHECK_SUMMARY"
-if [ "$CHECK_SUMMARY" != "缺少 0 · 漂移 0 · 多余 0 · 旧副本 0" ]; then
+if [ "$CHECK_SUMMARY" != "缺少 0 · 漂移 0 · 多余 0 · 旧副本 0 · 待回传 0" ]; then
   echo "→ 仍有差异，请检查上面的清单" >&2
   exit 1
 fi

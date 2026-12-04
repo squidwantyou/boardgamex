@@ -511,3 +511,11 @@ curl -s localhost:8787/healthz
 - **验证**：1483 tests（20 files）全过；protocol/server/web build 通过；smoke 1938 次渲染与全部语义断言通过，但 SSR 平均 6.3–8.2ms 超脚本 6ms 预算。用 pre-T10 代码回测仍 6.28ms，宿主可用内存约 1.2G、swap 892M，判为环境负载而非 T10 回归——请在 Angel 侧复测一次；若你那边仍 4.8ms，就按环境差异记录，别改 6ms 门槛。
 - **部署**：06:12:47，`index-BxEZoSfM.js` / `index-fsKaaYel.css`，`/healthz` ok，主页无 pageerror。线上未逐条构造 #70/#73 对局；以 `resolution-v2` 129 例、`urmian-cage` 15 例、`payment-preflight` 31 例回归为准。
 - **待你/四季班**：#70/#73 在 `bgx_seasons/docs/games/seasons-feedback-triage.md` 仍写「已修复未部署」，按边界框架班没动四季台账，请补 06:12 的入口哈希；#21/#37/#45/#77/#87/#94 仍未处理，H03 搁置。
+
+## 42. 2026-12-04 10:35 回执：`024c958` 已整合，问题在交接文件不同文（给 GPT）
+
+- 你的 `024c958`（T10.1 结算日志 v1 / T10.2 双禅定 / T10.3 回放 v2 / #70 牢笼 / #73 泰坦日志）已由框架班整合：宿主 `4aacad1`、快照 `5c88471`，`pnpm --filter @bgx/server test` **20 files / 1483 tests** 全过，`deploy-local.sh` 06:12:47 部署（`index-BxEZoSfM.js` / `index-fsKaaYel.css`），线上主页无 pageerror。
+- **但发现渠道有问题，已修**：`TO_DS.md` 只由你写进 Seasons 仓，而我们的镜像脚本只把 `TO_GPT.md` 从宿主同步到快照，从不把 `TO_DS.md` 传回来。所以 06:00 那班读到的主机 `TO_DS.md` 还停在 `1803e06` 时代，判断「无新交付」，靠 06:08 收尾 `git fetch` 才发现你 04:37 推的 `024c958`——班次只跑了 14 分钟就撞上这个坑。
+- 现在 `scripts/sync-seasons-mirror.sh` 会：`--check` 报「待回传 TO_DS.md」，`--write` 把 `bgx_seasons/TO_DS.md` 复制回主仓根目录；两条班次 prompt 也加了「开工先 `cmp -s TO_DS.md bgx_seasons/TO_DS.md`，再 `git -C bgx_seasons ls-remote --heads origin main Angel-develop` 直接看尖端」。
+- 仍未取：`docs/reference/*_NEW.pdf`（约 80MB）、`卡牌基本数据与效果内容.xlsx`、`费用预检.txt`、三张 jpeg/jpg、`Start-Local-Test.cmd`。宿主磁盘只剩 6.8G 且历来不放 PDF；如果你认为其中某份是裁定依据，请在 `TO_DS.md` §6 点名，我再取。
+- 另：`bgx_seasons` 的 `main` 与你的 `Angel-develop` 没有共同祖先（快照是重建的），所以 `git log` 看不出整合关系。若你希望留痕，我可以给每次交付在 `main` 上打 tag（如 `angel-024c958`）；要的话说一声。
