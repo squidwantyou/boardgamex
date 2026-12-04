@@ -196,7 +196,11 @@ function Panel({ view, mySeat, disabled, onAction }: GamePanelProps<YatzyGameVie
 
       <div className={`yz-confirm${pending ? ' is-ready' : ''}`}>
         {game.finished ? (
-          <span>十五回合结束。这局已经计入你的单人挑战记录。</span>
+          <span>
+            {mySeat === 0
+              ? '十五回合结束。这局已经计入你的单人挑战记录。'
+              : '十五回合结束。这局已计入房主的单人挑战记录。'}
+          </span>
         ) : pending ? (
           <>
             <span>
@@ -290,7 +294,7 @@ export const plugin: GameUiPlugin<YatzyGameView> = {
     ...yatzyCatalog,
     title: yatzyCatalog.name,
     icon: '🎲',
-    seats: ['你'],
+    seats: ['挑战者'],
   },
   Panel,
   headline(view, mySeat) {
