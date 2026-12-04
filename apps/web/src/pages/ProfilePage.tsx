@@ -292,7 +292,7 @@ export function ProfilePage() {
                 maxLength={32}
                 autoFocus
                 onChange={(e) => setNameValue(e.target.value)}
-                placeholder="给自己起个名字"
+                aria-label="昵称"
               />
               {nameError && <p className="form-error">{nameError}</p>}
               <div className="dialog-actions">

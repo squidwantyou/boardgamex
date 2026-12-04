@@ -76,7 +76,7 @@ export function Chat({ messages, meId, onSend, disabled }: ChatProps) {
           value={text}
           maxLength={200}
           disabled={disabled}
-          placeholder={disabled ? '连接后才能聊天' : '说点什么…'}
+          aria-label="聊天内容"
           onChange={(e) => setText(e.target.value)}
         />
         <button type="submit" className="btn btn-primary btn-sm" disabled={disabled || !text.trim()}>
