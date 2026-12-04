@@ -31,6 +31,10 @@ export function MatchPage() {
   const [view, setView] = useState<MatchView | null>(null);
   const [summary, setSummary] = useState<MatchSummary | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  /** 满屏对局里的聊天抽屉：局内聊天沿用框架的 Chat，只换一个宿主。 */
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatUnread, setChatUnread] = useState(0);
+  const chatSeenRef = useRef(0);
   const [conn, setConn] = useState<ConnState>('connecting');
   const [connMessage, setConnMessage] = useState('');
   const [joinAttempt, setJoinAttempt] = useState(0);
@@ -369,6 +373,27 @@ export function MatchPage() {
     document.body.classList.add('bgx-fullbleed');
     return () => document.body.classList.remove('bgx-fullbleed');
   }, [fullBleed]);
+
+  // 抽屉收起时来了新消息 → 在按钮上记数；打开即清零。
+  useEffect(() => {
+    const seen = chatSeenRef.current;
+    chatSeenRef.current = messages.length;
+    if (!fullBleed || chatOpen) return;
+    if (messages.length > seen) setChatUnread((n) => n + (messages.length - seen));
+  }, [messages.length, fullBleed, chatOpen]);
+
+  useEffect(() => {
+    if (chatOpen) setChatUnread(0);
+  }, [chatOpen]);
+
+  useEffect(() => {
+    if (!chatOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setChatOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [chatOpen]);
 
   // 等待房间用「和纸」主题（header 也一起换），与大厅一致；开局后由 fullBleed 接管。
   const paperTheme = !fullBleed && !notFound;
@@ -752,6 +777,50 @@ export function MatchPage() {
           </section>
         </aside>}
       </div>
+
+      {fullBleed && (!solo || (view?.visibility ?? summary?.visibility) === 'public') && (
+        <>
+          <button
+            type="button"
+            className={`chat-fab${chatOpen ? ' is-open' : ''}${chatUnread > 0 ? ' has-unread' : ''}`}
+            aria-expanded={chatOpen}
+            aria-controls="match-chat-drawer"
+            onClick={() => setChatOpen((open) => !open)}
+          >
+            <span className="chat-fab-icon" aria-hidden>
+              ✉
+            </span>
+            {chatOpen ? '收起聊天' : '聊天'}
+            {chatUnread > 0 && !chatOpen && (
+              <span className="chat-fab-count" aria-label={`${chatUnread} 条未读`}>
+                {chatUnread > 9 ? '9+' : chatUnread}
+              </span>
+            )}
+          </button>
+
+          <aside
+            id="match-chat-drawer"
+            className={`chat-drawer${chatOpen ? ' is-open' : ''}`}
+            aria-hidden={!chatOpen}
+            aria-label="对局聊天"
+          >
+            <button
+              type="button"
+              className="chat-drawer-close"
+              aria-label="收起聊天"
+              onClick={() => setChatOpen(false)}
+            >
+              ×
+            </button>
+            <Chat
+              messages={messages}
+              meId={me?.id ?? null}
+              onSend={sendChat}
+              disabled={conn !== 'online'}
+            />
+          </aside>
+        </>
+      )}
 
       <Toast toast={toast} />
     </div>

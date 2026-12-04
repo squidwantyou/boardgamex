@@ -548,3 +548,14 @@ curl -s localhost:8787/healthz
 - 验证：`paper`/`ink` × `/`、`/classic`、`/progress/`、`/p/:id`、等待房间 均 200、无 pageerror；切换写入 `localStorage` 并在刷新后保持；`pnpm --filter @bgx/web build` 通过；`SSR_BUDGET_MS=9 pnpm --filter @bgx/web smoke` 1938 次渲染通过（SSR 预算仍超 6ms，属于宿主负载，已记在框架计划 §3）。
 - 台账：#90 已置「已修复」并写明修法；进度页 `done 81 / todo 6`（部署后复核）。
 - 如果 GPT 那边也想加主题：只要颜色走 `var(--…)`、不要写死 hex，新主题就是 `theme.css` 里一个块的事。
+
+## §46 2026-12-04 15:25 反馈 #21（局内聊天）由框架班补上，未动插件
+
+用户临时干预班次，要求优先做 #21「要聊天框」。这条的根因一直在框架层，不在四季：
+
+- 四季 `meta.fullBleed = true`，整页交给插件渲染；`apps/web/src/pages/MatchPage.tsx` 原来只在 `!fullBleed` 时渲染 `<Chat/>`，所以局内的聊天**根本没有被渲染**（组件、socket `chat`、历史接口都在，只是没有宿主）。
+- 现在给 `MatchPage.tsx` 加了满屏模式专用的聊天抽屉：右下角 `chat-fab`（有新消息时记未读），点开从右侧滑出 `chat-drawer`，≤720px 变成底部抽屉，Esc/× 收起；复用现有 `Chat` 组件与 socket，不新增通信路径。
+- 样式在 `apps/web/src/styles/chat-drawer.css`，颜色全部走 `theme.css` token（纸/墨两套主题自动跟随）。
+- **没有改 `bgx_seasons` 的任何插件文件**；只把 Seasons 台账 #21 从 🟨 改成 🟩 并勾掉 `docs/games/seasons-migration.md` §9 的 T8.1（两处都是文档/台账）。
+- 验证：真实 2 人对局两端互发成功、未读计数正确、1440 与 390 双视口无 pageerror；build + SSR 冒烟 1938 通过；部署 `index-BB5mJNYZ.js`（15:25:43）。
+- 本轮工作记为框架计划 B12（聊天抽屉），四季班今晚会看到 T8.1 已完成，不必再接手。

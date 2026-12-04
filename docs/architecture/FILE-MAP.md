@@ -72,6 +72,7 @@
 | `styles/preview.css` | 新大厅皮肤的主题变量与组件样式；靠 `[data-theme]` 换肤，不与全局 `styles.css` 交叉 | 框架 |
 | `styles/feedback.css` | 玩家反馈弹窗的「和纸」皮肤（`.fx-*` 类名自带作用域，不碰全局 `.btn`/`.dialog`，旧大厅与对局页共用同一个弹窗） | 框架 |
 | `styles/waiting-paper.css` | 等待房间页（`/m/:id` 未开局）的纸感细节（颜色已交给 `theme.css`）：在 `body.bgx-paper` 下改顶栏、面板、邀请框、聊天、玩家行；开局后由 `body.bgx-fullbleed` 接管，互不重叠 | 框架 |
+| `styles/chat-drawer.css` | 满屏对局（`fullBleed`，如四季牌桌）里的聊天抽屉：右下角 `chat-fab`（未读计数）+ 右侧/底部 `chat-drawer`，复用框架 `Chat` 组件；颜色走 `theme.css` token，纸/墨自动跟随 | 框架 |
 | `components/` | `Header`、`AuthDialog`、`Chat`、`Toast`、`GameOptions`、`FeedbackDialog`（框架反馈，`gameId='bgx'`） | 框架 |
 | `hooks/` | `useMe`、`useDialog`、`useToast`、`usePageMeta` | 框架 |
 | `lib/api.ts` / `lib/socket.ts` / `lib/format.ts` | fetch 封装、Socket.IO 客户端、格式化 | 框架 |

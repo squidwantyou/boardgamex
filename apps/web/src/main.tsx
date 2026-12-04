@@ -6,6 +6,7 @@ import './styles/theme.css';
 import './styles.css';
 import './styles/waiting-paper.css';
 import './styles/profile.css';
+import './styles/chat-drawer.css';
 
 const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
 

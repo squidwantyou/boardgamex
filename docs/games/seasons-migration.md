@@ -219,7 +219,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.9 反馈 #71/#96（2026-12-04 04:02 部署，后端修复）：`engine.ts` 的 `scroll_of_ishtar` / `familiar_catcher` 首轮结果分支原为 keep + discard + stop 三项；按玩家裁定只留「保留」/「弃掉并继续寻找」两项，不再下发 stop。引擎仍接受旧 `stop` 动作，保证已完成的旧对局可逐步回放；新增「首轮分支恰为两项」与「旧 stop 动作仍可回放」两测试，1337 tests。入口 `index-CQSYw5kv.js` 不变（纯服务端）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.6 **需框架班**：反馈 #87 增加「暂离」状态（他人可见「xx 暂时离开」，任意操作解除），或并入聊天快捷用语
-- [ ] T8.1 **需框架班**：四季 `fullBleed` 牌桌没有聊天入口（反馈 #21）。`apps/web/src/pages/MatchPage.tsx:590` 只在 `!fullBleed` 时渲染 `<Chat/>`；建议右下角聊天气泡/抽屉，复用现有 socket chat，不动四季 Panel
+- [x] T8.1 **已由框架班完成（2026-12-04）**：四季 `fullBleed` 牌桌的聊天入口——右下角「聊天」抽屉，复用框架 `Chat` 组件与 socket `chat` 事件，桌面右侧滑出 / 手机底部抽屉、未读计数、Esc 收起；样式 `apps/web/src/styles/chat-drawer.css`（原记录：`apps/web/src/pages/MatchPage.tsx:590` 只在 `!fullBleed` 时渲染 `<Chat/>`；建议右下角聊天气泡/抽屉，复用现有 socket chat，不动四季 Panel）
 - [ ] T8.2 **需框架班**：四季顶栏缺「认输」入口（反馈 #37）。引擎 2 人局已支持 `resign`（`resignable` 仅 2 人局为真），建议 MatchPage 顶栏按钮 + 二次确认，复用现有 resign 动作
 - [x] T8.4 **已完成（2026-12-03 12:0x，框架班复核整合）**：Angel-develop `7bb2333..1803e06` 落地。按文件归属拆分：框架侧（`apps/server/src/replay.ts`、`http.ts` 的 `/api/matches/:id/replay`、`matches.ts` 的 `buildReplay`、`db.ts` 的 `match_replay_frames`、`games/types.ts` 的 `replay` 契约、`vitest.config.ts`）进宿主 `a28525f`；插件侧（`ReplayControls.tsx`、`replay-payment.css`、`Panel.tsx`/`TableCard.tsx`/`ReserveBank.tsx`、`engine.ts` 支付预检、`rules/undo.ts`、协议 `seasons.ts`/`index.ts`）由快照同步到 `bgx_seasons` @ `679e4d3`。验证：1326 tests、SSR 1938 次、线上回放实测（30 步、1 回合、座位切换、旧局 409）。
 - [x] T8.3 **框架班已完成（2026-12-02 23:58）**：反馈管线切到唯一 Seasons main。
