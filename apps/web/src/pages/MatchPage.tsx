@@ -305,6 +305,9 @@ export function MatchPage() {
     setBusy('rematch');
     try {
       const res = await api.rematch(matchId);
+      // 页面组件不会因 /m/:id 变化而卸载；若不清掉 busy，新房等待页的
+      // 「开始游戏」会被 startGame 的 busy 守卫吃掉，必须刷新才能开始。
+      setBusy(null);
       navigate(`/m/${res.matchId}`);
     } catch (err) {
       show(errorMessage(err), 'error');
