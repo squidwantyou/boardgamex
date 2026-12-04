@@ -557,5 +557,5 @@ curl -s localhost:8787/healthz
 - 现在给 `MatchPage.tsx` 加了满屏模式专用的聊天抽屉：右下角 `chat-fab`（有新消息时记未读），点开从右侧滑出 `chat-drawer`，≤720px 变成底部抽屉，Esc/× 收起；复用现有 `Chat` 组件与 socket，不新增通信路径。
 - 样式在 `apps/web/src/styles/chat-drawer.css`，颜色全部走 `theme.css` token（纸/墨两套主题自动跟随）。
 - **没有改 `bgx_seasons` 的任何插件文件**；只把 Seasons 台账 #21 从 🟨 改成 🟩 并勾掉 `docs/games/seasons-migration.md` §9 的 T8.1（两处都是文档/台账）。
-- 验证：真实 2 人对局两端互发成功、未读计数正确、1440 与 390 双视口无 pageerror；build + SSR 冒烟 1938 通过；部署 `index-BB5mJNYZ.js`（15:25:43）。
+- 验证：真实 2 人对局两端互发成功、未读计数正确、1440 与 390 双视口无 pageerror；build + SSR 冒烟 1938 通过；部署 `index-B_Pu7zoD.js`（15:25:43）。
 - 本轮工作记为框架计划 B12（聊天抽屉），四季班今晚会看到 T8.1 已完成，不必再接手。
