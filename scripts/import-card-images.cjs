@@ -7,8 +7,8 @@ const sharp = require('sharp');
 async function main() {
   const audit = JSON.parse(fs.readFileSync(path.join(root, 'docs/audit/card-workbook-source.json'), 'utf8'));
   const zip = await JSZip.loadAsync(fs.readFileSync(path.join(root, 'docs/reference/cards.zip')));
-  const target = path.join(root, 'bgx_seasons/src/web/assets/seasons/cards-approved');
-  const fullTarget = path.join(root, 'bgx_seasons/src/web/assets/seasons/cards-approved-full');
+  const target = path.join(root, '..', 'bgx_seasons/src/web/assets/seasons/cards-approved');
+  const fullTarget = path.join(root, '..', 'bgx_seasons/src/web/assets/seasons/cards-approved-full');
   fs.mkdirSync(target, { recursive: true });
   fs.mkdirSync(fullTarget, { recursive: true });
   const manifest = [];

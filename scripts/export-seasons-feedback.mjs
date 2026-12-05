@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 只读数据库；四季反馈只输出到 Seasons 仓库的 docs/games/seasons-feedback.md。
- * 在宿主运行时，SEASONS_REPO 指向 Seasons 检出（默认 bgx_seasons 子模块）；
+ * 在宿主运行时，SEASONS_REPO 指向 Seasons 检出（默认 ../bgx_seasons）；
  * `--game=bgx` 导出框架/网站反馈 → docs/bgx-feedback.md，供开发者复盘。
  *
  * 用法：node scripts/export-seasons-feedback.mjs [--game=seasons|bgx] [数据库路径] [输出路径]

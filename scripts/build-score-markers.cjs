@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const sharp = require('sharp');
 const root = path.resolve(__dirname, '..');
-const dest = path.join(root, 'bgx_seasons/src/web/assets/seasons/markers');
+const dest = path.join(root, '..', 'bgx_seasons/src/web/assets/seasons/markers');
 
 function fillHoles(mask, width, height) {
   const exterior = new Uint8Array(mask.length);

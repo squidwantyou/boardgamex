@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 const require = createRequire(import.meta.url);
 const sharp = require('sharp');
-const directory = new URL('../bgx_seasons/src/web/assets/seasons/', import.meta.url);
+const directory = new URL('../../bgx_seasons/src/web/assets/seasons/', import.meta.url);
 await mkdir(new URL('markers/', directory), { recursive: true });
 for (let index = 0; index < 4; index++) {
   await sharp(new URL('table/bonuses.png', directory).pathname.replace(/^\/([A-Z]:)/, '$1'))

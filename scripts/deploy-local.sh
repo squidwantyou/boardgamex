@@ -35,13 +35,40 @@ echo "==> 部署前端 → $WEB_DIR"
 sudo rsync -a --delete --chmod=D755,F644 apps/web/dist/ "$WEB_DIR/"
 
 echo "==> 部署服务端 → $APP_DIR"
+# 插件是宿主之外的独立仓库：宿主 rsync 排除它，下面单独复制 dist/docs。
 sudo rsync -a --delete --chmod=D755,F644 \
   --exclude '.git' \
   --exclude 'data' \
   --exclude 'apps/web/src' \
   --exclude 'apps/web/dist' \
-  --exclude 'bgx_seasons/src' \
+  --exclude 'bgx_seasons' \
   "$ROOT"/ "$APP_DIR"/
+
+SEASONS_SRC="$(cd "$ROOT/../bgx_seasons" && pwd)"
+echo "==> 部署 seasons → $APP_DIR/bgx_seasons（源：$SEASONS_SRC）"
+sudo mkdir -p "$APP_DIR/bgx_seasons"
+sudo rsync -a --delete --chmod=D755,F644 \
+  --exclude '.git' \
+  --exclude 'node_modules' \
+  --exclude 'src' \
+  --exclude 'tsconfig.json' \
+  --exclude 'tsconfig.web.json' \
+  --exclude 'docs/reference' \
+  "$SEASONS_SRC/" "$APP_DIR/bgx_seasons"/
+
+# 运行时 /opt 里的包必须自洽：插件依赖 app 内 packages，宿主 apps 指向 app 内插件。
+sudo mkdir -p "$APP_DIR/bgx_seasons/node_modules/@bgx"
+sudo ln -sfn ../../../packages/game-kit "$APP_DIR/bgx_seasons/node_modules/@bgx/game-kit"
+sudo ln -sfn ../../../packages/protocol "$APP_DIR/bgx_seasons/node_modules/@bgx/protocol"
+zod_dir="$(find "$APP_DIR/node_modules/.pnpm" -maxdepth 1 -type d -name 'zod@*' | head -1)"
+if [ -n "$zod_dir" ]; then
+  sudo ln -sfn "$(realpath --relative-to="$APP_DIR/bgx_seasons/node_modules" "$zod_dir/node_modules/zod")" \
+    "$APP_DIR/bgx_seasons/node_modules/zod"
+fi
+for pkg in server web; do
+  sudo mkdir -p "$APP_DIR/apps/$pkg/node_modules/@bgx"
+  sudo ln -sfn ../../../../bgx_seasons "$APP_DIR/apps/$pkg/node_modules/@bgx/seasons"
+done
 
 echo "==> 重启 bgx"
 sudo systemctl restart bgx

@@ -1,5 +1,5 @@
-import { seasons } from '../../../bgx_seasons/dist/server/engine.js';
-import { BASE_CARD_BY_ID } from '../../../bgx_seasons/dist/server/cards/base.js';
+import { seasons } from '../../../../bgx_seasons/dist/server/engine.js';
+import { BASE_CARD_BY_ID } from '../../../../bgx_seasons/dist/server/cards/base.js';
 
 const ELEMENTS = ['water', 'air', 'fire', 'earth'];
 

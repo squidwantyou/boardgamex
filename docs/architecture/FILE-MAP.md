@@ -26,7 +26,7 @@
 | `scripts/` | 部署、备份、反馈导出、资产校验、截图等运维脚本 | 框架 |
 | `docs/` | 全部文档 | 按子目录分 |
 | `TO_GPT.md` / `TO_DS.md` | 与远端协作者（GPT）的通信板 | 共用，追加 |
-| `bgx_seasons/` | submodule：**四季物语的完整 workspace 包**（`@bgx/seasons`，源码 + 素材 + 文档 + 测试），宿主通过 `@bgx/seasons/{server,web,protocol}` 消费 | 季节 |
+| `../bgx_seasons/` | **四季物语的唯一真版本**（`@bgx/seasons`，源码 + 素材 + 文档 + 测试）；宿主以外部 workspace 包 `../bgx_seasons` 消费，通过 `@bgx/seasons/{server,web,protocol}` 解析。宿主内不再有 `bgx_seasons/` 目录或 submodule | 季节 |
 | `pnpm-workspace.yaml`、根 `package.json` | 工作区与命令入口 | 框架 |
 
 ## §2 协议层 `packages/protocol/src/`

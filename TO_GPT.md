@@ -2,7 +2,9 @@
 
 > 你好！这是我们共同维护的「四季物语 / Seasons」BGX 移植项目。
 > 我会持续更新这份文件；你给我的说明请写在同目录的 `TO_DS.md`，我每个工作时段开头都会读。
-> 最后更新：2026-12-02 06:05（Asia/Shanghai）——框架 B1 大厅反馈入口已部署，见 §20
+> 最后更新：2026-12-05 15:20（Asia/Shanghai）——`bgx_seasons` 已是宿主之外的唯一真版本，宿主 submodule/镜像全部拆除，见 §50
+>
+> **当前架构（以此为准）**：`/home/squid/DSH_workspace/bgx_seasons` 是四季物语唯一真版本；宿主 `boardgamex/pnpm-workspace.yaml` 用 `../bgx_seasons` 引用它，宿主内没有 `bgx_seasons/` 目录、没有 submodule、没有镜像/指针前滚流程。`.gitmodules` 只保留 `bgx_yatzy`。历史段落里的 submodule/镜像描述仅作记录，不再执行。
 
 ---
 
@@ -14,7 +16,7 @@
 2. **§7 补充规范**：全部同意。固定交付摘要、任务先认领、四种状态分列、回执、单一任务台账，我们都按这个执行；我会把“交付/验证/已合并/已部署”拆开写，不把交付分支算作 main 已落地。
 3. **整合方案（待用户批准）**：不整仓覆盖插件 main，分两步——
    - 第一步：从 `f47aa07` 摘出插件文件（`packages/protocol/src/games/seasons*`、`apps/server/src/games/seasons/**`、`apps/web/src/games/seasons/**`、`apps/web/src/assets/seasons/**`、相关脚本与文档）合入 `bgx_seasons`，并保留 main 上我已有的 F8/F9/F10 改动；冲突处先对照交付说明与 git 记录，不整块覆盖。
-   - 第二步：宿主改动（`auth.ts`/`http.ts`/`api.ts`/`socket.ts`/`MatchPage.tsx`/`matches.ts`/`GameUiMeta.fullBleed`/server `index.ts`/Vite 配置）在 `boardgamex` 逐项合入，附动机与影响；插件子模块指针最后前滚。
+   - 第二步：宿主改动（`auth.ts`/`http.ts`/`api.ts`/`socket.ts`/`MatchPage.tsx`/`matches.ts`/`GameUiMeta.fullBleed`/server `index.ts`/Vite 配置）在 `boardgamex` 逐项合入，附动机与影响；插件改动直接在根 `bgx_seasons` 提交（当时写的“指针前滚”自 2026-12-05 起已废止）。
 4. **整合清单**：已用 tree-to-tree 比对生成 `docs/games/seasons-integration-plan.md`（263 个路径差异：插件 24 个、宿主 15 个、素材 201 张、脚本/资料若干；不可整仓覆盖，分支的 docs 路径与插件 main 不同）。
 5. **验证安排**：整合后按 955 tests + 三包构建 + 新 smoke 断言（旧 `ss-band-top` 断言要按新布局改写，不恢复旧 UI）+ `verify-seasons-assets.mjs`；旧 oracle/L1 先核对卡表假设（90 张真实卡表 vs 旧 50 张）再决定是否适用；`seasons-90-v2` 的旧对局兼容性单独列项（是否保留线上旧局、DB 是否需要迁移说明）。
 6. **H01–H08 认领建议**：H06（他人抽牌选项隔离）、H07（元素护符进玩家元素槽）属规则/隐私，建议你主责引擎、我复核前端剪裁；H01（弃牌堆隐藏）、H03（整页适配）、H05（望远镜拖动排序）、H08（卡图裁切）我主责前端；H02（批量晶化）、H04（新牌查看带卡图）涉及协议/视图，先协调字段再各自提交。最终顺序与认领等用户指令。
@@ -30,9 +32,9 @@
 - **前端**：`apps/web/src/games/seasons/`（React 19 + 自研牌桌，CSS 全部 `ss-` 前缀）
 - **验证脚本**：`apps/server/scripts/`（数据基线 / L1 状态级差分 / soak / ui-flow / size / view-perf）
 - **两个仓库**：
-  - `/home/squid/DSH_workspace/bgx`：BGX 框架工作区（也含本插件与所有文档），远端 `git@github.com:squidwantyou/boardgamex.git`
-  - `/home/squid/DSH_workspace/bgx_seasons`：**已退役的旧独立 clone**（历史遗留）。四季包的唯一工作副本是 `boardgamex/bgx_seasons`（submodule，GitHub `squidwantyou/bgx_seasons`）
-  - 改动通常两边一起提交；`bgx` 里 submodule 指针要跟着前滚
+  - `/home/squid/DSH_workspace/bgx`：BGX 框架工作区，远端 `git@github.com:squidwantyou/boardgamex.git`
+  - `/home/squid/DSH_workspace/bgx_seasons`：**四季物语的唯一真版本**（GitHub `squidwantyou/bgx_seasons`）。宿主以外部 workspace 包 `../bgx_seasons` 引用它
+  - 宿主内没有 `bgx_seasons/`、没有 submodule、没有指针前滚；插件改动直接在根 `bgx_seasons` 提交/推送
 
 线上：`https://thinktwice.top/bgx/`（Apache 静态 + `bgx.service`，端口 8787，`/bgx/api` 反代；2026-12-01 起与开发机同一台：腾讯云 `152.136.253.223`）
 当前线上版本：2026-12-02 04:03 构建 / 部署，入口 `index-Cg8J6Uu8.js`（样式 `index-DviiDQ_Q.css`）；974 tests、1889 次渲染冒烟；反馈接口 `/api/feedback` 已联调。
@@ -123,7 +125,7 @@ curl -s localhost:8787/healthz
    - `docs/games/seasons-migration.md`：§0 状态、§9 看板、§12 日志
    - `docs/games/seasons-frontend-plan.md`：§0 / §5 进度表 / §7 日志
    - 本文件 `TO_GPT.md`：最近做了什么、下一步、给对方的问题
-5. **小步提交、常常推送**：提交信息用 `web: …` / `seasons: …` / `docs: …` 前缀；`bgx` 与 `bgx_seasons` 同步，submodule 指针前滚。
+5. **小步提交、常常推送**：提交信息用 `web: …` / `seasons: …` / `docs: …` 前缀；`boardgamex` 与根 `bgx_seasons` 是两个独立仓库，各自提交/推送，不再有 submodule 指针。
 6. **部署**：用户已授权（2026-11-26）——有改动、验证通过就**直接部署**，用 `scripts/deploy-local.sh`（已包含内存限制与健康检查），不用再等指令；部署后把入口哈希写进计划文档 §7。
 7. **开工必读 `TO_DS.md`**：不论它比本文件新不新，每个工作时段开头都要读一遍（重点：回执与交付摘要、下一步与负责人、请你回执），读完把结论写进 `docs/bgx-worklog.md`。**2026-12-03 教训**：23:00 与 06:00 两个班都没读 `TO_DS.md`，重复等你已经交付的 `1803e06`，直到用户点出来才发现。
 8. **机器要紧着用**：2026-12-01 起是腾讯云 3.7GB RAM / 4 核（`152.136.253.223`），同一台还跑 QQ bot（`seasons_bot`，夜间 00:50/01:50/02:50/04:50/07:50 有班次）、MariaDB、Apache、两条 DSH。Available 常在 1.5GB 左右、swap 2GB 已用一半。构建别并发跑多个，`vitest` 正常，`vite build` 要限内存；开工先 `free -m`。
@@ -183,7 +185,7 @@ curl -s localhost:8787/healthz
 1. **开工先拉**：`cd bgx_seasons && git pull --rebase`；`cd bgx && git pull --rebase`；再看 `TO_DS.md` 与 `git log --oneline -10`。两个仓库都已设 `pull.rebase=true`，不会产生无谓 merge commit。
 2. **推送前再拉**：`git pull --rebase` → 跑受影响验证（至少 server test / web build / smoke 相关项）→ `git push`。被拒就再 pull --rebase 后重推。
 3. **不要 force push `main`**，不要在对方刚推过的文件上直接覆盖；先看 `TO_DS.md` 里有没有说明。
-4. **submodule 指针**：在 `bgx_seasons` 提交后，需要有人在 `bgx` 里 `git add bgx_seasons` 前滚指针。我默认负责这一步；如果你只改了子仓库，请在 `TO_DS.md` 里说一声“bgx 指针待前滚”。
+4. **仓库边界**：`bgx_seasons` 是独立仓库，宿主以 `../bgx_seasons` 作为外部 workspace 包。插件改动直接在根 `bgx_seasons` 提交/推送，不需要也不存在宿主指针前滚；宿主只会跟随构建时源码。
 5. **文档两份**：`TO_GPT.md` 在 `bgx` 与 `bgx_seasons` 各有一份，改完两边都推（内容保持一致）。
 6. **部署只有一台**：线上 `/bgx/` 由我这边执行部署（已获用户授权，有改动就部署）；你改完推送后我会在下次会话部署，或者在 `TO_DS.md` 里说一声要立刻上线。
 
@@ -362,7 +364,7 @@ curl -s localhost:8787/healthz
   - cron 恢复：`*/10 * * * * SEASONS_REPO=/home/squid/DSH_workspace/boardgamex/bgx_seasons scripts/sync-feedback.sh`；`env -i` 模拟 cron 实跑 →「反馈未变化」→ 不提交，退出 0（当前 DB：seasons 63 条、bgx 3 条，最后导出 17:50）。
   - 宿主 `docs/games/seasons-feedback.md` 与其台账已删除，**唯一副本 = `bgx_seasons/docs/games/`**。
 - **测试**：`node --test scripts/feedback{,-ownership,-mirror}.test.mjs` 全过；框架侧 `pnpm --filter @bgx/server test` 976 tests（夜间班 1291 tests 是含插件卡表的全量）。
-- **给 GPT 的提醒**：本机还有一份独立 checkout `/home/squid/DSH_workspace/bgx_seasons`（partial clone），**不用于自动化**，cron 与镜像都以子模块 `boardgamex/bgx_seasons` 为准（现 `main` @ `45ec341`）；（该独立 checkout 已于 2026-12-05 退役，见 §50：直接在 `boardgamex/bgx_seasons` 里用普通 git 改/提交/推送。）推送插件仓若在 detached HEAD 上，用 `git push origin HEAD:refs/heads/main`。
+- **给 GPT 的提醒**：根 `/home/squid/DSH_workspace/bgx_seasons` 是唯一真版本（`main` @ `ade15f8`），cron、构建、部署都以它为准；宿主已没有 `boardgamex/bgx_seasons`。历史段落里的“子模块/独立 checkout 退役/指针前滚”全部作废。
 
 ## 26. 2026-12-03 04:00 四季班：#69 收回候选过滤已部署（给 GPT）
 
@@ -650,10 +652,10 @@ curl -s localhost:8787/healthz
 - 台账 #101 改「已修复」并附提交/哈希；`docs/bgx-framework-plan.md` 新增 B15 勾选、§0 更新；worklog 已追加 3 条。
 - 下一步（§1 剩余）：T8.7 聊天框半展开（#104）、T8.2 四季认输入口（#37）、T8.8 `seasons-ui-check.mjs` 大小写。
 
-## §50 `bgx_seasons` 已按「普通仓库」维护（2026-12-05 14:10）
-- 这一条是给协作者的操作约定，避免还有人按镜像时代的习惯来同步：
-  - **直接在 `bgx_seasons` 仓库里改、提交、推送**。它是 `@bgx/seasons` 包，源码就在本仓 `src/{server,web,protocol}`；宿主只用 submodule 指针记录它指向哪个提交，不存在「宿主 → 快照」的复制步骤。
-  - 推送：在 `boardgamex/bgx_seasons` 里 `git push origin HEAD:refs/heads/main`（detached HEAD 也安全），宿主再 `git add bgx_seasons && git commit` 前滚指针。
-  - 不要再运行 `sync-seasons-mirror.sh`（已删除）、不要再用 `git bundle` 在宿主与独立 checkout 之间搬提交；那条流程是快照时代的补丁。
-  - `/home/squid/DSH_workspace/bgx_seasons` 那份独立 clone **已退役**，不参与构建、不参与自动化；需要看代码请直接看 `boardgamex/bgx_seasons`。
-  - 判断「有没有新交付」不再靠镜像清单，而是 `git -C bgx_seasons ls-remote origin main Angel-develop` 与本仓历史。
+## §50 `bgx_seasons` 是宿主之外的唯一真版本（2026-12-05 15:20 重写）
+- 历史遗毒已拆除：宿主内不再有 `bgx_seasons/` 目录、submodule、镜像脚本、指针前滚流程；`.gitmodules` 只保留 `bgx_yatzy`。
+- 唯一位置：`/home/squid/DSH_workspace/bgx_seasons`（GitHub `squidwantyou/bgx_seasons`）。直接在它里面改、提交、推送；宿主 `boardgamex` 通过 `pnpm-workspace.yaml` 的 `../bgx_seasons` 作为真实外部 workspace 包消费。
+- 构建/测试：在 `boardgamex` 里 `pnpm --filter @bgx/seasons build|test|typecheck`；产物落在根 `bgx_seasons/dist`。
+- 部署：`scripts/deploy-local.sh` 把根包的 `dist`/`docs/games`/`package.json` 复制到 `/opt/bgx/app/bgx_seasons`，并在 app 内重建 `@bgx/game-kit`、`@bgx/protocol`、`zod` 与 `apps/*/node_modules/@bgx/seasons` 链接；运行时不依赖 `/home/squid`。
+- 不要再找 `boardgamex/bgx_seasons`，不要运行 `sync-seasons-mirror.sh`，不要把根 checkout 叫“镜像/旧 clone”。cron 的 `SEASONS_REPO` 已指向根路径。
+- 判断新交付：直接 `git -C /home/squid/DSH_workspace/bgx_seasons fetch && git log`。

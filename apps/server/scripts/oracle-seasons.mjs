@@ -8,8 +8,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { BASE_CARDS } from '../../../bgx_seasons/dist/server/cards/base.js';
-import { DICE_BY_ELEMENT } from '../../../bgx_seasons/dist/server/rules/dice.js';
+import { BASE_CARDS } from '../../../../bgx_seasons/dist/server/cards/base.js';
+import { DICE_BY_ELEMENT } from '../../../../bgx_seasons/dist/server/rules/dice.js';
 
 const OLD = '/home/squid/seasons_web/seasons-web/src/games/seasons';
 const readCards = (file) => JSON.parse(fs.readFileSync(path.join(OLD, file), 'utf8')).cards;

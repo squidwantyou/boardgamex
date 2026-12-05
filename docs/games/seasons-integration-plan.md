@@ -1,5 +1,7 @@
 # 四季物语：GPT 交付分支整合计划
 
+> **历史文档（2026-11-28）**：文中“插件镜像 / submodule / 指针前滚”均已废止；现行架构是根 `/home/squid/DSH_workspace/bgx_seasons` 作为宿主外部 workspace 包 `../bgx_seasons`，宿主内无 `bgx_seasons/`。本文仅保留当时的整合记录，不再作为操作依据。
+>
 > 交付：`bgx_seasons/Angel-develop` @ `f47aa07`，用户已验收；**未合入两仓 main、未部署**。
 > 本文是整合清单与验证步骤，执行前需用户确认（见 `TO_GPT.md` §0）。
 > 最后核对：2026-11-28 01:15（Asia/Shanghai）

@@ -12,7 +12,7 @@ const manifestPath = path.join(root, 'docs/seasons-assets.json');
 const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
 const columns = [13, 307, 600, 893, 1187, 1480, 1774, 2068, 2360, 2654, 2934];
 const rows = [12, 421, 832, 1240, 1651, 2060, 2469, 2880, 3288, 3697, 4096];
-const assets = path.join(root, 'bgx_seasons/src/web/assets/seasons');
+const assets = path.join(root, '..', 'bgx_seasons/src/web/assets/seasons');
 
 for (const card of manifest.cards.filter((item) => !item.generated)) {
   const column = card.imageIndex % 10;

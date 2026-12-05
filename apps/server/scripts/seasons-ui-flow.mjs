@@ -6,7 +6,7 @@
  * 但它保证「UI 能点的按钮」在规则层全部合法、且整局能自行走完。
  * 用法：先 `pnpm --filter @bgx/server build`，再 `node scripts/seasons-ui-flow.mjs`。
  */
-import { seasons } from '../../../bgx_seasons/dist/server/engine.js';
+import { seasons } from '../../../../bgx_seasons/dist/server/engine.js';
 
 const opts = {};
 function rng(seed) {

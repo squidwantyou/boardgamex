@@ -1,5 +1,5 @@
 packages:
-  - bgx_seasons
+  - ../bgx_seasons
   - apps/*
   - packages/*
 

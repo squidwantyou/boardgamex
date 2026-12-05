@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把旧项目的卡图/骰子/元素图标转成 webp，输出到 bgx_seasons/src/web/assets/seasons/。
+"""把旧项目的卡图/骰子/元素图标转成 webp，输出到 ../bgx_seasons/src/web/assets/seasons/。
 
 用法：
   python3 apps/web/scripts/build-seasons-assets.py [--src 旧项目 public/assets] [--out 输出目录]
@@ -41,7 +41,7 @@ def convert(src: Path, dst: Path, size: tuple[int, int] | None) -> int:
 def main() -> int:
     here = Path(__file__).resolve()
     default_src = Path('/home/squid/seasons_web/seasons-web/public/assets')
-    default_out = here.parents[1] / 'src' / 'assets' / 'seasons'
+    default_out = here.parents[4] / 'bgx_seasons' / 'src' / 'web' / 'assets' / 'seasons'
     parser = argparse.ArgumentParser()
     parser.add_argument('--src', type=Path, default=default_src)
     parser.add_argument('--out', type=Path, default=default_out)

@@ -14,12 +14,12 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { seasons } from '../../../bgx_seasons/dist/server/engine.js';
+import { seasons } from '../../../../bgx_seasons/dist/server/engine.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 // 四季物语的源码在独立仓库 bgx_seasons 里，Vite 通过 /@fs 绝对路径加载。
-const SEASONS_SRC = path.resolve(ROOT, '../../bgx_seasons/src/web');
+const SEASONS_SRC = path.resolve(ROOT, '../../../bgx_seasons/src/web');
 const seasonsModule = (file) => `/@fs${path.join(SEASONS_SRC, file)}`;
 const GAMES = Number(process.argv[2] ?? 3);
 const ELEMENTS = ['water', 'air', 'fire', 'earth'];

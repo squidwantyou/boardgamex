@@ -6,7 +6,7 @@ import path from 'node:path';
 const BASE = '/bgx/';
 const protocolSource = path.resolve(__dirname, '../../packages/protocol/src');
 const kitSource = path.resolve(__dirname, '../../packages/game-kit/src');
-const seasonsSource = path.resolve(__dirname, '../../bgx_seasons/src');
+const seasonsSource = path.resolve(__dirname, '../../../bgx_seasons/src');
 const localServer = process.env.BGX_SERVER_URL || 'http://127.0.0.1:8787';
 const proxy = {
   [`${BASE}api`]: {
@@ -29,7 +29,7 @@ export default defineConfig({
       // Workspace rules must stay live; prebundled copies can retain old costs.
       { find: /^@bgx\/protocol$/, replacement: path.join(protocolSource, 'index.ts') },
       { find: /^@bgx\/protocol\/(.+)$/, replacement: `${protocolSource}/$1.ts` },
-      // 四季物语在自己的仓库里（bgx_seasons），用源码而不是 dist，改完即生效。
+      // 四季物语在独立仓库 bgx_seasons（workspace 外部成员 ../bgx_seasons），用源码而不是 dist，改完即生效。
       { find: /^@bgx\/seasons\/web$/, replacement: path.join(seasonsSource, 'web/index.tsx') },
       { find: /^@bgx\/seasons\/web\/(.+)$/, replacement: `${seasonsSource}/web/$1.tsx` },
       { find: /^@bgx\/seasons\/protocol$/, replacement: path.join(seasonsSource, 'protocol/index.ts') },
@@ -53,8 +53,8 @@ export default defineConfig({
     port: 5173,
     proxy,
     fs: {
-      // 四季物语的源码在 ../bgx_seasons（workspace 成员）里，SSR 冒烟要用 /@fs 加载。
-      allow: [path.resolve(__dirname, '../..')],
+      // 四季物语的源码在 workspace 外部成员 ../../../bgx_seasons 里（DSH_workspace/bgx_seasons）。
+      allow: [path.resolve(__dirname, '../../..')],
     },
   },
   preview: {

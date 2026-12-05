@@ -76,11 +76,15 @@ export interface ProgressWithInbox extends ProgressPayload {
 // 路径在调用时解析：测试与本地调试可以用环境变量指向别的台账。
 function sourcePaths(): { framework: string; seasons: string } {
   const root = process.cwd();
+  // 部署目录里插件副本是 /opt/bgx/app/bgx_seasons；源码目录里宿主与插件是兄弟目录。
+  const deployedSeasons = path.join(root, 'bgx_seasons/docs/games/seasons-feedback-triage.md');
   return {
     framework: process.env.PROGRESS_FRAMEWORK_TRIAGE ?? path.join(root, 'docs/bgx-feedback-triage.md'),
     seasons:
       process.env.PROGRESS_SEASONS_TRIAGE ??
-      path.join(root, 'bgx_seasons/docs/games/seasons-feedback-triage.md'),
+      (fs.existsSync(deployedSeasons)
+        ? deployedSeasons
+        : path.join(root, '..', 'bgx_seasons/docs/games/seasons-feedback-triage.md')),
   };
 }
 

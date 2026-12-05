@@ -19,7 +19,7 @@ export function feedbackTarget(gameId, root = scriptRoot, seasonsRepo = process.
   const current = repoAt(root);
   const ownSeasons = /[/:]bgx_seasons(?:\.git)?$/.test(current.remote);
   const repo = gameId === 'seasons'
-    ? repoAt(seasonsRepo || (ownSeasons ? root : path.join(root, 'bgx_seasons')))
+    ? repoAt(seasonsRepo || (ownSeasons ? root : path.resolve(root, '..', 'bgx_seasons')))
     : current;
   const expected = gameId === 'seasons' ? 'bgx_seasons' : 'boardgamex';
   if (!new RegExp(`[/:]${expected}(?:\\.git)?$`).test(repo.remote)) {

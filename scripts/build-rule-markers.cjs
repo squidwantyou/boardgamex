@@ -3,7 +3,7 @@ const path = require('node:path');
 const sharp = require('sharp');
 const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'docs/reference/ui-rule-markers');
-const target = path.join(root, 'bgx_seasons/src/web/assets/seasons/markers');
+const target = path.join(root, '..', 'bgx_seasons/src/web/assets/seasons/markers');
 
 async function build(name, circular) {
   const { data, info } = await sharp(path.join(source, name + '.png')).ensureAlpha()
