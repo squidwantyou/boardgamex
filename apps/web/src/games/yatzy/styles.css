@@ -703,3 +703,9 @@
     width: 100%;
   }
 }
+
+.yz-tab-name em.yz-ai,
+.yz-player-name em.yz-ai {
+  border-color: color-mix(in oklab, var(--ok) 42%, var(--border));
+  color: var(--ok);
+}

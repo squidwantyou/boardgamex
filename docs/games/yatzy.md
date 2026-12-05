@@ -122,6 +122,23 @@ maxPlayers: 4,
 - `rematch` 复制原来的座位到新的等待房，沿用原 `visibility`；**发起重开的玩家成为新房主**，任何玩家点「再来一局」后都能开始。
 - UI 用玩家标签页切换计分表，默认选中自己；只有自己的标签页可以掷骰/填分，其他标签页只读。右侧「实况」消费框架透传的 `events`，显示谁掷骰、保留、填分和每轮开始。
 
+### AI 对手
+
+开局设置里的「AI 对手」可选 0–3 个；房主开始对局时，框架按空位补入 `AI 骰手 N` 座位。AI 与真人使用完全相同的状态和动作：自己掷骰、保留、填分，不能看对手未公开的骰子，也不会获得额外重掷。
+
+- 引擎实现：`apps/server/src/games/yatzy/ai.ts`，通过 `GameEngine.botCount` / `botAction` 接入；`apps/server/src/matches.ts` 负责补座、串行调度和重启恢复。
+- 求解器：[`precisit/yatzy-solver`](https://github.com/precisit/yatzy-solver)（MIT，v1.0.0），精确解算斯堪的纳维亚 Yatzy；最优期望总分 **248.4399894**。
+- 价值表：`apps/server/assets/yatzy-scandinavian.f32.yzt.gz`（gzip 后约 4.5 MB；原始 f32 8,388,768 bytes；SHA-256 `91b0f362e2e7cd260f4b70a16cfbe6d67ee0ea66a71ee49d2cda5ab2d2323108`）。运行时解压并用 WASM `Solver.fromTable` 加载，**只留在服务端**。
+- 目标函数是「最大化自己的期望总分」，不是「精确最大化本局胜率」。多人后半局它会略偏保守，但仍是强 AI；这是精确单人策略用于多人局的已知取舍。
+- 若求解器/表加载失败，服务端会记录错误并让该 bot 停止行动，不会把房间卡死；重启服务会重新调度 active 的 AI 房。
+
+验证：
+
+```bash
+BGX_ORIGIN=http://127.0.0.1:8790 BGX_BASE_PATH= BGX_SOCKET_PATH=/socket.io \
+  node apps/web/scripts/e2e-yatzy-ai.mjs
+```
+
 ### 战绩图（纯前端）
 
 终局后计分表下方会出现「保存战绩图」按钮，调用 `apps/web/src/games/yatzy/resultImage.ts` 在本机 `canvas` 上画一张 1080×1350 的 PNG，并触发下载：
@@ -144,6 +161,10 @@ pnpm --filter @bgx/server test
 # 端到端：公开房 → 两人同时行动 → 一轮结束 → 15 轮 → 主页
 BGX_ORIGIN=http://127.0.0.1:8790 BGX_BASE_PATH= BGX_SOCKET_PATH=/socket.io \
   node apps/web/scripts/e2e-yatzy.mjs
+
+# AI：建房补座 → 自动行动 → 15 轮终局
+BGX_ORIGIN=http://127.0.0.1:8790 BGX_BASE_PATH= BGX_SOCKET_PATH=/socket.io \
+  node apps/web/scripts/e2e-yatzy-ai.mjs
 ```
 
 浏览器检查（Playwright，`@bgx/web` 已带 devDependency）：桌面 1440×1000 与移动 390×844 各看一遍等待页、对局页、终局页和 `/p/:id` 记录；确认无 pageerror、无横向溢出。
@@ -155,4 +176,5 @@ BGX_ORIGIN=http://127.0.0.1:8790 BGX_BASE_PATH= BGX_SOCKET_PATH=/socket.io \
 - 所有人本轮填完后进入下一轮，骰子重置、分数保留；
 - 标签页可切换查看所有玩家，非自己标签页不能操作；
 - 「实况」每条事件只出现一次（React StrictMode 下不重复）；
+- 选择 1–3 个 AI 后，开局座位数正确，AI 自动完成自己的回合；AI 等待时标签页仍显示「等待 · N 分」；
 - 终局「保存战绩图」下载的 PNG 含当前玩家每格原始五颗骰子、名次/总人数；下载过程不发请求。

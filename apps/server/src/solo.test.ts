@@ -170,3 +170,43 @@ describe('重开对局：发起者成为新房主', () => {
     expect(getMatchRow(nextId)!.host_id).toBe(guest.id);
   });
 });
+
+describe('Yatzy AI 对手', () => {
+  it('开局按选项补 AI 座位，AI 会自动完成自己的回合', { timeout: 10000 }, async () => {
+    const host = createUser('和 AI 玩的人');
+    const summary = createMatch('yatzy', host, 'public', { opponents: '1' });
+    const started = startMatch(summary.id, host);
+
+    expect(started.playerCount).toBe(2);
+    expect(started.players.filter((player) => player.bot)).toHaveLength(1);
+    expect(started.players[1].userId.startsWith('bot:')).toBe(true);
+
+    const waitFor = async (predicate: () => boolean) => {
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        if (predicate()) return true;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      return false;
+    };
+
+    expect(
+      await waitFor(() => {
+        const game = buildView(summary.id, host.id).game;
+        return !!game && game.players[1].waiting;
+      }),
+    ).toBe(true);
+
+    const afterBot = buildView(summary.id, host.id).game;
+    if (!afterBot) throw new Error('expected a game');
+    expect(Object.values(afterBot.players[1].scores).filter((value) => value !== null)).toHaveLength(1);
+    expect(Object.values(afterBot.players[0].scores).filter((value) => value !== null)).toHaveLength(0);
+
+    applyAction(summary.id, host, { type: 'score', category: 'chance' }, 'human-chance');
+    expect(
+      await waitFor(() => {
+        const game = buildView(summary.id, host.id).game;
+        return !!game && Object.values(game.players[1].scores).filter((value) => value !== null).length >= 2;
+      }),
+    ).toBe(true);
+  });
+});

@@ -1,6 +1,6 @@
 # BGX · 在线桌游
 
-前后端分离的在线桌游站点。目前内置**黑白棋（Reversi）**、**炸飞机（Plane Bomb）**、**四季物语（Seasons，2–4 人）**和 **骰戏（Yatzy，快艇骰子，1–4 人同时行动）**，房间、玩家、对局状态、实时同步、聊天、账号、观战、断线恢复都是通用的。骰戏使用同一套房间/动作/事件框架，可选择公开（大厅可旁观）或私密（凭邀请链接）；一人也能开局，多人则同一轮各自填分、最后比总分。
+前后端分离的在线桌游站点。目前内置**黑白棋（Reversi）**、**炸飞机（Plane Bomb）**、**四季物语（Seasons，2–4 人）**和 **骰戏（Yatzy，快艇骰子，1–4 人同时行动）**，房间、玩家、对局状态、实时同步、聊天、账号、观战、断线恢复都是通用的。骰戏使用同一套房间/动作/事件框架，可选择公开（大厅可旁观）或私密（凭邀请链接）；一人也能开局，多人则同一轮各自填分、最后比总分，还可以加入 1–3 个基于精确解算器的 AI 对手。
 
 骰戏就是世界流行的快艇骰子（Yatzy，北美常称 Yahtzee）：五颗骰子、十五个计分格，一到四人同时开局。
 
@@ -34,7 +34,8 @@ apps/
       reversi/      黑白棋：engine.ts + index.ts + engine.test.ts
       plane-bomb/   炸飞机：engine.ts + index.ts + engine.test.ts
       seasons/      四季物语：engine.ts + rules/ + cards/ + 测试
-      yatzy/        骰戏（Yatzy，1–4 人）：engine.ts + index.ts + engine.test.ts
+      yatzy/        骰戏（Yatzy，1–4 人）：engine.ts + ai.ts + index.ts + 测试
+    assets/         yatzy-scandinavian.f32.yzt.gz（AI 精确价值表）
   web/           React SPA；只渲染服务端下发的 view
     src/games/
       types.ts      前端游戏插件契约
@@ -42,7 +43,7 @@ apps/
       reversi/      黑白棋 UI 插件
       plane-bomb/   炸飞机 UI 插件
       seasons/      四季物语 UI 插件 + 卡图/骰面资源
-      yatzy/        骰戏（Yatzy，1–4 人）UI 插件 + 标签页/实况/计分表样式
+      yatzy/        骰戏（Yatzy，1–4 人）UI 插件 + 标签页/实况/计分表/战绩图
 packages/
   protocol/
     src/index.ts        与游戏无关的传输/对局结构
@@ -109,6 +110,15 @@ docs/
 - 展示该玩家的胜/负/和统计与所有历史对局，可直接点进对局回看
 - 私密房间只对参与者可见，不会通过主页泄露邀请链接
 
+## AI 对手
+
+骰戏的「AI 对手」选项可以加入 1–3 个电脑玩家，和真人坐同一张桌子；开局时按空位自动补座，AI 会自己掷骰、保留、填分，真人不需要等待特别的操作。
+
+- 求解器：[`precisit/yatzy-solver`](https://github.com/precisit/yatzy-solver)（MIT），斯堪的纳维亚 Yatzy 的精确期望解；最优期望总分为 **248.4399894**。
+- 服务端加载官方 f32 价值表（gzip 后约 4.5 MB，解压 8,388,768 字节，SHA-256 `91b0f362...2323108`），通过 WASM 查询每个局面的 keep/score 期望值；表**只留在服务端**，不下发客户端。
+- AI 只使用自己的骰子、自己的已填格和公开的上区/轮次信息，不读取对手骰子；目标函数是最大化自己的期望总分，不是精确最大化本局胜率，因此多人终局会略保守，但强度远高于启发式。
+- `GameEngine.botCount/botAction` 是可选的框架能力；框架在开局补 bot 座位、串行调度动作，服务重启后会恢复未完成的 bot 对局。规则、许可证和表来源见 `apps/server/assets/README.md`。
+
 ## 本地开发
 
 要求 Node.js ≥ 22（需要内置 `node:sqlite`）和 pnpm。
@@ -126,6 +136,7 @@ pnpm build        # 构建三个包
 pnpm smoke        # 线上端到端冒烟（默认 https://thinktwice.top/bgx，可用 BGX_ORIGIN 覆盖）
 node apps/web/scripts/e2e-plane-bomb.mjs   # 炸飞机线上端到端
 node apps/web/scripts/e2e-yatzy.mjs        # 骰戏（Yatzy）1–4 人同时行动端到端（默认本地 8790）
+node apps/web/scripts/e2e-yatzy-ai.mjs     # 骰戏 AI 对手：建房、自动行动、15 轮终局
 ```
 
 服务端环境变量：

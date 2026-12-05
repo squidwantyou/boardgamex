@@ -12,6 +12,7 @@ export const yatzyCatalog: GameCatalog = {
   order: 20,
   rules: [
     '骰戏就是世界流行的「快艇骰子」（Yatzy，北美常称 Yahtzee）：一到四人同时进行，每人有自己的五颗骰子和十五个计分格。',
+    '开局设置里可以加入 1–3 个 AI 对手；AI 只用公开信息决策，不会偷看你的骰子。',
     '每一轮所有人同时行动：各自掷骰、保留、填一格；等所有人都填完这一轮，才一起进入下一轮。',
     '每回合最多掷三次：首掷之后可以重掷任意颗没有保留的骰子。',
     '点一下骰子保留它，再点一下放回；保留的骰子不会被重掷。',
@@ -28,10 +29,28 @@ export const yatzyCatalog: GameCatalog = {
     'Yatzy：五颗同点，固定 50 分。',
     '十五个格子填满后结算：上区 + 奖励 + 下区；总分最高者获胜，同分并列。',
   ],
-  options: [],
+  options: [
+    {
+      id: 'opponents',
+      label: 'AI 对手',
+      description: '开局时加入几个电脑玩家。最多 3 个，和真人一起坐满四人。',
+      type: 'select',
+      choices: [
+        { value: '0', label: '不加 AI' },
+        { value: '1', label: '1 个 AI' },
+        { value: '2', label: '2 个 AI' },
+        { value: '3', label: '3 个 AI' },
+      ],
+      default: '0',
+    },
+  ],
 };
 
-export const yatzyOptionsSchema = z.object({}).strict();
+export const yatzyOptionsSchema = z
+  .object({
+    opponents: z.enum(['0', '1', '2', '3']),
+  })
+  .strict();
 export type YatzyOptions = z.infer<typeof yatzyOptionsSchema>;
 
 export const yatzyCategorySchema = z.enum([

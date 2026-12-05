@@ -44,6 +44,10 @@ export interface GameEngine<
   turn(state: S): number | null;
   /** 可选：终局名次；框架在 finished 时写入 match_rankings */
   rankings?(state: S): Array<{ seat: number; rank: number; score?: number }>;
+  /** 可选：开局时要加入的 AI 座位数；框架会按实际空位截断 */
+  botCount?(options: O): number;
+  /** 可选：AI 座位下一步动作；返回 null 表示等待/已结束 */
+  botAction?(state: S, seat: number, ctx: { now: number; rng: RandomSource }): A | null;
   /** Opt-in replay: snapshots stay server-side; only project() reaches clients. */
   replay?: {
     snapshot(state: S): S;

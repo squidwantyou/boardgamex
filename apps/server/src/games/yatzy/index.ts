@@ -8,8 +8,9 @@ import {
 } from '@bgx/protocol/games/yatzy';
 import type { GamePlugin } from '../types.js';
 import { yatzy, type YatzyState } from './engine.js';
+import { yatzyBotAction } from './ai.js';
 
-/** Yatzy 插件：单人、无开局选项、无认输。 */
+/** Yatzy 插件：1–4 人同时行动；可选 AI 对手；无认输。 */
 export const plugin: GamePlugin<
   YatzyState,
   YatzyGameView,
@@ -21,7 +22,9 @@ export const plugin: GamePlugin<
   actionType: (action) => action.type,
   actionSchema: yatzyActionSchema,
   optionSchema: yatzyOptionsSchema,
-  defaultOptions: {},
+  defaultOptions: { opponents: '0' },
+  botCount: (options) => Number(options.opponents ?? 0),
+  botAction: (state, seat) => yatzyBotAction(state, seat),
 };
 
 export default plugin;

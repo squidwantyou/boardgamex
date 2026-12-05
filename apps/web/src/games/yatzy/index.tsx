@@ -126,6 +126,7 @@ function PlayerTabs({
       {view.game.players.map((player) => {
         const name = playerName(view, player.seat);
         const isSelf = player.seat === mySeat;
+        const isBot = view.players.find((entry) => entry.seat === player.seat)?.bot;
         return (
           <button
             key={player.seat}
@@ -137,13 +138,14 @@ function PlayerTabs({
           >
             <span className="yz-tab-name">
               {name}
+              {isBot && <em className="yz-ai">AI</em>}
               {isSelf && <em>你</em>}
             </span>
             <span className="yz-tab-meta">
               {player.finished
-                ? '完成'
+                ? `完成 · ${player.total} 分`
                 : player.waiting
-                  ? '等待中'
+                  ? `等待 · ${player.total} 分`
                   : `${player.total} 分`}
             </span>
           </button>
@@ -321,6 +323,9 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
             <div>
               <p className="yz-player-name">
                 {playerName(view, player.seat)}
+                {view.players.find((entry) => entry.seat === player.seat)?.bot && (
+                  <em className="yz-ai">AI</em>
+                )}
                 {isSelf && <em>你</em>}
               </p>
               <p className="yz-player-sub">
@@ -530,7 +535,7 @@ export const plugin: GameUiPlugin<YatzyGameView> = {
     const player = view.game.players.find((p) => p.seat === seat);
     if (!player) return null;
     if (player.finished) return `${player.total} 分`;
-    if (player.waiting) return '等待';
+    if (player.waiting) return `等待 · ${player.total} 分`;
     return `${player.total} 分`;
   },
   spectatorNote() {

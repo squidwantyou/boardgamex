@@ -80,6 +80,8 @@ export interface PlayerInfo {
   userId: string;
   name: string;
   isYou: boolean;
+  /** 服务端 AI 座位（没有真实账号，不能聊天/入座） */
+  bot?: boolean;
 }
 
 /**
@@ -144,7 +146,7 @@ export interface MatchSummary {
   minPlayers: number;
   maxPlayers: number;
   solo: boolean;
-  players: { seat: number; userId: string; name: string }[];
+  players: { seat: number; userId: string; name: string; bot?: boolean }[];
   createdAt: number;
   startedAt: number | null;
   endedAt: number | null;
@@ -209,7 +211,7 @@ export interface ProfileMatch {
   endedAt: number | null;
   /** 已执行的动作数（含布阵/落子/开炮） */
   moveCount: number;
-  players: { seat: number; userId: string; name: string }[];
+  players: { seat: number; userId: string; name: string; bot?: boolean }[];
   opponentName: string | null;
 }
 

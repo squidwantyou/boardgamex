@@ -409,6 +409,27 @@ setup(playerCount, options, rng) {
 
 参考实现：`packages/protocol/src/games/yatzy.ts`、`apps/server/src/games/yatzy/engine.ts`、`apps/web/src/games/yatzy/index.tsx`、`apps/web/src/games/yatzy/resultImage.ts`、`apps/web/scripts/e2e-yatzy.mjs`。
 
+### 3.9 服务端 AI 对手
+
+游戏可以在服务端提供 bot，与真人坐同一桌；AI 不进入浏览器，也不需要单独的 AI 服务进程。
+
+```ts
+interface GameEngine<S, V, A, O> {
+  botCount?(options: O): number;
+  botAction?(state: S, seat: number, ctx: { now: number; rng: RandomSource }): A | null;
+}
+```
+
+1. `botCount` 只根据开局选项返回要补的 bot 数；框架会把它夹到 `maxPlayers - 真人座位数`，并在 `startMatch` 里补 `bot:<matchId>:<seat>` 座位。选项示例见骰戏的 `opponents`（0–3，默认 0）。
+2. `botAction` 必须是纯函数：只读 `state` 和 `seat` 自己的信息，返回一个合法动作或 `null`（null = 当前不该它行动/已等待）。不要直接写数据库、不要读环境变量、不要 `Math.random()`；随机用 `ctx.rng`。
+3. 框架的 `scheduleBots` 串行调用 `botAction`，用伪 `UserRow` 走正常 `applyAction`，因此 schema、幂等、事件、回放都复用真人路径；每个 bot 有步数上限，异常会记录并停止该 bot，避免死循环。
+4. bot 座位的 `userId` 以 `bot:` 开头，`PlayerInfo.bot` 为 true；前端据此显示 AI 标签、不链接玩家主页。个人主页只把实际入座人数为 1 的对局记为 `solo`。
+5. 开局后真人可随时加入等待？不能——开局即锁定座位；bot 只在 `startMatch` 时补，`rematch` 的等待房不带 bot，重新开始时按选项补。
+6. AI 价值表/模型若较大，放 `apps/server/assets/`，只随服务端部署，不打包进 web；仓库里记录来源、许可证、哈希。骰戏使用 `precisit/yatzy-solver`（MIT）的 f32 表。
+7. 测试至少覆盖：`botCount` 补座、`botAction` 在已知局面返回合法动作、bot 能自动完成一轮、restart 恢复；e2e 覆盖创建 AI 房到终局。
+
+参考实现：`apps/server/src/games/yatzy/ai.ts`、`apps/server/src/matches.ts`（`scheduleBots` / `resumeBotMatches`）、`apps/web/src/pages/MatchPage.tsx`（bot 标签）。
+
 ---
 
 ## 4. 前端 UI 插件
@@ -682,6 +703,7 @@ bash scripts/deploy.sh
 - [ ] 单人游戏：终局分享图（如有）只在前端生成，不新增服务端接口
 - [ ] 1–4 人同时行动：每人独立骰子/计分表，先填者等待，所有人填完才进下一轮，重置不丢分
 - [ ] 1–4 人同时行动：标签页可切换只读查看，实况事件带 seat 且不重复
+- [ ] AI 对手：`botCount` 补座、`botAction` 合法、自动完成一轮、重启恢复、AI 标签正确
 - [ ] 线上检查大厅、对局、观战、rematch、页面 meta
 
 做到以上，框架不需要为这个游戏改动一行代码。

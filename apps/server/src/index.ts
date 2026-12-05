@@ -6,7 +6,7 @@ import { config } from './config.js';
 import { db, deleteExpiredSessions } from './db.js';
 import { registerDiscoveredGames } from './games/loader.js';
 import { registerHttp } from './http.js';
-import { deleteStaleMatches } from './matches.js';
+import { deleteStaleMatches, resumeBotMatches } from './matches.js';
 import { attachRealtime } from './realtime.js';
 import { AppError } from './errors.js';
 
@@ -49,6 +49,8 @@ function cleanupStaleMatches(): void {
 }
 
 cleanupStaleMatches();
+const resumedBots = resumeBotMatches();
+if (resumedBots > 0) app.log.info({ resumedBots }, 'resumed bot matches');
 setInterval(cleanupStaleMatches, 60 * 60 * 1000).unref();
 
 await app.listen({ port: config.port, host: config.host });

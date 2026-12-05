@@ -111,6 +111,7 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
       seat: seat.seat,
       userId: seat.user_id,
       name: seat.name,
+      ...(seat.user_id.startsWith('bot:') ? { bot: true } : {}),
     }));
     const opponentName =
       players

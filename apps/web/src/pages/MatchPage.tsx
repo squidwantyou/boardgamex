@@ -780,21 +780,32 @@ export function MatchPage() {
                     <span className={`seat-disc ${seat === 0 ? 'black' : 'white'}`} aria-hidden />
                     {player ? (
                       <>
-                        <Link
-                          to={`/p/${player.userId}`}
-                          className="avatar-link"
-                          title={`查看 ${player.name} 的主页`}
-                          aria-label={`查看 ${player.name} 的主页`}
-                        >
+                        {player.bot ? (
                           <span
                             className="avatar avatar-sm"
-                            style={{ background: `hsl(${hueOf(player.userId)} 52% 40%)` }}
+                            aria-hidden
+                            style={{ background: 'hsl(210 18% 34%)' }}
                           >
-                            {player.name.slice(0, 1)}
+                            AI
                           </span>
-                        </Link>
+                        ) : (
+                          <Link
+                            to={`/p/${player.userId}`}
+                            className="avatar-link"
+                            title={`查看 ${player.name} 的主页`}
+                            aria-label={`查看 ${player.name} 的主页`}
+                          >
+                            <span
+                              className="avatar avatar-sm"
+                              style={{ background: `hsl(${hueOf(player.userId)} 52% 40%)` }}
+                            >
+                              {player.name.slice(0, 1)}
+                            </span>
+                          </Link>
+                        )}
                         <span className="player-name">
                           {player.name}
+                          {player.bot && <span className="ai-tag">AI</span>}
                           {player.isYou && <span className="you-tag">你</span>}
                         </span>
                         {won && <span className="win-tag">胜</span>}

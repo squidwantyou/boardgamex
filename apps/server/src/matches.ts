@@ -98,6 +98,12 @@ export function deleteStaleMatches(now = Date.now(), maxAgeMs = STALE_MATCH_MS):
   return Number(result.changes);
 }
 
+const BOT_USER_PREFIX = 'bot:';
+
+export function isBotUserId(userId: string): boolean {
+  return userId.startsWith(BOT_USER_PREFIX);
+}
+
 const newMatchId = () => randomBytes(6).toString('base64url');
 /** 只保存在服务端；客户端只拿到由它派生出的状态，永远看不到种子。 */
 const newSeed = () => randomBytes(16).toString('hex');
@@ -109,6 +115,88 @@ function withEventLevels(events: GameEvent[]): GameEvent[] {
     ...event,
     level: event.level ?? (MAJOR_EVENTS.has(event.type) ? 'major' : 'info'),
   }));
+}
+
+/**
+ * AI 座位的调度：同一房间同一时间只允许一个定时器，避免玩家动作、
+ * 开局和 AI 自己的动作互相触发多轮并发的机器人循环。
+ */
+const botTimers = new Map<string, NodeJS.Timeout>();
+const BOT_STEP_LIMIT = 40;
+
+export function scheduleBots(matchId: string, delay = 250): void {
+  if (botTimers.has(matchId)) return;
+  const row = getMatchRow(matchId);
+  if (!row || row.status !== 'active') return;
+  const engine = getGame(row.game_id);
+  if (!engine.botAction) return;
+  if (!listSeats(matchId).some((seat) => isBotUserId(seat.user_id))) return;
+
+  const timer = setTimeout(() => {
+    botTimers.delete(matchId);
+    runBotTurn(matchId);
+  }, Math.max(0, delay));
+  timer.unref?.();
+  botTimers.set(matchId, timer);
+}
+
+function runBotTurn(matchId: string): void {
+  const row = getMatchRow(matchId);
+  if (!row || row.status !== 'active') return;
+  const engine = getGame(row.game_id);
+  if (!engine.botAction) return;
+  const bots = listSeats(matchId).filter((seat) => isBotUserId(seat.user_id));
+
+  for (const bot of bots) {
+    for (let step = 0; step < BOT_STEP_LIMIT; step += 1) {
+      const fresh = getMatchRow(matchId);
+      if (!fresh || fresh.status !== 'active') return;
+      let action: unknown;
+      try {
+        action = engine.botAction(JSON.parse(fresh.state), bot.seat, {
+          now: Date.now(),
+          // 每个动作都用新的派生种子，但 AI 决策本身是确定性的；这里主要
+          // 满足 GameEngine 的上下文契约，且不把种子暴露给客户端。
+          rng: createRng(`${fresh.seed || fresh.id}:bot:${bot.seat}:${fresh.seq}`),
+        });
+      } catch (error) {
+        console.error('[bgx] bot decision failed', { matchId, seat: bot.seat, error });
+        break;
+      }
+      if (!action) break;
+      try {
+        applyAction(
+          matchId,
+          { id: bot.user_id, name: bot.name, username: null },
+          action,
+          `bot:${bot.user_id}:${fresh.seq}:${step}`,
+        );
+      } catch (error) {
+        // 正常情况下不会发生；一旦出现，停掉这个 bot，避免同一条非法动作
+        // 在定时器里无限重试。保留日志便于线上定位。
+        console.error('[bgx] bot action failed', { matchId, seat: bot.seat, error });
+        break;
+      }
+    }
+  }
+
+  // applyAction 通常已经安排了下一轮；这里再兜一次，防止最后一个动作
+  // 没有触发（例如 bot 刚好在等待其他人）时停在半空。
+  scheduleBots(matchId, 250);
+}
+
+/** 服务重启后，把已经开局、且仍带 AI 座位的房间接回调度器。 */
+export function resumeBotMatches(): number {
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT m.id
+         FROM matches m
+         JOIN match_seats s ON s.match_id = m.id
+        WHERE m.status = 'active' AND s.user_id LIKE 'bot:%'`,
+    )
+    .all() as { id: string }[];
+  for (const row of rows) scheduleBots(row.id, 400);
+  return rows.length;
 }
 
 export function getMatchRow(id: string): MatchRow | null {
@@ -321,9 +409,20 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
   }
 
   const options = storedOptions(engine, row);
+  // AI 座位只在开局时加入：等待页保持“真人座位”，开局后按 room 的
+  // 空位截断，避免 2 个真人 + 3 个 AI 超过 maxPlayers。
+  const botCount = Math.min(
+    Math.max(0, engine.botCount?.(options) ?? 0),
+    Math.max(0, engine.meta.maxPlayers - seats.length),
+  );
+  const botSeats = Array.from({ length: botCount }, (_, index) => ({
+    seat: seats.length + index,
+    userId: `${BOT_USER_PREFIX}${matchId}:${seats.length + index}`,
+    name: `AI 骰手 ${index + 1}`,
+  }));
   let initialState: unknown;
   try {
-    initialState = engine.setup(seats.length, options, createRng(row.seed || row.id));
+    initialState = engine.setup(seats.length + botSeats.length, options, createRng(row.seed || row.id));
   } catch (error) {
     // A card-pool validation failure is a user-fixable room setting, not an
     // internal server failure. Keep unknown setup errors as 500.
@@ -346,6 +445,11 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
   const nextSeq = row.seq + 1;
 
   tx(() => {
+    for (const bot of botSeats) {
+      db.prepare(
+        'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at) VALUES (?, ?, ?, ?, ?)',
+      ).run(matchId, bot.seat, bot.userId, bot.name, now);
+    }
     recordReplayFrame(matchId, nextSeq, engine, initialState);
     db.prepare(
       `UPDATE matches
@@ -366,6 +470,7 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
 
   const startedEvent = withEventLevels([{ type: 'match_started' } satisfies GameEvent])[0];
   bus.emit('update', { matchId, events: [startedEvent], seq: nextSeq });
+  scheduleBots(matchId, 500);
   return getSummary(matchId)!;
 }
 
@@ -547,6 +652,7 @@ export function applyAction(
   });
 
   bus.emit('update', { matchId, events, seq: nextSeq, winner });
+  scheduleBots(matchId, 250);
   return { view: buildView(matchId, user.id), events };
 }
 
@@ -569,6 +675,7 @@ export function buildView(matchId: string, userId: string): MatchView {
     userId: s.user_id,
     name: s.name,
     isYou: s.user_id === userId,
+    ...(isBotUserId(s.user_id) ? { bot: true } : {}),
   }));
 
   return {
@@ -626,7 +733,12 @@ export function getSummary(matchId: string): MatchSummary | null {
     minPlayers: engine.meta.minPlayers,
     maxPlayers: engine.meta.maxPlayers,
     solo: isSoloGame(engine.meta),
-    players: seats.map((s) => ({ seat: s.seat, userId: s.user_id, name: s.name })),
+    players: seats.map((s) => ({
+      seat: s.seat,
+      userId: s.user_id,
+      name: s.name,
+      ...(isBotUserId(s.user_id) ? { bot: true } : {}),
+    })),
     createdAt: row.created_at,
     startedAt: row.started_at,
     endedAt: row.ended_at,
@@ -692,10 +804,11 @@ export function rematch(matchId: string, user: UserRow): string {
       'null',
       now,
     );
-    for (const s of oldSeats) {
+    // AI 不复制到等待房；新房主开局时会按 options.opponents 重新补位。
+    for (const [seat, s] of oldSeats.filter((s) => !isBotUserId(s.user_id)).entries()) {
       db.prepare(
         'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at) VALUES (?, ?, ?, ?, ?)',
-      ).run(newId, s.seat, s.user_id, s.name, now);
+      ).run(newId, seat, s.user_id, s.name, now);
     }
   });
 
