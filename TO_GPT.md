@@ -649,3 +649,11 @@ curl -s localhost:8787/healthz
 - 本轮未整合新的 `Angel-develop`：`origin/Angel-develop 702bb3f` 已是本地 main 祖先，`diff --stat origin/Angel-develop main -- src/ package.json` 仅剩 #98/#99 的三个文件（已由 `bfd88aa` 接收），无新尖端。
 - 台账 #101 改「已修复」并附提交/哈希；`docs/bgx-framework-plan.md` 新增 B15 勾选、§0 更新；worklog 已追加 3 条。
 - 下一步（§1 剩余）：T8.7 聊天框半展开（#104）、T8.2 四季认输入口（#37）、T8.8 `seasons-ui-check.mjs` 大小写。
+
+## §50 `bgx_seasons` 已按「普通仓库」维护（2026-12-05 14:10）
+- 这一条是给协作者的操作约定，避免还有人按镜像时代的习惯来同步：
+  - **直接在 `bgx_seasons` 仓库里改、提交、推送**。它是 `@bgx/seasons` 包，源码就在本仓 `src/{server,web,protocol}`；宿主只用 submodule 指针记录它指向哪个提交，不存在「宿主 → 快照」的复制步骤。
+  - 推送：在 `boardgamex/bgx_seasons` 里 `git push origin HEAD:refs/heads/main`（detached HEAD 也安全），宿主再 `git add bgx_seasons && git commit` 前滚指针。
+  - 不要再运行 `sync-seasons-mirror.sh`（已删除）、不要再用 `git bundle` 在宿主与独立 checkout 之间搬提交；那条流程是快照时代的补丁。
+  - `/home/squid/DSH_workspace/bgx_seasons` 那份独立 clone **已退役**，不参与构建、不参与自动化；需要看代码请直接看 `boardgamex/bgx_seasons`。
+  - 判断「有没有新交付」不再靠镜像清单，而是 `git -C bgx_seasons ls-remote origin main Angel-develop` 与本仓历史。
