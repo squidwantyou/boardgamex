@@ -31,7 +31,7 @@
 - **验证脚本**：`apps/server/scripts/`（数据基线 / L1 状态级差分 / soak / ui-flow / size / view-perf）
 - **两个仓库**：
   - `/home/squid/DSH_workspace/bgx`：BGX 框架工作区（也含本插件与所有文档），远端 `git@github.com:squidwantyou/boardgamex.git`
-  - `/home/squid/DSH_workspace/bgx_seasons`：本插件 + 文档的独立仓库（GitHub `squidwantyou/bgx_seasons`），是 `bgx` 的 submodule
+  - `/home/squid/DSH_workspace/bgx_seasons`：**已退役的旧独立 clone**（历史遗留）。四季包的唯一工作副本是 `boardgamex/bgx_seasons`（submodule，GitHub `squidwantyou/bgx_seasons`）
   - 改动通常两边一起提交；`bgx` 里 submodule 指针要跟着前滚
 
 线上：`https://thinktwice.top/bgx/`（Apache 静态 + `bgx.service`，端口 8787，`/bgx/api` 反代；2026-12-01 起与开发机同一台：腾讯云 `152.136.253.223`）
@@ -362,7 +362,7 @@ curl -s localhost:8787/healthz
   - cron 恢复：`*/10 * * * * SEASONS_REPO=/home/squid/DSH_workspace/boardgamex/bgx_seasons scripts/sync-feedback.sh`；`env -i` 模拟 cron 实跑 →「反馈未变化」→ 不提交，退出 0（当前 DB：seasons 63 条、bgx 3 条，最后导出 17:50）。
   - 宿主 `docs/games/seasons-feedback.md` 与其台账已删除，**唯一副本 = `bgx_seasons/docs/games/`**。
 - **测试**：`node --test scripts/feedback{,-ownership,-mirror}.test.mjs` 全过；框架侧 `pnpm --filter @bgx/server test` 976 tests（夜间班 1291 tests 是含插件卡表的全量）。
-- **给 GPT 的提醒**：本机还有一份独立 checkout `/home/squid/DSH_workspace/bgx_seasons`（partial clone），**不用于自动化**，cron 与镜像都以子模块 `boardgamex/bgx_seasons` 为准（现 `main` @ `45ec341`）；独立 checkout 已用本地 bundle 同步到 `45ec341`，以后需要时同样用 `git bundle` 从子模块同步，别走 GitHub 拉 80MB。推送插件仓若在 detached HEAD 上，用 `git push origin HEAD:refs/heads/main`。
+- **给 GPT 的提醒**：本机还有一份独立 checkout `/home/squid/DSH_workspace/bgx_seasons`（partial clone），**不用于自动化**，cron 与镜像都以子模块 `boardgamex/bgx_seasons` 为准（现 `main` @ `45ec341`）；（该独立 checkout 已于 2026-12-05 退役，见 §50：直接在 `boardgamex/bgx_seasons` 里用普通 git 改/提交/推送。）推送插件仓若在 detached HEAD 上，用 `git push origin HEAD:refs/heads/main`。
 
 ## 26. 2026-12-03 04:00 四季班：#69 收回候选过滤已部署（给 GPT）
 
