@@ -1,8 +1,8 @@
 # BGX · 在线桌游
 
-前后端分离的在线桌游站点。目前内置**黑白棋（Reversi）**、**炸飞机（Plane Bomb）**、**四季物语（Seasons，2–4 人）**和单人 **骰戏（Yatzy，快艇骰子）**，房间、玩家、对局状态、实时同步、聊天、账号、观战、断线恢复都是通用的。单人游戏使用同一套房间/动作/事件框架，可选择公开（大厅可旁观）或私密（凭邀请链接）。
+前后端分离的在线桌游站点。目前内置**黑白棋（Reversi）**、**炸飞机（Plane Bomb）**、**四季物语（Seasons，2–4 人）**和 **骰戏（Yatzy，快艇骰子，1–4 人同时行动）**，房间、玩家、对局状态、实时同步、聊天、账号、观战、断线恢复都是通用的。骰戏使用同一套房间/动作/事件框架，可选择公开（大厅可旁观）或私密（凭邀请链接）；一人也能开局，多人则同一轮各自填分、最后比总分。
 
-骰戏就是世界流行的快艇骰子（Yatzy，北美常称 Yahtzee）：五颗骰子、十五个计分格，一个人也能开局。
+骰戏就是世界流行的快艇骰子（Yatzy，北美常称 Yahtzee）：五颗骰子、十五个计分格，一到四人同时开局。
 
 游戏是**可插拔模块**：服务端引擎、共享协议、前端界面各自按目录自动发现，新增棋种不改框架代码。
 
@@ -34,7 +34,7 @@ apps/
       reversi/      黑白棋：engine.ts + index.ts + engine.test.ts
       plane-bomb/   炸飞机：engine.ts + index.ts + engine.test.ts
       seasons/      四季物语：engine.ts + rules/ + cards/ + 测试
-      yatzy/        单人骰戏（Yatzy）：engine.ts + index.ts + engine.test.ts
+      yatzy/        骰戏（Yatzy，1–4 人）：engine.ts + index.ts + engine.test.ts
   web/           React SPA；只渲染服务端下发的 view
     src/games/
       types.ts      前端游戏插件契约
@@ -42,7 +42,7 @@ apps/
       reversi/      黑白棋 UI 插件
       plane-bomb/   炸飞机 UI 插件
       seasons/      四季物语 UI 插件 + 卡图/骰面资源
-      yatzy/        单人骰戏（Yatzy）UI 插件 + 计分表样式
+      yatzy/        骰戏（Yatzy，1–4 人）UI 插件 + 标签页/实况/计分表样式
 packages/
   protocol/
     src/index.ts        与游戏无关的传输/对局结构
@@ -91,8 +91,8 @@ docs/
 - `docs/games/plane-bomb-rules.md` — 炸飞机规则（v1.1）
 - `docs/games/plane-bomb-interface.md` — 炸飞机技术接口（引擎 / 协议 / 视图 / 测试）
 - `docs/games/plane-bomb-one-pager.md` — 炸飞机一图流玩法（PNG）
-- `docs/games/yatzy.md` — 单人骰戏（Yatzy / 快艇骰子）规则、计分与框架接入
-- `docs/games/developing-games.md` — **新游戏开发指南**（含单人游戏接入）
+- `docs/games/yatzy.md` — 骰戏（Yatzy / 快艇骰子，1–4 人同时行动）规则、计分与框架接入
+- `docs/games/developing-games.md` — **新游戏开发指南**（含单人 / 同时行动多人接入）
 - `docs/architecture/README.md` — BGX 架构全貌（分层、接口、链路、数据模型）
 
 ## 账号
@@ -125,7 +125,7 @@ pnpm test         # 引擎单元测试（Vitest）
 pnpm build        # 构建三个包
 pnpm smoke        # 线上端到端冒烟（默认 https://thinktwice.top/bgx，可用 BGX_ORIGIN 覆盖）
 node apps/web/scripts/e2e-plane-bomb.mjs   # 炸飞机线上端到端
-node apps/web/scripts/e2e-yatzy.mjs        # 骰戏（Yatzy）/ 单人模式端到端（默认本地 8790）
+node apps/web/scripts/e2e-yatzy.mjs        # 骰戏（Yatzy）1–4 人同时行动端到端（默认本地 8790）
 ```
 
 服务端环境变量：

@@ -28,22 +28,22 @@ import { YATZY_CATEGORIES } from '@bgx/protocol/games/yatzy';
 registerGame(plugin);
 registerGame(reversiPlugin);
 
-describe('单人模式：Yatzy 接入框架', () => {
-  it('单人房可选公开或私密；公开房进大厅并可旁观，等待期不自动开局', () => {
+describe('Yatzy 1–4 人接入框架', () => {
+  it('房间可选公开或私密；公开房进大厅并可旁观，等待期不自动开局', () => {
     const host = createUser('单人玩家');
     const publicMatch = createMatch('yatzy', host, 'public', {});
 
-    expect(publicMatch.solo).toBe(true);
+    expect(publicMatch.solo).toBe(false);
     expect(publicMatch.visibility).toBe('public');
     expect(publicMatch.minPlayers).toBe(1);
-    expect(publicMatch.maxPlayers).toBe(1);
+    expect(publicMatch.maxPlayers).toBe(4);
     expect(publicMatch.playerCount).toBe(1);
     expect(getMatchRow(publicMatch.id)!.status).toBe('waiting');
     expect(getSummary(publicMatch.id)!.visibility).toBe('public');
     expect(listMatches('all').some((match) => match.id === publicMatch.id)).toBe(true);
 
     const hostView = buildView(publicMatch.id, host.id);
-    expect(hostView.solo).toBe(true);
+    expect(hostView.solo).toBe(false);
     expect(hostView.game).toBeNull();
     expect(hostView.you).toEqual({ userId: host.id, seat: 0, spectator: false });
 
@@ -60,24 +60,25 @@ describe('单人模式：Yatzy 接入框架', () => {
     expect(listMatches('all').some((match) => match.id === privateMatch.id)).toBe(false);
   });
 
-  it('房主开始后进入 active，单人没有认输，回合属于 0 号座', () => {
+  it('一人开局后仍是同时行动，没有当前座位，也没有认输', () => {
     const host = createUser('单人玩家');
     const summary = createMatch('yatzy', host, 'public', {});
     startMatch(summary.id, host);
 
     const view = buildView(summary.id, host.id);
     expect(view.status).toBe('active');
-    expect(view.solo).toBe(true);
-    expect(view.currentSeat).toBe(0);
+    expect(view.solo).toBe(false);
+    expect(view.currentSeat).toBeNull();
     expect(view.canResign).toBe(false);
     expect(view.game).not.toBeNull();
     if (!view.game || view.game.finished) throw new Error('expected an active Yatzy view');
     expect(view.game.round).toBe(1);
-    expect(view.game.dice).toHaveLength(5);
-    expect(view.game.total).toBe(0);
+    expect(view.game.players).toHaveLength(1);
+    expect(view.game.players[0].dice).toHaveLength(5);
+    expect(view.game.players[0].total).toBe(0);
   });
 
-  it('填满十五格后结束，个人主页记为单人而非胜负', () => {
+  it('一个人填满十五格后，个人主页仍记为单人而非胜负', () => {
     const host = createUser('单人玩家');
     const summary = createMatch('yatzy', host, 'public', {});
     startMatch(summary.id, host);
@@ -94,6 +95,7 @@ describe('单人模式：Yatzy 接入框架', () => {
     expect(view.status).toBe('finished');
     expect(view.winner).toBeNull();
     expect(view.game?.finished).toBe(true);
+    expect(view.game?.players[0].finished).toBe(true);
 
     const profile = getPlayerProfile(host.id, host.id);
     const match = profile.matches.find((item) => item.matchId === summary.id)!;
@@ -113,9 +115,38 @@ describe('单人模式：Yatzy 接入框架', () => {
     const next = getSummary(nextId)!;
     expect(next.status).toBe('waiting');
     expect(next.visibility).toBe('public');
-    expect(next.solo).toBe(true);
+    expect(next.solo).toBe(false);
     expect(next.playerCount).toBe(1);
     expect(buildView(nextId, host.id).game).toBeNull();
+  });
+
+  it('两个人可以同时填分；先填的人等待，下一轮一起重置', () => {
+    const host = createUser('房主甲');
+    const guest = createUser('玩家乙');
+    const summary = createMatch('yatzy', host, 'public', {});
+    joinMatch(summary.id, guest);
+    startMatch(summary.id, host);
+
+    const started = buildView(summary.id, host.id);
+    expect(started.status).toBe('active');
+    expect(started.game?.players).toHaveLength(2);
+    expect(started.currentSeat).toBeNull();
+
+    applyAction(summary.id, host, { type: 'score', category: 'chance' }, 'multi-0');
+    const waiting = buildView(summary.id, guest.id);
+    expect(waiting.game?.round).toBe(1);
+    expect(waiting.game?.players[0].waiting).toBe(true);
+    expect(waiting.game?.players[1].waiting).toBe(false);
+    expect(waiting.game?.players[0].dice).toEqual([]);
+
+    applyAction(summary.id, guest, { type: 'score', category: 'chance' }, 'multi-1');
+    const next = buildView(summary.id, host.id);
+    expect(next.game?.round).toBe(2);
+    expect(next.game?.players.every((player) => !player.waiting)).toBe(true);
+    expect(next.game?.players[0].dice).toHaveLength(5);
+    expect(next.game?.players[1].dice).toHaveLength(5);
+
+    abortMatch(summary.id, host);
   });
 });
 

@@ -1,4 +1,3 @@
-import { isSoloGame } from '@bgx/protocol';
 import type { PlayerProfile, ProfileMatch, ProfileResult, Visibility } from '@bgx/protocol';
 import { db } from './db.js';
 import { AppError } from './errors.js';
@@ -52,13 +51,6 @@ function winnerOf(row: ProfileMatchRow): number | null {
   }
 }
 
-function isSoloMatch(gameId: string): boolean {
-  try {
-    return isSoloGame(getGame(gameId).meta);
-  } catch {
-    return false;
-  }
-}
 
 function seatsOf(matchId: string): SeatNameRow[] {
   return db
@@ -127,7 +119,9 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
         .join('、') || null;
 
     const winner = winnerOf(row);
-    const solo = isSoloMatch(row.game_id);
+    // 单人语义按实际入座人数判断，而不是按游戏元信息：骰戏支持 1–4 人，
+    // 一个人开局时仍应记成「单人」，2–4 人则正常记胜负平。
+    const solo = players.length === 1;
     let result: ProfileResult;
     if (row.status === 'waiting') result = 'waiting';
     else if (row.status === 'active') result = 'playing';

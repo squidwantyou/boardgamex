@@ -388,11 +388,26 @@ setup(playerCount, options, rng) {
 2. 单人房**和其他房间一样可选公开/私密**：`createMatch` 尊重请求的 `visibility`；公开单人房进入大厅、任何人可旁观，私密单人房只凭邀请链接。不要假定单人局一定私密。
 3. `MatchView` / `MatchSummary` 会带 `solo: true`。前端可用它把「还差 N 人」改成单人文案，但不能一概隐藏邀请/聊天：公开单人房应保留邀请链接、观战和聊天；私密单人房才隐藏聊天。后端 `minPlayers`/`maxPlayers` 仍然是 1。
 4. 单人游戏通常没有对手：`winner(state)` 返回 `null`，`resignable()` 返回 `false`。玩家主页会把已结束的单人局记为 `result: 'solo'`，计入 `stats.solo`，不计胜负平；`opponentName` 为 `null`。
-5. 同时行动/没有固定回合的游戏，`turn` 可以返回 `null`；单人骰戏（Yatzy）未结束时返回 `0`。
+5. 同时行动/没有固定回合的游戏，`turn` 可以返回 `null`；1–4 人同时行动的骰戏（Yatzy）恒返回 `null`，前端用自己的 `waiting/finished` 判断能否操作。
 6. `rematch` 会复制原来的座位到新的等待房，并沿用原房间的 `visibility`；**发起重开的玩家成为新房主**，因此任何玩家点「再来一局」后都能开始，不会卡在等待页；单人重开仍是一人房。
 7. 单人终局可以只在前端生成分享图（例如 Canvas 下载 PNG），不要把截图/导出做成服务端接口；分数已经在 `view` 里，前端足够。
 
 参考实现：`packages/protocol/src/games/yatzy.ts`、`apps/server/src/games/yatzy/`、`apps/web/src/games/yatzy/`；框架回归测试在 `apps/server/src/solo.test.ts`。
+
+### 3.8 多人同时行动（1–4 人）
+
+骰戏（Yatzy）在 2026-12 从 1/1 人扩展为 1–4 人同时行动；这是「同一轮所有人各行动一次，然后统一推进」的参考实现。
+
+1. catalog 写 `minPlayers: 1, maxPlayers: 4`。框架按普通多人房处理（`isSoloGame` 为 false，`MatchView.solo` 为 false）；1 人也能开局，但不再使用单人文案。
+2. 状态按玩家存：`players: Array<{ dice, held, rollsUsed, scores, diceByCategory }>`，另存共享的 `round` / `finished`。不要把骰子放在顶层。
+3. `reduce(state, seat, action)` 只改当前座位；动作事件带 `seat`，方便前端实况显示「谁做了什么」。`turn` 返回 `null`。
+4. **回合屏障**：每个玩家本轮最多填一格；先填完的玩家后续动作返回 `waiting_for_others`，`view` 里 `waiting=true`、`dice=[]`。只有所有玩家 `filledCount >= round` 时才 `round+1` 并重置骰子；重置时**必须保留 `scores` 与 `diceByCategory`**，否则会丢分。
+5. 终局：所有人填满 15 格；`winner` 返回唯一最高分座位，同分返回 `null`；`rankings` 同分并列同名次。玩家主页按实际入座人数判定：1 人记 `solo`，2–4 人记胜负平。
+6. 旧单人存档用 `normalize()` 迁移成 `players:[旧状态]`；旧局没有逐格骰面时补 `{}`，`view` 返回 `null`。
+7. 前端用玩家标签页渲染 `view.players`，默认选中 `mySeat`；只有自己的标签页可发动作。`GamePanelProps.events` 是框架新增的可选事件流（`MatchPage` 把 update 的 `events` 传入），可用于「实况」div；注意 React StrictMode 下 socket effect 重挂载可能重复注册 handler，按 `view.seq` 去重。
+8. 分享图/战绩图仍只在前端生成，按当前选中玩家导出；多玩家文件名带 `p{seat+1}`。
+
+参考实现：`packages/protocol/src/games/yatzy.ts`、`apps/server/src/games/yatzy/engine.ts`、`apps/web/src/games/yatzy/index.tsx`、`apps/web/src/games/yatzy/resultImage.ts`、`apps/web/scripts/e2e-yatzy.mjs`。
 
 ---
 
@@ -485,6 +500,7 @@ interface GamePanelProps<V> {
   view: MatchView<V>;              // 服务端已按本人裁剪过的视图
   mySeat: number | null;           // null = 观战者
   disabled: boolean;               // socket 不在线时为 true
+  events?: GameEvent[];            // 本局公开事件流，可用于实况/操作记录
   onAction: (action: unknown) => void;  // 框架只负责发送，不解释动作
 }
 
@@ -664,6 +680,8 @@ bash scripts/deploy.sh
 - [ ] 单人游戏：`minPlayers/maxPlayers` 都为 1，等待页可开始，主页计为单人而非胜负
 - [ ] 单人游戏：公开房能进大厅并被旁观，私密房不进大厅；`rematch` 沿用原可见性
 - [ ] 单人游戏：终局分享图（如有）只在前端生成，不新增服务端接口
+- [ ] 1–4 人同时行动：每人独立骰子/计分表，先填者等待，所有人填完才进下一轮，重置不丢分
+- [ ] 1–4 人同时行动：标签页可切换只读查看，实况事件带 seat 且不重复
 - [ ] 线上检查大厅、对局、观战、rematch、页面 meta
 
 做到以上，框架不需要为这个游戏改动一行代码。

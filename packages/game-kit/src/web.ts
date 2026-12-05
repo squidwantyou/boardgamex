@@ -29,6 +29,8 @@ export interface GamePanelProps<V = unknown> {
   view: StartedMatchView<V>;
   mySeat: number | null;
   disabled: boolean;
+  /** 本局已经发生的公开事件；用于实况/操作记录，可为空 */
+  events?: GameEvent[];
   /** 游戏动作由插件自己构造，框架只负责发送 */
   onAction: (action: unknown) => void;
 }

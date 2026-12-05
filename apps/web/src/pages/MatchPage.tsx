@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Socket } from 'socket.io-client';
 import type {
   ChatMessage,
+  GameEvent,
   GameOptionValues,
   MatchSummary,
   MatchView,
@@ -31,6 +32,8 @@ export function MatchPage() {
   const [view, setView] = useState<MatchView | null>(null);
   const [summary, setSummary] = useState<MatchSummary | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [events, setEvents] = useState<GameEvent[]>([]);
+  const lastEventSeqRef = useRef(-1);
   /** 满屏对局里的聊天抽屉：局内聊天沿用框架的 Chat，只换一个宿主。 */
   const [chatMode, setChatMode] = useState<'closed' | 'half' | 'full'>('closed');
   const chatOpen = chatMode !== 'closed';
@@ -170,6 +173,8 @@ export function MatchPage() {
             return;
           }
           setView(msg.view);
+          setEvents([]);
+          lastEventSeqRef.current = msg.view.seq;
           setNotFound(false);
           setConn('online');
           setConnMessage('');
@@ -179,10 +184,14 @@ export function MatchPage() {
       activeSocket.on('update', (msg: ServerMessage) => {
         if (msg.t !== 'update') return;
         setView((prev) => (!prev || msg.view.seq >= prev.seq ? msg.view : prev));
-        const gameUi = getGameUi(msg.view.gameId);
-        for (const event of msg.events) {
-          const notice = gameUi?.eventMessage?.(event);
-          if (notice) show(notice.text, notice.tone ?? 'info');
+        if (msg.view.seq > lastEventSeqRef.current) {
+          lastEventSeqRef.current = msg.view.seq;
+          setEvents((prev) => [...prev, ...msg.events].slice(-40));
+          const gameUi = getGameUi(msg.view.gameId);
+          for (const event of msg.events) {
+            const notice = gameUi?.eventMessage?.(event);
+            if (notice) show(notice.text, notice.tone ?? 'info');
+          }
         }
         api
           .match(matchId)
@@ -672,6 +681,7 @@ export function MatchPage() {
                 view={startedView}
                 mySeat={view?.you.seat ?? null}
                 disabled={conn !== 'online'}
+                events={events}
                 onAction={sendGameAction}
               />
             ) : !view ? (

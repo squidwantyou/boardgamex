@@ -56,6 +56,244 @@
   color: var(--accent);
 }
 
+
+/* --------------------------- players / tabs ----------------------- */
+
+.yz-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-bottom: 0;
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+
+.yz-tab {
+  display: flex;
+  flex: 1 0 128px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 12px 9px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+}
+
+.yz-tab:hover {
+  color: var(--text);
+}
+
+.yz-tab.is-active {
+  border-color: var(--border);
+  background: var(--panel);
+  box-shadow: inset 0 2px 0 var(--accent);
+  color: var(--text);
+}
+
+.yz-tab-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  overflow: hidden;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.yz-tab-name em,
+.yz-player-name em {
+  flex: none;
+  padding: 1px 4px;
+  border: 1px solid color-mix(in oklab, var(--accent) 45%, var(--border));
+  border-radius: 3px;
+  color: var(--accent);
+  font-family: var(--sans);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.yz-tab-meta {
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.yz-tab.is-active .yz-tab-meta {
+  color: var(--accent);
+}
+
+/* --------------------------- board / live ------------------------ */
+
+.yz-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 236px;
+  gap: 20px;
+  align-items: start;
+}
+
+.yz-board {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.yz-board-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.yz-player-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.yz-player-sub {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.yz-state {
+  flex: none;
+  padding: 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.yz-state.is-waiting {
+  border-color: color-mix(in oklab, var(--accent) 40%, var(--border));
+  color: var(--accent);
+}
+
+.yz-idle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 150px;
+  padding: 22px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  text-align: center;
+}
+
+.yz-idle strong {
+  font-family: var(--serif);
+  font-size: 18px;
+}
+
+.yz-idle span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.yz-live {
+  position: sticky;
+  top: 86px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: calc(100vh - 112px);
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.yz-live-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.yz-live-count {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.yz-live-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.yz-live-list li {
+  position: relative;
+  padding-left: 11px;
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.yz-live-list li::before {
+  position: absolute;
+  top: 0.62em;
+  left: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  content: '';
+  opacity: 0.65;
+}
+
+.yz-live-empty {
+  margin: 0;
+  padding-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@media (max-width: 1000px) {
+  .yz-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .yz-live {
+    position: static;
+    max-height: none;
+  }
+}
+
 /* ------------------------------- dice ----------------------------- */
 
 .yz-dice-row {

@@ -3,12 +3,13 @@ import {
   YATZY_UPPER,
   type YatzyCategory,
   type YatzyGameView,
+  type YatzyPlayerView,
 } from '@bgx/protocol/games/yatzy';
 import type { StartedMatchView } from '../types';
 import { YATZY_LABELS } from './labels';
 
 /**
- * 把已结束的单人 Yatzy 画成一张 1080×1350 的 PNG。
+ * 把已结束的 Yatzy 玩家计分表画成一张 1080×1350 的 PNG。
  *
  * 全部在浏览器里完成：不请求接口、不上传分数，也不依赖服务端截图。
  * 画面用固定的纸色/墨色，不跟随站点主题，保证分享出去时读起来一致。
@@ -187,7 +188,7 @@ function drawSection(
   title: string,
   subtitle: string,
   categories: readonly YatzyCategory[],
-  game: YatzyGameView,
+  player: YatzyPlayerView,
   x: number,
   top: number,
   width: number,
@@ -211,13 +212,16 @@ function drawSection(
 
   let y = top + 24;
   for (const category of categories) {
-    drawScoreRow(ctx, x, y, width, category, game.scores[category], game.diceByCategory[category]);
+    drawScoreRow(ctx, x, y, width, category, player.scores[category], player.diceByCategory[category]);
     y += 60;
   }
   return y;
 }
 
-function render(view: StartedMatchView<YatzyGameView>): HTMLCanvasElement {
+function render(
+  view: StartedMatchView<YatzyGameView>,
+  player: YatzyPlayerView,
+): HTMLCanvasElement {
   const game = view.game;
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
@@ -242,7 +246,10 @@ function render(view: StartedMatchView<YatzyGameView>): HTMLCanvasElement {
   ctx.fillStyle = MUTED;
   ctx.fillText('YATZY · 快艇骰子 · 十五回合', MARGIN + 54, 107);
 
-  const playerName = view.players.find((player) => player.seat === 0)?.name ?? '玩家';
+  const playerName = view.players.find((entry) => entry.seat === player.seat)?.name ?? '玩家';
+  const rank = 1 + game.players.filter((entry) => entry.total > player.total).length;
+  const tied = game.players.some((entry) => entry.seat !== player.seat && entry.total === player.total);
+  const playerCount = game.players.length;
   setFont(ctx, 44, 700, 'serif');
   ctx.fillStyle = INK;
   ctx.save();
@@ -253,7 +260,13 @@ function render(view: StartedMatchView<YatzyGameView>): HTMLCanvasElement {
   const endedAt = view.endedAt ?? Date.now();
   setFont(ctx, 14, 500, 'sans');
   ctx.fillStyle = MUTED;
-  ctx.fillText(`${formatDate(endedAt)} · 房间 #${view.matchId}`, MARGIN, 222);
+  ctx.fillText(
+    `${formatDate(endedAt)} · 房间 #${view.matchId} · ${
+      playerCount > 1 ? `${tied ? '并列' : ''}第 ${rank} 名 / ${playerCount} 人` : '单人挑战'
+    }`,
+    MARGIN,
+    222,
+  );
 
   // 右上角总分。
   setFont(ctx, 13, 700, 'sans');
@@ -262,7 +275,7 @@ function render(view: StartedMatchView<YatzyGameView>): HTMLCanvasElement {
   ctx.fillText('总分', WIDTH - MARGIN, 107);
   setFont(ctx, 108, 700, 'serif');
   ctx.fillStyle = INK;
-  ctx.fillText(String(game.total), WIDTH - MARGIN, 200);
+  ctx.fillText(String(player.total), WIDTH - MARGIN, 200);
 
   ctx.strokeStyle = LINE;
   ctx.lineWidth = 1;
@@ -279,8 +292,8 @@ function render(view: StartedMatchView<YatzyGameView>): HTMLCanvasElement {
   const leftX = MARGIN;
   const rightX = 560;
   const columnWidth = 440;
-  const leftEnd = drawSection(ctx, '上区', '6 格 + 奖励', YATZY_UPPER, game, leftX, 305, columnWidth);
-  drawSection(ctx, '下区', '9 种组合', YATZY_LOWER, game, rightX, 305, columnWidth);
+  const leftEnd = drawSection(ctx, '上区', '6 格 + 奖励', YATZY_UPPER, player, leftX, 305, columnWidth);
+  drawSection(ctx, '下区', '9 种组合', YATZY_LOWER, player, rightX, 305, columnWidth);
 
   // 上区小计与奖励。
   const bonusTop = leftEnd + 24;
@@ -297,21 +310,21 @@ function render(view: StartedMatchView<YatzyGameView>): HTMLCanvasElement {
   ctx.fillText('上区小计', leftX + 16, bonusTop + 30);
   setFont(ctx, 24, 700, 'sans');
   ctx.fillStyle = INK;
-  ctx.fillText(`${game.upperSubtotal} / ${game.upperBonusTarget}`, leftX + 16, bonusTop + 64);
+  ctx.fillText(`${player.upperSubtotal} / ${player.upperBonusTarget}`, leftX + 16, bonusTop + 64);
 
   setFont(ctx, 14, 500, 'sans');
   ctx.fillStyle = MUTED;
   ctx.textAlign = 'right';
   ctx.fillText('上区奖励', leftX + columnWidth - 16, bonusTop + 30);
   setFont(ctx, 24, 700, 'sans');
-  ctx.fillStyle = game.upperBonus > 0 ? ACCENT : MUTED;
+  ctx.fillStyle = player.upperBonus > 0 ? ACCENT : MUTED;
   ctx.fillText(
-    game.upperBonus > 0 ? `+${game.upperBonus}` : '未达成',
+    player.upperBonus > 0 ? `+${player.upperBonus}` : '未达成',
     leftX + columnWidth - 16,
     bonusTop + 64,
   );
 
-  const lowerTotal = Math.max(0, game.total - game.upperSubtotal - game.upperBonus);
+  const lowerTotal = Math.max(0, player.total - player.upperSubtotal - player.upperBonus);
   const summaryY = Math.max(bonusTop + 140, 950);
 
   ctx.strokeStyle = LINE;
@@ -330,11 +343,11 @@ function render(view: StartedMatchView<YatzyGameView>): HTMLCanvasElement {
 
   setFont(ctx, 24, 700, 'sans');
   ctx.fillStyle = INK;
-  ctx.fillText(String(game.upperSubtotal), MARGIN, summaryY + 36);
-  ctx.fillText(`+${game.upperBonus}`, MARGIN + 150, summaryY + 36);
+  ctx.fillText(String(player.upperSubtotal), MARGIN, summaryY + 36);
+  ctx.fillText(`+${player.upperBonus}`, MARGIN + 150, summaryY + 36);
   ctx.fillText(String(lowerTotal), MARGIN + 300, summaryY + 36);
   ctx.fillStyle = ACCENT;
-  ctx.fillText(String(game.total), MARGIN + 450, summaryY + 36);
+  ctx.fillText(String(player.total), MARGIN + 450, summaryY + 36);
 
   setFont(ctx, 24, 500, 'serif');
   ctx.fillStyle = INK;
@@ -371,9 +384,13 @@ function download(canvas: HTMLCanvasElement, filename: string) {
   });
 }
 
-export async function saveResultImage(view: StartedMatchView<YatzyGameView>): Promise<void> {
+export async function saveResultImage(
+  view: StartedMatchView<YatzyGameView>,
+  player: YatzyPlayerView,
+): Promise<void> {
   if (!view.game.finished) throw new Error('对局还没结束');
-  const canvas = render(view);
+  const canvas = render(view, player);
   const date = formatDate(view.endedAt ?? Date.now()).replaceAll('.', '');
-  await download(canvas, `bgx-yatzy-${view.game.total}-${date}.png`);
+  const prefix = view.game.players.length > 1 ? `p${player.seat + 1}-` : '';
+  await download(canvas, `bgx-yatzy-${prefix}${player.total}-${date}.png`);
 }

@@ -4,14 +4,15 @@ import type { GameCatalog } from '../index.js';
 export const yatzyCatalog: GameCatalog = {
   id: 'yatzy',
   name: '骰戏',
-  tagline: '五颗骰子，十五个格子，一个人的十五回合',
+  tagline: '五颗骰子，十五个格子，一桌人同时开局',
   description:
-    '骰戏就是世界流行的快艇骰子（Yatzy，北美常称 Yahtzee）：每回合最多掷三次，留下想要的骰子，把点数填进十五个格子之一。上区凑满 63 分有奖励，十五回合后结算总分。',
+    '骰戏就是世界流行的快艇骰子（Yatzy，北美常称 Yahtzee）：一到四人同时进行，每人有自己的五颗骰子和十五个格子；每回合最多掷三次，把点数填进一个格子。上区凑满 63 分有奖励，十五回合后比总分。',
   minPlayers: 1,
-  maxPlayers: 1,
+  maxPlayers: 4,
   order: 20,
   rules: [
-    '骰戏就是世界流行的「快艇骰子」（Yatzy，北美常称 Yahtzee）：五颗骰子、十五个计分格，一个人也能开局。',
+    '骰戏就是世界流行的「快艇骰子」（Yatzy，北美常称 Yahtzee）：一到四人同时进行，每人有自己的五颗骰子和十五个计分格。',
+    '每一轮所有人同时行动：各自掷骰、保留、填一格；等所有人都填完这一轮，才一起进入下一轮。',
     '每回合最多掷三次：首掷之后可以重掷任意颗没有保留的骰子。',
     '点一下骰子保留它，再点一下放回；保留的骰子不会被重掷。',
     '每回合必须选一个还没用过的格子填分，可以填 0，填过就不能改。',
@@ -25,7 +26,7 @@ export const yatzyCatalog: GameCatalog = {
     '葫芦：严格三颗同点加一对，得五颗骰子总和；五同点不算葫芦。',
     '机会：五颗骰子点数总和。',
     'Yatzy：五颗同点，固定 50 分。',
-    '十五个格子填满后结算：上区 + 奖励 + 下区，总分越高越好。',
+    '十五个格子填满后结算：上区 + 奖励 + 下区；总分最高者获胜，同分并列。',
   ],
   options: [],
 };
@@ -80,8 +81,10 @@ export const YATZY_LOWER: readonly YatzyCategory[] = [
 export const YATZY_UPPER_BONUS_TARGET = 63;
 export const YATZY_UPPER_BONUS = 50;
 
-export interface YatzyGameView {
-  /** 当前五颗骰子，1–6 */
+export interface YatzyPlayerView {
+  /** 座位号，0 起 */
+  seat: number;
+  /** 当前五颗骰子；已填分等待下一轮或已结束时为空 */
   dice: number[];
   /** 与 dice 等长；true 表示这颗骰子已保留 */
   held: boolean[];
@@ -89,8 +92,6 @@ export interface YatzyGameView {
   rollsUsed: number;
   /** 还能重掷几次（0–2） */
   rollsLeft: number;
-  /** 当前回合，1–15；结束后固定为 15 */
-  round: number;
   /** 已填格子的分数；未填为 null */
   scores: Record<YatzyCategory, number | null>;
   /**
@@ -98,13 +99,25 @@ export interface YatzyGameView {
    * 战绩图用它还原每一格的骰形，而不是只展示最后一掷。
    */
   diceByCategory: Record<YatzyCategory, number[] | null>;
-  /** 以当前骰面立刻填该格能得的分；已填格为 null */
+  /** 以当前骰面立刻填该格能得的分；已填格、等待中或已结束为 null */
   potential: Record<YatzyCategory, number | null>;
   upperSubtotal: number;
   /** 已经拿到的上区奖励，0 或 50 */
   upperBonus: number;
   upperBonusTarget: number;
   total: number;
+  /** 这个人的十五格是否已经填满 */
+  finished: boolean;
+  /** 本轮已经填分，正在等其他玩家完成本轮 */
+  waiting: boolean;
+}
+
+export interface YatzyGameView {
+  /** 当前共享回合，1–15；结束后固定为 15 */
+  round: number;
+  maxRounds: number;
+  /** 按座位顺序排列的全部玩家；单人局长度为 1，多人局 2–4 */
+  players: YatzyPlayerView[];
   finished: boolean;
 }
 
