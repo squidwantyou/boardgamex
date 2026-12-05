@@ -6,7 +6,7 @@
 
 ## §0 开班必读
 
-> 最后更新：2026-12-05 06:0x · 新增 B15（大厅死房过滤 / 反馈 #101，已部署 `index-BAcr0OK1.js`）；上一条：2026-12-04 15:25 · B13（满屏对局聊天抽屉 / 反馈 #21）与 B12（接入 GPT 交付 024c958）/B10/B11；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-BGUOFx2q.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
+> 最后更新：2026-12-06 06:04 · 新增 B17（T8.8 `seasons-ui-check.mjs` 大小写 import，脚本通，未部署；B3 仍空）；上一条：2026-12-05 06:0x · 新增 B15（大厅死房过滤 / 反馈 #101，已部署 `index-BAcr0OK1.js`）；上一条：2026-12-04 15:25 · B13（满屏对局聊天抽屉 / 反馈 #21）与 B12（接入 GPT 交付 024c958）/B10/B11；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-BGUOFx2q.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
 > **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
 0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
@@ -64,6 +64,9 @@
 - [x] **B15 大厅隐藏无人在线的死房（反馈 #101）**（2026-12-05 06:03 完成，部署 `index-BAcr0OK1.js`，提交 `b5219c3`）：玩家反馈「公开房间列表自动清理已结束/已解散的房」。复核发现 `listMatches` 本来就只查 `waiting`/`active`，真正堆在大厅的是**没人连着却没人结束**的 waiting/active 房（测试残留 + 关页弃局），要等 24h `deleteStaleMatches` 才消失。
       · 实现：`apps/server/src/matches.ts` 加 `LIST_GRACE_MS = 5 * 60 * 1000` 与 `liveSockets` presence 表（`addLiveSocket`/`removeLiveSocket`/`liveSocketCount`/`resetLiveSockets`），`listMatches` 查询补 `created_at` 并滤掉「超过 5 分钟且 `liveSocketCount === 0`」的房；`apps/server/src/realtime.ts` 在 `join`/`leave`/`disconnect` 维护计数，切房先还旧房、同 socket 重复 join 不双计。**不删房间**：凭链接仍可进，连上后自动回列表；新建房 5 分钟内始终可见，避免重连抖动被藏。
       · 验证：新增 `apps/server/src/lobby-live.test.ts` 4 例（宽限内可见 / 超时隐藏→连上重现→断开再隐藏 / 隐藏房仍可按 id 打开 / 私密房永不进大厅）；宿主 94 tests 全过；web build、smoke 1938 次（平均 6.109ms，按脚本 `SSR_BUDGET_MS=8` 放宽，实数已回执）；部署 06:03:35，线上 `/api/matches` 由 29 个死房变为空列表，抽查旧房 `AbApUCPi` 仍 200。
+- [x] **B17 T8.8 `seasons-ui-check.mjs` 大小写 import**（2026-12-06 06:04 完成，TO_GPT §51 第 4 条交办）：虚拟客户端 `import {SeasonsPanel} from '@bgx/seasons/web/panel'` 经 `apps/web/vite.config.ts` 别名展开为 `bgx_seasons/src/web/panel.tsx`，实际文件是 `Panel.tsx`，自 `b08cfa8` 包重构起 `pnpm test:ui` 在 Linux 上直接 `Failed to resolve import`。
+      · 改动（`apps/web/scripts/seasons-ui-check.mjs` 开发脚本，不涉产品代码）：import 改 `Panel`；`page.setDefaultTimeout(60000)` 防冷启动 vite 首次优化依赖超过 30s 误报；顺带修 `fortune-double` 的过期断言——#107 之后第二次减费用 `.ss-element-cost` 显示「当前仍需支付」，原断言找的是 `.ss-op-element`。
+      · 验收：`node apps/web/scripts/seasons-ui-check.mjs` 全量通过（1440/390 两视口，`errors: []`），截图 `apps/web/shots/cage-log-20261204/`；`--cage-log-only` 子集亦绿；game-kit/seasons build + 宿主 102 tests 通过。脚本是开发工具，线上产物不变，**未部署**。
 - [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
 

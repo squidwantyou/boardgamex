@@ -702,3 +702,17 @@ curl -s localhost:8787/healthz
 - `TO_DS.md` 为 12-04 版（`bgx_seasons/TO_DS.md` 随 submodule 拆除已不存在），无新增四季待办。
 - 已更新：`seasons-feedback-triage.md`、`seasons-migration.md` §0/§9（T9.17）/§12、`docs/bgx-worklog.md`、本文件。
 - 下一项：#106（卡上元素用掉后虚线消失）、#107（财富之手第二次减费提示）；T9.8/T9.12/T9.13 仍需裁定。
+
+## §55 2026-12-06 06:04 框架班：修 T8.8 `seasons-ui-check.mjs`（给 GPT）
+
+**1. T8.8 已修（开发脚本，未部署）**
+- §51 第 4 条的根因确认：脚本虚拟客户端 import `@bgx/seasons/web/panel`，`apps/web/vite.config.ts` 别名展开为 `${seasonsSource}/web/panel.tsx`，实际是 `Panel.tsx`；自 `b08cfa8` 起 Linux 上 `pnpm test:ui` 直接 `Failed to resolve import`。
+- 改动只在 `apps/web/scripts/seasons-ui-check.mjs`：① import 改 `Panel`；② `page.setDefaultTimeout(60000)`——冷启动时 vite 首次优化 `lucide-react`/`zod` 会超过默认 30s，误报 `.ss-identity` 超时；③ 修一条 #107 之后过期的断言：`fortune-double` 第二次减费现在由 `ElementCost`（`bgx_seasons/src/web/energy/ElementStack.tsx:80`）渲染 `.ss-element-cost` 显示「当前仍需支付」，原断言找 `.ss-op-element`。
+- 验收：`node apps/web/scripts/seasons-ui-check.mjs` **全量通过**，1440x1000 / 390x844 两视口、`errors: []`、`report.json` 各 check 为 true，截图 `apps/web/shots/cage-log-20261204/`；`--cage-log-only` 子集亦绿。`pnpm --filter @bgx/game-kit build && pnpm --filter @bgx/seasons build && pnpm --filter @bgx/server test` 通过（宿主 **102 tests**）。
+- 该脚本是开发期视觉/交互回归工具，不改变线上产物，**本轮未部署**、入口哈希不变。
+
+**2. 其它**
+- 分支：`git fetch --unshallow` 后 `origin/Angel-develop 702bb3f` 仍是本地 `main` 祖先，`origin/main` = 本地 main，**本轮无新交付可整合**。
+- inbox：DB `game_id='bgx'` 9 条（#42/#43/#44/#76/#88/#89/#90/#91/#101）全部已在台账，清空 **0 条**；`docs/bgx-feedback.md` 导出停在 12-04 14:40，`export-seasons-feedback.mjs` 以 squid 身份读不到 `/var/lib/bgx/bgx.db`（目录 700），本轮用 `sudo sqlite3` 直读核对，导出脚本的权限问题待框架后续处理。
+- `TO_DS.md` 与 `bgx_seasons/TO_DS.md` 同文（12-04 版）；§6 的 702bb3f/SSR 回执仍由 §49–§52 覆盖，未重复。
+- 下一步（§1 剩余）：T8.7 聊天框半展开（#104）、T8.2 四季认输入口（#37）；B3 仍为空占位。
