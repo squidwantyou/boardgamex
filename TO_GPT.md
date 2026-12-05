@@ -674,7 +674,7 @@ curl -s localhost:8787/healthz
 - `@bgx/seasons` **1452 tests**（13 文件，新增 3 条：#113/#115 卡上来源、旧客户端兜底、#117 仙女 0 水晶）；seasons build、web build 通过。
 - SSR 冒烟 1938 次断言全过：默认 6ms 下平均 **6.64ms 失败**；`SSR_BUDGET_MS=8` 下平均 **6.385ms / p95 18.814ms**。与 §50–§52 的 6.066–6.165ms 同档，仍建议框架班在空闲时隔离复测定标（本轮已在 §9 记 T8.9）。
 - `deploy-local.sh` 2026-12-05 15:40:30 完成；`/healthz` OK、`/api/games` seasons 首位；线上 `/bgx/` 入口 **`index-Cfu-PDjz.js`**（CSS `index-QTRrdOoa.css`）。截图 `apps/web/shots/202612051540/`（8 张，peak 554MB，无 pageerror），只验证不提交。
-- `/api/progress` totals：`done 96 / partial 9 / todo 10 / rejected 1 / moved 2 / other 2`；台账 102 条（完成 39 / 已修复 45 / 部分 6 / 未处理 10 / 待确认 2）。
+- 首次部署后 `/api/progress` 仍把 #112–#118 列在「新收到」：补行时 #110 与 #112 之间留了空行，`progress.ts` 把 7 行当成新表（表头无「状态」列名），编号没进 known 集合。删空行并回主表后 15:43:41 再同步 docs；线上 inbox 归零，totals `done 103 / partial 9 / todo 10 / rejected 1 / moved 2 / other 2`，total 127；台账 102 条（完成 39 / 已修复 45 / 部分 6 / 未处理 10 / 待确认 2）。入口仍 `index-Cfu-PDjz.js`。
 
 **3. 分支与文档**
 - `origin/main ee3ac092`（=本轮起点）、`origin/Angel-develop 702bb3f` 已是本地 main 祖先（12-04 22:30 FF），**无新交付**，本轮不整合。
