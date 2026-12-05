@@ -83,3 +83,7 @@
 每一步都写进 `docs/bgx-worklog.md`（追加，不改历史）：时间、做了什么、为什么、结果、涉及提交。收工汇报给主人 ≤200 字。
 
 待复核（性能）：`pnpm --filter @bgx/web smoke` 的 SSR 预算自 2026-12-04 06:00 起持续超 6ms（6.3–6.8ms，p95 18ms），pre-T10 回测也 6.28ms，判定为宿主内存/负载而非回归。脚本已加 `SSR_BUDGET_MS` 逃生门（默认仍 6ms，只在宿主负载高时临时放宽并记录）。等内存宽裕（available > 2G）时重测基线；若仍超，再决定是否把预算调到 8ms 并写明理由。
+
+### B16 四季反馈批次 #77/#103/#104/#105/#111（2026-12-05 13:28 完成）
+- 载体：`bgx_seasons/src/server/engine.ts`（离场清标记、捣蛋魔骰偷取、换季逐座位结算）、`src/protocol/seasons.ts`（基础卡组）、`src/web/index.tsx` + `packages/game-kit/src/web.ts`（`recentLog`）、`apps/web/src/pages/MatchPage.tsx` + `Chat.tsx` + `styles/chat-drawer.css`（半展开）。
+- 教训：`forgetLeftPlayMarks` 覆盖「上一状态在场、本状态不在场」的 uid，别再泛化到所有不在场 uid（会误伤控制台造的测试 UID）；`markActivated` 的守卫同理只在真正离场时清理。
