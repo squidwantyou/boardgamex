@@ -134,9 +134,7 @@
 }
 
 .chat-drawer-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
+  position: static;
   z-index: 2;
   width: 26px;
   height: 26px;
@@ -151,6 +149,90 @@
   transition: color 0.2s ease, border-color 0.2s ease;
 }
 .chat-drawer-close:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* ── 半展开（反馈 #104，仅桌面端）─────────────────
+ * 常驻右下角，上半截是最新对局记录，下半截是最新发言与输入。
+ * 桌面端用半展开代替「要么全关、要么整屏抽屉」的二选一。 */
+.chat-drawer.is-half {
+  top: auto;
+  bottom: 72px;
+  right: 22px;
+  width: 340px;
+  height: 300px;
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.22);
+  transform: translateY(14px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+}
+.chat-drawer.is-half.is-open {
+  transform: translateY(0);
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.chat-drawer.is-half .chat-panel {
+  padding: 34px 14px 12px;
+}
+.chat-half-log {
+  margin: 0;
+  padding: 0 14px 10px;
+  list-style: none;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--serif);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.chat-half-log li {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+}
+.chat-half-log li:last-child {
+  color: var(--ink-soft);
+}
+.chat-panel.is-compact .chat-list {
+  margin-top: 8px;
+  min-height: 0;
+}
+.chat-panel.is-compact .chat-row {
+  gap: 8px;
+}
+.chat-panel.is-compact .chat-bubble {
+  padding: 6px 10px;
+}
+.chat-panel.is-compact .chat-text {
+  font-size: 13px;
+}
+.chat-drawer-bar {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.chat-drawer-expand {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.chat-drawer-expand:hover {
   color: var(--accent);
   border-color: var(--accent);
 }
@@ -183,6 +265,10 @@
   }
   .chat-drawer.is-open {
     transform: translateY(0);
+  }
+  /* 窄屏不提供半展开：JS 会把 half 升级为 full，这里再兜一层。 */
+  .chat-drawer.is-half {
+    display: none;
   }
   .chat-drawer .chat-panel {
     padding: 42px 16px 16px;

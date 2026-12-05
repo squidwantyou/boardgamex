@@ -48,4 +48,6 @@ export interface GameUiPlugin<V = unknown> {
   spectatorNote?(view: StartedMatchView<V>): string;
   /** 把引擎事件翻译成玩家可读的提示；返回 null 表示不提示。 */
   eventMessage?(event: GameEvent): { text: string; tone?: 'info' | 'error' | 'success' } | null;
+  /** 最近几条对局记录，供「半展开聊天」在桌面端显示最新 log（可选）。 */
+  recentLog?(view: StartedMatchView<V>, limit: number): { id: string; text: string }[];
 }

@@ -32,7 +32,8 @@ export function MatchPage() {
   const [summary, setSummary] = useState<MatchSummary | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   /** 满屏对局里的聊天抽屉：局内聊天沿用框架的 Chat，只换一个宿主。 */
-  const [chatOpen, setChatOpen] = useState(false);
+  const [chatMode, setChatMode] = useState<'closed' | 'half' | 'full'>('closed');
+  const chatOpen = chatMode !== 'closed';
   const [chatUnread, setChatUnread] = useState(0);
   const chatSeenRef = useRef(0);
   const [conn, setConn] = useState<ConnState>('connecting');
@@ -374,7 +375,8 @@ export function MatchPage() {
     return () => document.body.classList.remove('bgx-fullbleed');
   }, [fullBleed]);
 
-  // 抽屉收起时来了新消息 → 在按钮上记数；打开即清零。
+  // 抽屉收起时来了新消息 → 在按钮上记数；半展开/全展开可见即清零。
+  // 反馈 #104：桌面端提供「半展开」，常驻右下角，同时看最新记录与最新发言。
   useEffect(() => {
     const seen = chatSeenRef.current;
     chatSeenRef.current = messages.length;
@@ -386,10 +388,22 @@ export function MatchPage() {
     if (chatOpen) setChatUnread(0);
   }, [chatOpen]);
 
+  // 窄屏没有半展开：一旦窗口变窄就把半展开升级为全展开。
+  useEffect(() => {
+    if (chatMode !== 'half') return;
+    const mq = window.matchMedia('(min-width: 960px)');
+    const sync = () => {
+      if (!mq.matches) setChatMode('full');
+    };
+    mq.addEventListener('change', sync);
+    sync();
+    return () => mq.removeEventListener('change', sync);
+  }, [chatMode]);
+
   useEffect(() => {
     if (!chatOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setChatOpen(false);
+      if (e.key === 'Escape') setChatMode('closed');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -620,7 +634,7 @@ export function MatchPage() {
                 {hasUnsupportedOptions && (
                   <p className="option-warning" role="status">
                     扩展牌面和数据已加入，但部分扩展牌效果仍在开发。
-                    请取消勾选这些扩展包，只保留“官方卡组”后开始对局。
+                    请取消勾选这些扩展包，只保留“基础卡组”后开始对局。
                   </p>
                 )}
               </div>
@@ -785,7 +799,11 @@ export function MatchPage() {
             className={`chat-fab${chatOpen ? ' is-open' : ''}${chatUnread > 0 ? ' has-unread' : ''}`}
             aria-expanded={chatOpen}
             aria-controls="match-chat-drawer"
-            onClick={() => setChatOpen((open) => !open)}
+            onClick={() => setChatMode((mode) => {
+              if (mode !== 'closed') return 'closed';
+              const wide = window.matchMedia('(min-width: 960px)').matches;
+              return wide ? 'half' : 'full';
+            })}
           >
             <span className="chat-fab-icon" aria-hidden>
               ✉
@@ -800,23 +818,42 @@ export function MatchPage() {
 
           <aside
             id="match-chat-drawer"
-            className={`chat-drawer${chatOpen ? ' is-open' : ''}`}
+            className={`chat-drawer${chatMode !== 'closed' ? ' is-open' : ''}${chatMode === 'half' ? ' is-half' : ''}`}
             aria-hidden={!chatOpen}
             aria-label="对局聊天"
           >
-            <button
-              type="button"
-              className="chat-drawer-close"
-              aria-label="收起聊天"
-              onClick={() => setChatOpen(false)}
-            >
-              ×
-            </button>
+            <div className="chat-drawer-bar">
+              {chatMode === 'half' && (
+                <button
+                  type="button"
+                  className="chat-drawer-expand"
+                  onClick={() => setChatMode('full')}
+                >
+                  展开
+                </button>
+              )}
+              <button
+                type="button"
+                className="chat-drawer-close"
+                aria-label="收起聊天"
+                onClick={() => setChatMode('closed')}
+              >
+                ×
+              </button>
+            </div>
+            {chatMode === 'half' && startedView && (
+              <ol className="chat-half-log" aria-label="最新对局记录">
+                {(gameUi?.recentLog?.(startedView, 3) ?? []).map((entry) => (
+                  <li key={entry.id}>{entry.text}</li>
+                ))}
+              </ol>
+            )}
             <Chat
               messages={messages}
               meId={me?.id ?? null}
               onSend={sendChat}
               disabled={conn !== 'online'}
+              compact={chatMode === 'half'}
             />
           </aside>
         </>

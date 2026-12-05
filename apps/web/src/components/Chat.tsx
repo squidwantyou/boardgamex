@@ -8,9 +8,11 @@ interface ChatProps {
   meId: string | null;
   onSend: (text: string) => boolean;
   disabled?: boolean;
+  /** 半展开模式下隐藏标题栏、压缩气泡，只留消息流与输入。 */
+  compact?: boolean;
 }
 
-export function Chat({ messages, meId, onSend, disabled }: ChatProps) {
+export function Chat({ messages, meId, onSend, disabled, compact }: ChatProps) {
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState('');
@@ -34,10 +36,12 @@ export function Chat({ messages, meId, onSend, disabled }: ChatProps) {
   }
 
   return (
-    <section className="panel chat-panel" aria-label="房间聊天">
-      <div className="panel-head">
-        <h2>房间聊天</h2>
-      </div>
+    <section className={`panel chat-panel${compact ? ' is-compact' : ''}`} aria-label="房间聊天">
+      {!compact && (
+        <div className="panel-head">
+          <h2>房间聊天</h2>
+        </div>
+      )}
 
       <div className="chat-list" ref={listRef}>
         {messages.length === 0 && <p className="chat-empty">还没有人说话，打个招呼吧。</p>}

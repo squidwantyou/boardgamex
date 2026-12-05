@@ -335,7 +335,7 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
         : '';
       throw new AppError(
         'unsupported_card_pool',
-        `当前牌池包含尚未完成规则实现的扩展卡${example}。请取消勾选扩展包，只保留“官方卡组”后重试。`,
+        `当前牌池包含尚未完成规则实现的扩展卡${example}。请取消勾选扩展包，只保留“基础卡组”后重试。`,
         409,
       );
     }
