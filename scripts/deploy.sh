@@ -29,6 +29,20 @@ sudo rsync -a --delete --chmod=D755,F644 \
   --exclude 'apps/web/dist' \
   "$ROOT"/ "$APP_DIR"/
 
+# 四季物语在 2026-12 从仓内 submodule 改为外部 workspace 包（../bgx_seasons）。
+# 它不在 $ROOT 里，必须单独部署；包内的 node_modules 符号链接按开发机布局
+# 指向 ../boardgamex，因此把 $APP_DIR 再链成 /opt/bgx/boardgamex。
+SEASONS_DIR="${BGX_SEASONS_DIR:-$(cd "$ROOT/.." && pwd)/bgx_seasons}"
+if [ ! -d "$SEASONS_DIR" ]; then
+  echo "!! 找不到四季物语 workspace：$SEASONS_DIR" >&2
+  exit 1
+fi
+echo "==> 部署四季物语 workspace → $APP_DIR/../bgx_seasons"
+sudo mkdir -p "$APP_DIR/../bgx_seasons"
+sudo rsync -a --delete --chmod=D755,F644 --exclude '.git' \
+  "$SEASONS_DIR/" "$APP_DIR/../bgx_seasons/"
+sudo ln -sfn "$APP_DIR" "$APP_DIR/../boardgamex"
+
 echo "==> 准备 Node 运行时"
 if ! /usr/local/bin/node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 22 ? 0 : 1)' >/dev/null 2>&1; then
   sudo install -m 0755 "$(command -v node)" /usr/local/bin/node
