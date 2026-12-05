@@ -203,7 +203,7 @@ function view(value = state, seat = 0) {
 const client = `
 import React from 'react';
 import {createRoot} from 'react-dom/client';
-import {SeasonsPanel} from '@bgx/seasons/web/panel';
+import {SeasonsPanel} from '@bgx/seasons/web/Panel';
 import {useToast} from '/src/hooks/useToast.ts';
 import {Toast} from '/src/components/Toast.tsx';
 function App() {
@@ -271,6 +271,8 @@ const checks = [];
 try {
   for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844 }]) {
     const page = await browser.newPage({ viewport });
+    // 冷启动时 vite 首次优化依赖需要 30s+，默认 30s 会误报超时
+    page.setDefaultTimeout(60000);
     page.on('pageerror', (error) => { errors.push(error.message); console.error('Browser error:', error.message); });
     await page.goto('http://127.0.0.1:5190/bgx/__audit');
     await page.locator('.ss-identity').first().waitFor();
@@ -407,7 +409,7 @@ try {
     assert.equal(await page.locator('.ss-summon-reference').count(), 1);
     await page.getByRole('button', { name: '减免土', exact: true }).click();
     assert.match(await page.locator('.ss-summon-options').innerText(), /财富之手 2/);
-    assert.equal(await page.locator('.ss-summon-options .ss-op-element').count(), 1);
+    assert.equal(await page.locator('.ss-summon-options .ss-element-cost').count(), 1);
     await page.screenshot({ path: path.join(out, `fortune-double-${viewport.width}.png`), fullPage: true });
     await page.getByRole('button', { name: '减免土', exact: true }).click();
     await page.locator('.ss-opbar').getByRole('button', { name: '水之护符上的风元素 1', exact: true }).click();
