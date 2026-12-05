@@ -70,9 +70,16 @@ h1{margin:0;padding-top:0;font-family:var(--serif);font-weight:400;font-size:40p
 .lead{color:var(--muted);margin:14px 0 30px;font-size:13.5px;max-width:60em}
 .lead b{color:var(--ink);font-family:var(--serif);font-size:15px;font-weight:400;margin:0 1px}
 .nav{display:flex;gap:36px;flex-wrap:wrap;margin:0 0 26px;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.nav a{padding-bottom:4px;border-bottom:1px solid transparent;font-size:12px;letter-spacing:.14em;color:var(--ink-soft);transition:color .24s ease,border-color .24s ease}
-.nav a b{font-family:var(--serif);font-size:14px;color:var(--accent);margin-left:6px;font-weight:400}
-.nav a:hover{color:var(--ink);border-color:var(--ink)}
+.nav button{padding:0 0 5px;border:0;border-bottom:1px solid transparent;background:none;font-family:var(--serif);font-size:15px;letter-spacing:.06em;color:var(--muted);cursor:pointer;transition:color .24s ease,border-color .24s ease}
+.nav button b{font-family:var(--serif);font-size:12px;color:var(--accent);margin-left:7px;font-weight:400}
+.nav button:hover{color:var(--ink)}
+.nav button.on{color:var(--ink);border-color:var(--ink)}
+.kinds{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0}
+.kinds button{padding:4px 12px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--muted);font-size:11px;letter-spacing:.1em;cursor:pointer;transition:color .2s ease,border-color .2s ease,background .2s ease}
+.kinds button:hover{color:var(--ink);border-color:var(--ink)}
+.kinds button.on{color:var(--accent);border-color:var(--accent);background:var(--panel-2,rgba(168,69,58,.05))}
+.kinds button b{margin-left:5px;font-weight:400;opacity:.75}
+.group.hidden,.card.hidden{display:none}
 .card{margin:0 0 40px;padding-top:26px;border-top:1px solid var(--line)}
 .card:first-of-type{border-top:0}
 .card-head{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:flex-start;padding-bottom:16px}
@@ -146,7 +153,7 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
 .report-actions .primary{background:var(--ink);border:1px solid var(--ink);color:var(--paper)}
 .report-actions .primary:hover{background:var(--accent);border-color:var(--accent)}
 .report-actions .primary:disabled{opacity:.45;cursor:default}
-.tools{display:flex;gap:24px;flex-wrap:wrap;align-items:center;margin:0 0 8px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.tools{display:flex;gap:24px;flex-wrap:wrap;align-items:center;margin:20px 0 8px;padding-bottom:18px;border-bottom:1px solid var(--line)}
 .tools input{flex:1 1 240px;background:transparent;border:0;border-bottom:1px solid var(--line-strong);color:var(--ink);border-radius:0;padding:6px 0;font-size:13.5px;font-family:var(--sans);outline:none;transition:border-color .24s ease}
 .tools input::placeholder{color:var(--muted)}
 .tools input:focus{border-color:var(--accent)}
@@ -193,7 +200,8 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
   <p class="eyebrow">Development Progress</p>
   <h1>开发进度</h1>
   <p class="lead" id="lead">正在从后端读取两份 bug 台账…</p>
-  <nav class="nav" id="nav"></nav>
+  <nav class="nav" id="nav" aria-label="台账切换"></nav>
+  <div class="kinds" id="kinds" aria-label="按类别筛选"></div>
   <div class="tools">
     <input id="q" type="search" placeholder="搜索编号、摘要、类别…" autocomplete="off">
     <div class="filters" id="filters">
@@ -238,7 +246,7 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
   var base = location.pathname.replace(/progress\/?$/, '');
   var LABEL = { done: '完成 / 已修', partial: '部分完成', todo: '未处理', rejected: '已拒 / 搁置', moved: '转交', other: '其他' };
   var ORDER = ['done', 'partial', 'todo', 'rejected', 'moved', 'other'];
-  var state = { filter: 'all', query: '' };
+  var state = { filter: 'all', query: '', source: 'all', kind: 'all' };
 
   function esc(value) {
     return String(value == null ? '' : value)
@@ -254,7 +262,7 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
       ? '<details class="note"><summary>处理记录</summary><p>' + esc(r.note) + '</p></details>'
       : '';
     var text = ['#' + r.id, r.id, r.time, r.kind, r.summary, r.status.label].join(' ').toLowerCase();
-    return '<tr data-status="' + esc(r.status.key) + '" data-text="' + esc(text) + '">' +
+    return '<tr data-status="' + esc(r.status.key) + '" data-kind="' + esc(r.kind || '') + '" data-text="' + esc(text) + '">' +
       '<td class="c-id">' + esc(r.id) + '</td>' +
       (r.showTime ? '<td class="c-time">' + esc(r.time || '') + '</td>' : '') +
       (r.showKind ? '<td class="c-kind">' + esc(r.kind || '') + '</td>' : '') +
@@ -270,7 +278,7 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
     var body = g.rows.map(function (r) {
       return row({ id: r.id, time: r.time, kind: r.kind, summary: r.summary, status: r.status, note: r.note, showTime: showTime, showKind: showKind });
     }).join('');
-    return '<section class="group"><h3>' + esc(g.section) + ' <span class="count">' + g.rows.length + '</span></h3>' +
+    return '<section class="group" data-group="' + esc(g.section) + '"><h3>' + esc(g.section) + ' <span class="count">' + g.rows.length + '</span></h3>' +
       '<table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></section>';
   }
 
@@ -306,7 +314,7 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
     var groups = s.missing
       ? '<p class="loading">台账文件暂时读不到（' + esc(s.id) + '）。</p>'
       : s.groups.map(group).join('');
-    return '<section class="card" id="src-' + esc(s.id) + '">' +
+    return '<section class="card" id="src-' + esc(s.id) + '" data-source="' + esc(s.id) + '">' +
       '<header class="card-head"><div><h2>' + esc(s.title) + '</h2><p class="sub">' + esc(s.subtitle) + '</p></div>' +
       '<div class="head-right"><div class="stats">' + bars +
       '<span class="stat total"><b>' + s.total + '</b>合计</span></div>' +
@@ -315,13 +323,32 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
   }
 
   function apply() {
+    var cards = document.querySelectorAll('.card[data-source]');
+    for (var c = 0; c < cards.length; c++) {
+      cards[c].classList.toggle('hidden', !(state.source === 'all' || cards[c].getAttribute('data-source') === state.source));
+    }
     var rows = document.querySelectorAll('tr[data-status]');
     for (var i = 0; i < rows.length; i++) {
       var node = rows[i];
       var matchStatus = state.filter === 'all' || node.getAttribute('data-status') === state.filter;
       var matchText = !state.query || (node.getAttribute('data-text') || '').indexOf(state.query) >= 0;
-      node.classList.toggle('hidden', !(matchStatus && matchText));
+      var matchKind = state.kind === 'all' || node.getAttribute('data-kind') === state.kind;
+      node.classList.toggle('hidden', !(matchStatus && matchText && matchKind));
     }
+    var groups = document.querySelectorAll('.group');
+    for (var g = 0; g < groups.length; g++) {
+      var total = groups[g].querySelectorAll('tr[data-status]').length;
+      var shown = groups[g].querySelectorAll('tr[data-status]:not(.hidden)').length;
+      groups[g].classList.toggle('hidden', shown === 0 && total > 0);
+    }
+  }
+
+  function renderKinds(kinds) {
+    var html = '<button data-k="all" class="on">全部类别</button>';
+    kinds.forEach(function (kind) {
+      html += '<button data-k="' + esc(kind.name) + '">' + esc(kind.name) + '<b>' + kind.count + '</b></button>';
+    });
+    document.getElementById('kinds').innerHTML = html;
   }
 
   function render(data) {
@@ -330,9 +357,24 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
       '这是两份 bug 台账的公开视图，数据由 BGX 后端实时解析：<b>' + data.total + '</b> 条记录，完成 ' + t.done +
       ' · 部分 ' + t.partial + ' · 未处理 ' + t.todo + (t.rejected ? ' · 已拒/搁置 ' + t.rejected : '') +
       (data.inbox && data.inbox.total ? ' · <b>' + data.inbox.total + '</b> 条新反馈待整理' : '') + '。';
-    document.getElementById('nav').innerHTML = data.sources.map(function (s) {
-      return '<a href="#src-' + esc(s.id) + '">' + esc(s.title) + ' <b>' + s.total + '</b></a>';
-    }).join('');
+    document.getElementById('nav').innerHTML =
+      '<button data-s="all" class="on">全部台账<b>' + data.total + '</b></button>' +
+      data.sources.map(function (s) {
+        return '<button data-s="' + esc(s.id) + '">' + esc(s.title) + '<b>' + s.total + '</b></button>';
+      }).join('');
+    var counts = {};
+    data.sources.forEach(function (s) {
+      (s.groups || []).forEach(function (g) {
+        g.rows.forEach(function (r) {
+          var kind = (r.kind || '').trim();
+          if (!kind) return;
+          counts[kind] = (counts[kind] || 0) + 1;
+        });
+      });
+    });
+    var kinds = Object.keys(counts).map(function (name) { return { name: name, count: counts[name] }; });
+    kinds.sort(function (a, b) { return b.count - a.count; });
+    renderKinds(kinds);
     document.getElementById('sources').innerHTML = data.sources.map(sourceCard).join('');
     apply();
   }
@@ -348,6 +390,22 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
 
   document.getElementById('q').addEventListener('input', function (event) {
     state.query = String(event.target.value || '').trim().toLowerCase().replace(/^#/, '');
+    apply();
+  });
+  document.getElementById('nav').addEventListener('click', function (event) {
+    var button = event.target.closest('button[data-s]');
+    if (!button) return;
+    state.source = button.getAttribute('data-s');
+    var all = document.querySelectorAll('#nav button');
+    for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i] === button);
+    apply();
+  });
+  document.getElementById('kinds').addEventListener('click', function (event) {
+    var button = event.target.closest('button[data-k]');
+    if (!button) return;
+    state.kind = button.getAttribute('data-k');
+    var all = document.querySelectorAll('#kinds button');
+    for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i] === button);
     apply();
   });
   document.getElementById('filters').addEventListener('click', function (event) {

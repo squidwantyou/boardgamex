@@ -158,11 +158,13 @@
  * 桌面端用半展开代替「要么全关、要么整屏抽屉」的二选一。 */
 .chat-drawer.is-half {
   top: auto;
-  bottom: 72px;
-  right: 22px;
+  bottom: 0;
+  right: 0;
   width: 340px;
   height: 300px;
   border: 1px solid var(--border);
+  border-right: 0;
+  border-bottom: 0;
   box-shadow: 0 10px 34px rgb(0 0 0 / 0.22);
   transform: translateY(14px);
   opacity: 0;
@@ -176,26 +178,38 @@
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 .chat-drawer.is-half .chat-panel {
-  padding: 34px 14px 12px;
+  padding: 46px 14px 12px;
 }
-.chat-half-log {
-  margin: 0;
-  padding: 0 14px 10px;
-  list-style: none;
+
+.chat-drawer-bar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 34px;
+  padding: 0 8px 0 14px;
   border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--panel) 94%, var(--panel-2));
+  color: var(--muted);
   font-family: var(--serif);
   font-size: 12px;
-  line-height: 1.65;
-  color: var(--muted);
 }
-.chat-half-log li {
+
+.chat-drawer-bar.is-draggable {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.chat-bar-log {
+  flex: 1;
+  min-width: 0;
+  margin-right: 6px;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-}
-.chat-half-log li:last-child {
-  color: var(--ink-soft);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .chat-panel.is-compact .chat-list {
   margin-top: 8px;
@@ -209,15 +223,6 @@
 }
 .chat-panel.is-compact .chat-text {
   font-size: 13px;
-}
-.chat-drawer-bar {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  z-index: 2;
-  display: flex;
-  gap: 8px;
-  align-items: center;
 }
 .chat-drawer-expand {
   height: 24px;

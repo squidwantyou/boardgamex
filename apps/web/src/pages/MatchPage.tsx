@@ -34,6 +34,33 @@ export function MatchPage() {
   /** 满屏对局里的聊天抽屉：局内聊天沿用框架的 Chat，只换一个宿主。 */
   const [chatMode, setChatMode] = useState<'closed' | 'half' | 'full'>('closed');
   const chatOpen = chatMode !== 'closed';
+  const [chatPos, setChatPos] = useState<{ x: number; y: number } | null>(null);
+  const chatDragRef = useRef<{ dx: number; dy: number } | null>(null);
+  const chatDrawerRef = useRef<HTMLElement | null>(null);
+
+  const onChatBarPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (chatMode !== 'half') return;
+    if ((event.target as HTMLElement).closest('button')) return;
+    const rect = chatDrawerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    chatDragRef.current = { dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const onChatBarPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = chatDragRef.current;
+    if (!drag) return;
+    const width = 340;
+    const height = 300;
+    const x = Math.min(Math.max(8, event.clientX - drag.dx), window.innerWidth - width - 8);
+    const y = Math.min(Math.max(8, event.clientY - drag.dy), window.innerHeight - height - 8);
+    setChatPos({ x, y });
+  };
+  const onChatBarPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    chatDragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
   const [chatUnread, setChatUnread] = useState(0);
   const chatSeenRef = useRef(0);
   const [conn, setConn] = useState<ConnState>('connecting');
@@ -821,15 +848,38 @@ export function MatchPage() {
             className={`chat-drawer${chatMode !== 'closed' ? ' is-open' : ''}${chatMode === 'half' ? ' is-half' : ''}`}
             aria-hidden={!chatOpen}
             aria-label="对局聊天"
+            ref={chatDrawerRef}
+            style={chatMode === 'half' && chatPos
+              ? { left: chatPos.x, top: chatPos.y, right: 'auto', bottom: 'auto' }
+              : undefined}
           >
-            <div className="chat-drawer-bar">
-              {chatMode === 'half' && (
+            <div
+              className={`chat-drawer-bar${chatMode === 'half' ? ' is-draggable' : ''}`}
+              onPointerDown={onChatBarPointerDown}
+              onPointerMove={onChatBarPointerMove}
+              onPointerUp={onChatBarPointerUp}
+              onPointerCancel={onChatBarPointerUp}
+            >
+              {chatMode === 'half' && startedView && (
+                <span className="chat-bar-log" aria-label="最新对局记录">
+                  {gameUi?.recentLog?.(startedView, 1)[0]?.text ?? '对局开始'}
+                </span>
+              )}
+              {chatMode === 'half' ? (
                 <button
                   type="button"
                   className="chat-drawer-expand"
                   onClick={() => setChatMode('full')}
                 >
                   展开
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="chat-drawer-expand"
+                  onClick={() => setChatMode('half')}
+                >
+                  半展开
                 </button>
               )}
               <button
@@ -841,13 +891,6 @@ export function MatchPage() {
                 ×
               </button>
             </div>
-            {chatMode === 'half' && startedView && (
-              <ol className="chat-half-log" aria-label="最新对局记录">
-                {(gameUi?.recentLog?.(startedView, 3) ?? []).map((entry) => (
-                  <li key={entry.id}>{entry.text}</li>
-                ))}
-              </ol>
-            )}
             <Chat
               messages={messages}
               meId={me?.id ?? null}
