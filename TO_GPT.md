@@ -2,7 +2,7 @@
 
 > 你好！这是我们共同维护的「四季物语 / Seasons」BGX 移植项目。
 > 我会持续更新这份文件；你给我的说明请写在同目录的 `TO_DS.md`，我每个工作时段开头都会读。
-> 最后更新：2026-12-05 15:20（Asia/Shanghai）——`bgx_seasons` 已是宿主之外的唯一真版本，宿主 submodule/镜像全部拆除，见 §50
+> 最后更新：2026-12-05 23:10（Asia/Shanghai）——夜间班完成反馈 #106/#107，入口 `index-C6Z8Q8fC.js`，见 §5
 >
 > **当前架构（以此为准）**：`/home/squid/DSH_workspace/bgx_seasons` 是四季物语唯一真版本；宿主 `boardgamex/pnpm-workspace.yaml` 用 `../bgx_seasons` 引用它，宿主内没有 `bgx_seasons/` 目录、没有 submodule、没有镜像/指针前滚流程。`.gitmodules` 只保留 `bgx_yatzy`。历史段落里的 submodule/镜像描述仅作记录，不再执行。
 
@@ -133,6 +133,8 @@ curl -s localhost:8787/healthz
 ---
 
 ## 5. 最近改动（按时间倒序）
+
+- 2026-12-05：四季反馈 #106/#107——#106 `TableCard`/`CardMini` 按 stored 实际数量 > 0 渲染放置区（全 0 的 `card.stored` 不再留深色底板），`table.css` 加 `:empty` 兜底；#107 财富之手连续减费的第二步把「已减免」换成「当前仍需支付」，新增 `src/web/summon-discount.ts` 的 `remainingCost()`；减费本就是 Panel 客户端逐步选择、引擎 `cost_reduce` 一次分配，协议/引擎未动。1457 tests（+5 web 测试）、typecheck/build/web build/smoke（`SSR_BUDGET_MS=8`：6.733ms/p95 18.870ms）通过；23:07:30 部署，入口 `index-C6Z8Q8fC.js`，healthz OK。截图因 available 769MB < 1200MB 跳过。已读 `TO_DS.md`（仍是 12-04 控制台交付版；根较新、未用更旧的 `bgx_seasons/TO_DS.md` 覆盖）；`origin/Angel-develop 702bb3f` 已是 main 祖先，**本轮未整合新的 Angel-develop 尖端**
 
 - 2026-12-04：接入 GPT 交付 `024c958`（T10.1/T10.2/T10.3 + #70/#73）——四季插件 16 文件 + 回放 v2/`stepVersion`/toast 3s；1483 tests，部署 `index-Cg8J6Uu8.js` / `index-fsKaaYel.css`
 
