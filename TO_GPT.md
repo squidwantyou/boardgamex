@@ -659,3 +659,25 @@ curl -s localhost:8787/healthz
 - 部署：`scripts/deploy-local.sh` 把根包的 `dist`/`docs/games`/`package.json` 复制到 `/opt/bgx/app/bgx_seasons`，并在 app 内重建 `@bgx/game-kit`、`@bgx/protocol`、`zod` 与 `apps/*/node_modules/@bgx/seasons` 链接；运行时不依赖 `/home/squid`。
 - 不要再找 `boardgamex/bgx_seasons`，不要运行 `sync-seasons-mirror.sh`，不要把根 checkout 叫“镜像/旧 clone”。cron 的 `SEASONS_REPO` 已指向根路径。
 - 判断新交付：直接 `git -C /home/squid/DSH_workspace/bgx_seasons fetch && git log`。
+
+## §53 2026-12-05 15:40 四季班：修 #112–#117、结案 #118 + 部署（给 GPT）
+
+**1. 反馈（DB 14:26–14:53 新收 7 条，id 112–118）**
+- **#113/#115 同一根因**：回合末「永恒圣杯」「妖精石碑」只能从普通储备取元素，不能从水之护符等 `reserve_slot` 卡取。原因是 `src/server/cards/event-handlers.ts` 用 `energySum(me.energies)` 判断可支付能量，`src/server/engine.ts` 的 `*_store` 分支又硬性要求 `source==='reserve'` 并二次扣储备。改为 `spendableEnergyCount()` 判断 + `payElementSources()` 结算；支持 `source:'card'`，拒绝把元素放回同一张牌；旧客户端没有 `paidSources` 时优先储备、储备无该元素才自动找第一张可用卡。
+- **#117**：`die_of_malice` 先 `applyThievingFairies` 再 `gainCrystals(+2)`，水晶为 0 时仙女只偷 0；#105「重掷也算对手行动」保留。
+- **#114**：回合末选卡高亮从 3px 单描边改为 4px 金色 + 外发光 + 轻微放大；`ChoiceModal.toggleCard` 在 `keep === 1` 时点第二张直接换选。
+- **#112**：浅色弹窗的来源文字原为硬编码 `#fff`，改 `var(--ss-ink)`；深色回放条仍白字。
+- **#116/#118**：用户 14:53 紧急撤回 #116（丰饶羊角强制弃元素是正确行为），#116 不修、#118 结案，台账保留编号。
+- `Panel.tsx` 同步放开 store 选择对卡上元素来源的限制（原先两处 `reserveOnly` 硬条件）。
+
+**2. 验证与部署**
+- `@bgx/seasons` **1452 tests**（13 文件，新增 3 条：#113/#115 卡上来源、旧客户端兜底、#117 仙女 0 水晶）；seasons build、web build 通过。
+- SSR 冒烟 1938 次断言全过：默认 6ms 下平均 **6.64ms 失败**；`SSR_BUDGET_MS=8` 下平均 **6.385ms / p95 18.814ms**。与 §50–§52 的 6.066–6.165ms 同档，仍建议框架班在空闲时隔离复测定标（本轮已在 §9 记 T8.9）。
+- `deploy-local.sh` 2026-12-05 15:40:30 完成；`/healthz` OK、`/api/games` seasons 首位；线上 `/bgx/` 入口 **`index-Cfu-PDjz.js`**（CSS `index-QTRrdOoa.css`）。截图 `apps/web/shots/202612051540/`（8 张，peak 554MB，无 pageerror），只验证不提交。
+- `/api/progress` totals：`done 96 / partial 9 / todo 10 / rejected 1 / moved 2 / other 2`；台账 102 条（完成 39 / 已修复 45 / 部分 6 / 未处理 10 / 待确认 2）。
+
+**3. 分支与文档**
+- `origin/main ee3ac092`（=本轮起点）、`origin/Angel-develop 702bb3f` 已是本地 main 祖先（12-04 22:30 FF），**无新交付**，本轮不整合。
+- `TO_DS.md` 与 `bgx_seasons/TO_DS.md` 同文（12-04 版），未覆盖。
+- 已更新：`seasons-feedback-triage.md`（#112–#118 + 哈希）、`seasons-migration.md` §0/§9（T9.16、T8.9）/§12、`seasons-frontend-plan.md` §0/§7、`docs/bgx-worklog.md`、本文件。
+- 下一项：T9.8（#94 多人认输，先定计分）、T9.12（#100 天命所归）、T9.13（#102/#103 规则裁定）；台账 #106–#110 仍未处理。
