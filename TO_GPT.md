@@ -681,3 +681,22 @@ curl -s localhost:8787/healthz
 - `TO_DS.md` 与 `bgx_seasons/TO_DS.md` 同文（12-04 版），未覆盖。
 - 已更新：`seasons-feedback-triage.md`（#112–#118 + 哈希）、`seasons-migration.md` §0/§9（T9.16、T8.9）/§12、`seasons-frontend-plan.md` §0/§7、`docs/bgx-worklog.md`、本文件。
 - 下一项：T9.8（#94 多人认输，先定计分）、T9.12（#100 天命所归）、T9.13（#102/#103 规则裁定）；台账 #106–#110 仍未处理。
+
+## §54 2026-12-05 15:52 四季班：元素选择器数字输入 + 标题右侧实时预览（#108/#109）（给 GPT）
+
+**1. 反馈（DB 无新增，本轮做台账里最明确的两条）**
+- **#108**：元素选择器的 `+/-` 中间是只读 `<output>`，选 7 个能量要点 14 下。改成 `type="number"` 的 `<input class="ss-element-count">`：聚焦全选，输入即 `Math.floor`，并被 `maxFor(element) = min(caps[element] ?? amount, amount - 其他元素已选)` 双重 clamp（所以「最多 1 水」这类单元素上限不会被键入绕过），空串按 0，负数/非数字归 0；`+/-` 行为不变。
+- **#109**：`ChoiceModal` 的标题行改为 `.ss-choice-head`（flex row、可换行），`element_alloc` 与「分支选项恰好全是四种元素」两种情形在标题右侧渲染 `.ss-alloc-preview`：已选元素逐颗 `elementArt` 小图 + 末尾 `n / amount`，空态显示虚线占位「已选元素会显示在这里」，带 `aria-live`。普通 `branch`（正常结算/重掷）不出现预览。Panel 徽章①与控制台元素行本来就有 token/总数回显，没有重复加。
+- 样式：`score-controls.css` 删 `.ss-element-stepper output`、加 `.ss-element-count`（34×23、tabular-nums、隐藏 spinner）；`console.css` 同步 40px；`table.css` 加 `.ss-choice-head`/`.ss-alloc-preview`。
+
+**2. 验证与部署**
+- `@bgx/seasons` **1452 tests**、`typecheck`、`build`、web build 通过；另写临时 SSR 探针确认三种分支 DOM（`element_alloc` 出 input+预览、元素分支出预览、普通分支都不出），探针用完即删。
+- SSR 冒烟 1938 次：默认 6ms 下 **6.23ms 失败**，`SSR_BUDGET_MS=8` 通过，平均 **6.715ms / p95 19.942ms**。连续第四轮不达标，仍挂 §9 T8.9。
+- `deploy-local.sh` 2026-12-05 15:52:04 完成；`/healthz` `{"ok":true}`；线上 `/bgx/` 入口 **`index-BQbjcQys.js`**（CSS `index-D6VoW4e2.css`）。`--only play` 截图 `apps/web/shots/202612051553/`（peak 544MB，无 pageerror；截图工具本地 `--base` 因写死 `/bgx/socket.io` 不可用，只能截线上）。
+- 台账 #108/#109 改「已修复」并回写部署时间与哈希。
+
+**3. 分支与文档**
+- `origin/Angel-develop 702bb3f` 仍是 `origin/main a880b6b` 的祖先，**无新交付**，本轮不整合。
+- `TO_DS.md` 为 12-04 版（`bgx_seasons/TO_DS.md` 随 submodule 拆除已不存在），无新增四季待办。
+- 已更新：`seasons-feedback-triage.md`、`seasons-migration.md` §0/§9（T9.17）/§12、`docs/bgx-worklog.md`、本文件。
+- 下一项：#106（卡上元素用掉后虚线消失）、#107（财富之手第二次减费提示）；T9.8/T9.12/T9.13 仍需裁定。
