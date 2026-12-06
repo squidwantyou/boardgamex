@@ -46,7 +46,7 @@
 - ③`/bgx/api` 反代不压缩 → `onSend` 对 >1KB JSON gzip + Socket.IO `perMessageDeflate`：四季 view 55,210B→6,890B、`/api/progress` 50,086B→18,051B；部署 `index-BAGNTf2v.js`，启动日志 `backfilledWinners:1143`、`resumedBots:1`，seasons 1460 + server 106 tests 全过。
 - 未做（报告 §5）：四季 view 增量日志、前端单 chunk、大厅轮询改 socket、两套 `OptionRow` 合并。
 
-- 压缩开发日志：`docs/bgx-worklog.md` 85.6KB→12KB、`TO_GPT.md` 99KB→14KB、`docs/games/seasons-migration.md` §12 30KB→8KB、`docs/audit/` 五份 2026-12-02 接续报告 58KB→11KB；为什么：三个月 vibe coding 的流水把真正决策淹没，完整历史仍可从 git 取回；同时把 Fastify 每请求两行日志改为只记 4xx/5xx/慢请求（`LogController` + `onResponse`），大厅 3 秒轮询不再刷屏。
+- 压缩开发日志：`docs/bgx-worklog.md` 85.6KB→12KB、`TO_GPT.md` 99KB→14KB、`docs/games/seasons-migration.md` §12 30KB→8KB、`docs/audit/` 五份 2026-12-02 接续报告 58KB→11KB；为什么：三个月 vibe coding 的流水把真正决策淹没，完整历史仍可从 git 取回；同时把 Fastify 每请求两行日志改为只记 4xx/5xx/慢请求（`LogController` + `onResponse`），大厅 3 秒轮询不再刷屏。→ `ef48963`/`09b1ec8`，14:50:25 部署（入口 `index-BAGNTf2v.js` 不变）。
 
 ## 当前状态 / 未完成
 
