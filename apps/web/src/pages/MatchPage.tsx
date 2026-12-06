@@ -193,10 +193,6 @@ export function MatchPage() {
             if (notice) show(notice.text, notice.tone ?? 'info');
           }
         }
-        api
-          .match(matchId)
-          .then((res) => setSummary(res.match))
-          .catch(() => undefined);
       });
 
       activeSocket.on('chat', (msg: ServerMessage) => {

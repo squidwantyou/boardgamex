@@ -125,13 +125,15 @@ export function attachRealtime(io: Server): void {
 async function broadcastUpdate(io: Server, matchId: string, events: GameEvent[]): Promise<void> {
   try {
     const sockets = await io.in(roomOf(matchId)).fetchSockets();
+    if (!sockets.length) return;
+    // 一次读库 + 解析 state，再按 viewer seat 复用投影；不再为每个连接重复 buildView。
+    const views = matches.buildViews(
+      matchId,
+      sockets.map((socket) => socket.data.userId as string),
+    );
     for (const socket of sockets) {
-      try {
-        const view = matches.buildView(matchId, socket.data.userId as string);
-        socket.emit('update', { t: 'update', view, events });
-      } catch {
-        // 对局刚被删除或用户数据异常时忽略单个连接
-      }
+      const view = views.get(socket.data.userId as string);
+      if (view) socket.emit('update', { t: 'update', view, events });
     }
   } catch (err) {
     console.error('broadcast failed', err);

@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS matches (
   options TEXT NOT NULL DEFAULT '{}',
   seed TEXT NOT NULL DEFAULT '',
   aborted INTEGER NOT NULL DEFAULT 0,
+  winner_seat INTEGER,
+  winner_known INTEGER NOT NULL DEFAULT 0,
   state TEXT NOT NULL,
   version INTEGER NOT NULL DEFAULT 0,
   seq INTEGER NOT NULL DEFAULT 0,
@@ -135,6 +137,12 @@ if (!matchColumns.some((column) => column.name === 'seed')) {
 }
 if (!matchColumns.some((column) => column.name === 'aborted')) {
   db.exec('ALTER TABLE matches ADD COLUMN aborted INTEGER NOT NULL DEFAULT 0');
+}
+if (!matchColumns.some((column) => column.name === 'winner_seat')) {
+  db.exec('ALTER TABLE matches ADD COLUMN winner_seat INTEGER');
+}
+if (!matchColumns.some((column) => column.name === 'winner_known')) {
+  db.exec('ALTER TABLE matches ADD COLUMN winner_known INTEGER NOT NULL DEFAULT 0');
 }
 const actionColumns = db.prepare('PRAGMA table_info(match_actions)').all() as Array<{ name: string }>;
 if (!actionColumns.some((column) => column.name === 'payload')) {

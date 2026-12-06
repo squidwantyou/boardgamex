@@ -150,10 +150,6 @@ function countShots(marks: ShotMark[]): number {
   return marks.reduce<number>((n, mark) => n + (mark !== 0 ? 1 : 0), 0);
 }
 
-function isShotResult(mark: ShotMark): mark is 1 | 2 | 3 {
-  return mark !== 0;
-}
-
 function markFor(result: ShotResult): ShotMark {
   return result === 'miss' ? 1 : result === 'body' ? 2 : 3;
 }

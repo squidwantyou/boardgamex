@@ -79,13 +79,6 @@ export interface GamePlugin<
   readonly optionSchema: ZodType<O>;
   /** 选项缺省值；必须与 meta.options[].default 一致。 */
   readonly defaultOptions: O;
-  /**
-   * 可选：终局名次（4 人局等）。返回每个座位的 rank（1 为冠军）与可选 score。
-   * 框架会在状态变为 finished 时写入 match_rankings。
-   */
-  readonly rankings?: (
-    state: S,
-  ) => Array<{ seat: number; rank: number; score?: number }>;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

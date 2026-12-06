@@ -16,6 +16,8 @@ interface ProfileMatchRow {
   status: 'waiting' | 'active' | 'finished';
   visibility: Visibility;
   state: string;
+  winner_seat: number | null;
+  winner_known: number;
   seq: number;
   created_at: number;
   started_at: number | null;
@@ -42,6 +44,9 @@ function gameNameOf(gameId: string): string {
  */
 function winnerOf(row: ProfileMatchRow): number | null {
   if (row.status !== 'finished') return null;
+  // 新局在结束时已把 winner 落到列上；平局同样标记 known（seat=NULL），
+  // 只有本次迁移前的老数据/中止局才回退解析 state。
+  if (row.winner_known) return row.winner_seat === null ? null : Number(row.winner_seat);
   try {
     const engine = getGame(row.game_id);
     const state = JSON.parse(row.state) as unknown;
@@ -52,24 +57,37 @@ function winnerOf(row: ProfileMatchRow): number | null {
 }
 
 
-function seatsOf(matchId: string): SeatNameRow[] {
-  return db
-    .prepare(
-      `SELECT s.seat, s.user_id, COALESCE(u.name, s.name) AS name
-         FROM match_seats s
-         LEFT JOIN users u ON u.id = s.user_id
-        WHERE s.match_id = ?
-        ORDER BY s.seat ASC`,
-    )
-    .all(matchId)
-    .map((raw) => {
-      const row = raw as Record<string, unknown>;
-      return {
-        seat: Number(row.seat),
-        user_id: String(row.user_id),
-        name: String(row.name),
+const SEAT_CHUNK = 400;
+
+/** 一次查出主页所有对局的座位；避免原先「每局一条查询」的 N+1。 */
+function seatsFor(matchIds: readonly string[]): Map<string, SeatNameRow[]> {
+  const byMatch = new Map<string, SeatNameRow[]>();
+  for (let offset = 0; offset < matchIds.length; offset += SEAT_CHUNK) {
+    const chunk = matchIds.slice(offset, offset + SEAT_CHUNK);
+    if (!chunk.length) continue;
+    const placeholders = chunk.map(() => '?').join(',');
+    const rows = db
+      .prepare(
+        `SELECT s.match_id, s.seat, s.user_id, COALESCE(u.name, s.name) AS name
+           FROM match_seats s
+           LEFT JOIN users u ON u.id = s.user_id
+          WHERE s.match_id IN (${placeholders})
+          ORDER BY s.match_id, s.seat ASC`,
+      )
+      .all(...chunk) as Record<string, unknown>[];
+    for (const raw of rows) {
+      const matchId = String(raw.match_id);
+      const seat: SeatNameRow = {
+        seat: Number(raw.seat),
+        user_id: String(raw.user_id),
+        name: String(raw.name),
       };
-    });
+      const list = byMatch.get(matchId);
+      if (list) list.push(seat);
+      else byMatch.set(matchId, [seat]);
+    }
+  }
+  return byMatch;
 }
 
 /**
@@ -92,7 +110,9 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
 
   const rows = db
     .prepare(
-      `SELECT m.id, m.game_id, m.status, m.visibility, m.state, m.seq,
+      `SELECT m.id, m.game_id, m.status, m.visibility,
+              CASE WHEN m.winner_known = 0 AND m.status = 'finished' THEN m.state ELSE '' END AS state,
+              m.winner_seat, m.winner_known, m.seq,
               m.created_at, m.started_at, m.ended_at, s.seat AS my_seat
          FROM matches m
          JOIN match_seats s ON s.match_id = m.id
@@ -101,13 +121,15 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
     )
     .all(userId) as unknown as ProfileMatchRow[];
 
-  const matches: ProfileMatch[] = [];
-  for (const row of rows) {
-    // 私密房间的邀请链接就是准入凭证，主页不应把它公开出去。
-    const canSeePrivate = viewerId === userId || viewerSeats.has(row.id);
-    if (row.visibility === 'private' && !canSeePrivate) continue;
+  const visibleRows = rows.filter(
+    (row) => row.visibility !== 'private' || viewerId === userId || viewerSeats.has(row.id),
+  );
+  const seatsByMatch = seatsFor(visibleRows.map((row) => row.id));
 
-    const players = seatsOf(row.id).map((seat) => ({
+  const matches: ProfileMatch[] = [];
+  for (const row of visibleRows) {
+    // 私密房间的邀请链接就是准入凭证，主页不应把它公开出去；过滤已在上面完成。
+    const players = (seatsByMatch.get(row.id) ?? []).map((seat) => ({
       seat: seat.seat,
       userId: seat.user_id,
       name: seat.name,

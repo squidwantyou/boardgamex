@@ -28,6 +28,8 @@ export interface MatchRow {
   options: string;
   seed: string;
   aborted: number;
+  winner_seat: number | null;
+  winner_known: number;
   state: string;
   version: number;
   seq: number;
@@ -216,6 +218,8 @@ function toMatchRow(row: Record<string, unknown>): MatchRow {
     options: String(row.options ?? '{}'),
     seed: String(row.seed ?? ''),
     aborted: Number(row.aborted ?? 0),
+    winner_seat: row.winner_seat == null ? null : Number(row.winner_seat),
+    winner_known: Number(row.winner_known ?? 0),
     state: String(row.state),
     version: Number(row.version),
     seq: Number(row.seq),
@@ -497,7 +501,8 @@ export function abortMatch(matchId: string, user: UserRow): MatchSummary {
   tx(() => {
     db.prepare(
       `UPDATE matches
-          SET status = 'finished', aborted = 1, ended_at = ?, version = version + 1, seq = ?
+          SET status = 'finished', aborted = 1, winner_seat = NULL, winner_known = 0,
+              ended_at = ?, version = version + 1, seq = ?
         WHERE id = ?`,
     ).run(now, nextSeq, matchId);
     db.prepare(
@@ -628,12 +633,15 @@ export function applyAction(
     ).run(matchId, nextSeq, seat.seat, engine.actionType(parsed.data), JSON.stringify(events), now);
     db.prepare(
       `UPDATE matches
-          SET state = ?, version = version + 1, seq = ?, status = ?, aborted = 0, ended_at = ?
+          SET state = ?, version = version + 1, seq = ?, status = ?, aborted = 0,
+              winner_seat = ?, winner_known = ?, ended_at = ?
         WHERE id = ?`,
     ).run(
       JSON.stringify(result.state),
       nextSeq,
       status,
+      finished ? winner : null,
+      finished ? 1 : 0,
       finished ? now : null,
       matchId,
     );
@@ -656,27 +664,79 @@ export function applyAction(
   return { view: buildView(matchId, user.id), events };
 }
 
-export function buildView(matchId: string, userId: string): MatchView {
+interface MatchViewContext {
+  row: MatchRow;
+  engine: AnyGamePlugin;
+  seats: SeatRow[];
+  state: unknown;
+  active: boolean;
+  started: boolean;
+  players: Omit<PlayerInfo, 'isYou'>[];
+  options: GameOptionValues;
+  winner: number | null;
+  currentSeat: number | null;
+  /** 懒计算并缓存：同一局广播给多名旁观者时只投影一次。 */
+  games: Map<number | null, unknown>;
+  resignable: Map<number, boolean>;
+}
+
+/**
+ * 把「读库 + 解析 state + 算公共视图字段」集中一次。
+ * buildView 对单个用户调用时等价于旧实现；广播时同一份 context 可投影给多个连接。
+ */
+function loadViewContext(matchId: string): MatchViewContext {
   const row = getMatchRow(matchId);
   if (!row) throw new AppError('match_not_found', '房间不存在', 404);
 
   const engine = getGame(row.game_id);
-  const state = JSON.parse(row.state);
+  const state: unknown = JSON.parse(row.state);
   const seats = listSeats(matchId);
-  const mine = seats.find((s) => s.user_id === userId) ?? null;
-  const viewerSeat = mine ? mine.seat : null;
   const active = row.status === 'active';
   // 「已结束」不等于「开过局」：等待中的房间被房主解散时 state 还是空的，
   // 不能拿去喂 engine.view/winner，否则 buildView 抛错、广播被吞，旁观者永远停在旧状态。
   const started = active || (row.status === 'finished' && row.started_at !== null);
 
-  const players: PlayerInfo[] = seats.map((s) => ({
-    seat: s.seat,
-    userId: s.user_id,
-    name: s.name,
-    isYou: s.user_id === userId,
-    ...(isBotUserId(s.user_id) ? { bot: true } : {}),
-  }));
+  return {
+    row,
+    engine,
+    seats,
+    state,
+    active,
+    started,
+    players: seats.map((s) => ({
+      seat: s.seat,
+      userId: s.user_id,
+      name: s.name,
+      ...(isBotUserId(s.user_id) ? { bot: true } : {}),
+    })),
+    options: storedOptions(engine, row),
+    winner: started ? engine.winner(state) : null,
+    currentSeat: active ? engine.turn(state) : null,
+    games: new Map(),
+    resignable: new Map(),
+  };
+}
+
+function gameFor(ctx: MatchViewContext, seat: number | null): unknown {
+  if (!ctx.started) return null;
+  if (!ctx.games.has(seat)) ctx.games.set(seat, ctx.engine.view(ctx.state, seat, ctx.active));
+  return ctx.games.get(seat) ?? null;
+}
+
+function canResign(ctx: MatchViewContext, seat: number | null): boolean {
+  if (!ctx.active || seat === null) return false;
+  let value = ctx.resignable.get(seat);
+  if (value === undefined) {
+    value = ctx.engine.resignable(ctx.state, seat);
+    ctx.resignable.set(seat, value);
+  }
+  return value;
+}
+
+function viewFromContext(ctx: MatchViewContext, userId: string): MatchView {
+  const { row, engine } = ctx;
+  const mine = ctx.seats.find((s) => s.user_id === userId) ?? null;
+  const viewerSeat = mine ? mine.seat : null;
 
   return {
     matchId: row.id,
@@ -686,22 +746,43 @@ export function buildView(matchId: string, userId: string): MatchView {
     visibility: row.visibility,
     seq: row.seq,
     version: row.version,
-    players,
+    players: ctx.players.map((player) => ({ ...player, isYou: player.userId === userId })),
     hostId: row.host_id,
     minPlayers: engine.meta.minPlayers,
     maxPlayers: engine.meta.maxPlayers,
     solo: isSoloGame(engine.meta),
     you: { userId, seat: viewerSeat, spectator: viewerSeat === null },
-    currentSeat: active ? engine.turn(state) : null,
-    winner: started ? engine.winner(state) : null,
+    currentSeat: ctx.currentSeat,
+    winner: ctx.winner,
     aborted: row.aborted !== 0,
-    canResign: active && viewerSeat !== null && engine.resignable(state, viewerSeat),
+    canResign: canResign(ctx, viewerSeat),
     createdAt: row.created_at,
     startedAt: row.started_at,
     endedAt: row.ended_at,
-    options: storedOptions(engine, row),
-    game: started ? engine.view(state, viewerSeat, active) : null,
+    options: ctx.options,
+    game: gameFor(ctx, viewerSeat),
   };
+}
+
+export function buildView(matchId: string, userId: string): MatchView {
+  return viewFromContext(loadViewContext(matchId), userId);
+}
+
+/**
+ * 广播专用：一次读库/解析，按 viewer seat 复用投影。
+ * 单个用户投影失败时跳过该连接，不影响同一房间的其他连接。
+ */
+export function buildViews(matchId: string, userIds: readonly string[]): Map<string, MatchView> {
+  const views = new Map<string, MatchView>();
+  const ctx = loadViewContext(matchId);
+  for (const userId of new Set(userIds)) {
+    try {
+      views.set(userId, viewFromContext(ctx, userId));
+    } catch {
+      // 与旧 broadcastUpdate 的单连接容错一致
+    }
+  }
+  return views;
 }
 
 export function buildReplay(matchId: string, userId: string, step: number, seat: number): MatchReplay {
@@ -716,11 +797,19 @@ export function buildReplay(matchId: string, userId: string, step: number, seat:
     players: view.players.map((player) => ({ ...player, isYou: player.seat === seat })) } };
 }
 
-export function getSummary(matchId: string): MatchSummary | null {
-  const row = getMatchRow(matchId);
-  if (!row) return null;
+interface SummaryRow {
+  id: string;
+  game_id: string;
+  host_id: string;
+  status: MatchStatus;
+  visibility: Visibility;
+  created_at: number;
+  started_at: number | null;
+  ended_at: number | null;
+}
+
+function summaryOf(row: SummaryRow, seats: SeatRow[]): MatchSummary {
   const engine = getGame(row.game_id);
-  const seats = listSeats(matchId);
   return {
     id: row.id,
     gameId: row.game_id,
@@ -745,30 +834,98 @@ export function getSummary(matchId: string): MatchSummary | null {
   };
 }
 
+/** SQLite 的变量上限远高于 400；分块只是为了不依赖具体编译参数。 */
+const SEAT_CHUNK = 400;
+
+function seatsForMatches(matchIds: readonly string[]): Map<string, SeatRow[]> {
+  const byMatch = new Map<string, SeatRow[]>();
+  for (let offset = 0; offset < matchIds.length; offset += SEAT_CHUNK) {
+    const chunk = matchIds.slice(offset, offset + SEAT_CHUNK);
+    if (!chunk.length) continue;
+    const placeholders = chunk.map(() => '?').join(',');
+    const rows = db
+      .prepare(
+        `SELECT * FROM match_seats WHERE match_id IN (${placeholders}) ORDER BY match_id, seat ASC`,
+      )
+      .all(...chunk) as Record<string, unknown>[];
+    for (const raw of rows) {
+      const seat: SeatRow = {
+        match_id: String(raw.match_id),
+        seat: Number(raw.seat),
+        user_id: String(raw.user_id),
+        name: String(raw.name),
+        joined_at: Number(raw.joined_at),
+      };
+      const list = byMatch.get(seat.match_id);
+      if (list) list.push(seat);
+      else byMatch.set(seat.match_id, [seat]);
+    }
+  }
+  return byMatch;
+}
+
+export function getSummary(matchId: string): MatchSummary | null {
+  const row = getMatchRow(matchId);
+  if (!row) return null;
+  return summaryOf(row, listSeats(matchId));
+}
+
 export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[] {
   const rows = (
     status === 'all'
       ? db
           .prepare(
-            `SELECT id, created_at FROM matches
+            `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at
+               FROM matches
               WHERE visibility = 'public' AND status IN ('waiting', 'active')
               ORDER BY created_at DESC LIMIT 60`,
           )
           .all()
       : db
           .prepare(
-            `SELECT id, created_at FROM matches
+            `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at
+               FROM matches
               WHERE visibility = 'public' AND status = ?
               ORDER BY created_at DESC LIMIT 60`,
           )
           .all(status)
-  ) as { id: string; created_at: number }[];
+  ) as unknown as SummaryRow[];
   const now = Date.now();
-  return rows
+  const visible = rows.filter(
     // 已结束/已解散的房本来就不在查询里；这里再滤掉「人已走光」的 waiting/active 死房。
-    .filter((row) => now - Number(row.created_at) <= LIST_GRACE_MS || liveSocketCount(row.id) > 0)
-    .map((r) => getSummary(String(r.id)))
-    .filter((m): m is MatchSummary => m !== null);
+    (row) => now - Number(row.created_at) <= LIST_GRACE_MS || liveSocketCount(row.id) > 0,
+  );
+  // 一次查出全部座位，替代原先每间房一次 listSeats（最多 60 次额外查询）。
+  const seats = seatsForMatches(visible.map((row) => row.id));
+  return visible.map((row) => summaryOf(row, seats.get(row.id) ?? []));
+}
+
+/**
+ * 老库补数据：把已结束对局的 winner 落到列上，主页就不必逐局 JSON.parse state。
+ * 平局也写 winner_known=1（winner_seat 留 NULL），避免每次读取都重新解析大 state。
+ */
+export function backfillWinners(): number {
+  const rows = db
+    .prepare(
+      `SELECT id, game_id, state FROM matches
+        WHERE status = 'finished' AND started_at IS NOT NULL AND winner_known = 0`,
+    )
+    .all() as Array<{ id: string; game_id: string; state: string }>;
+  if (!rows.length) return 0;
+  const update = db.prepare('UPDATE matches SET winner_seat = ?, winner_known = 1 WHERE id = ?');
+  let updated = 0;
+  tx(() => {
+    for (const row of rows) {
+      try {
+        const winner = getGame(row.game_id).winner(JSON.parse(row.state));
+        update.run(winner, row.id);
+        updated += 1;
+      } catch {
+        // 损坏/未知游戏的老局保持未标记，主页回退解析时同样会转成平局。
+      }
+    }
+  });
+  return updated;
 }
 
 export function rematch(matchId: string, user: UserRow): string {

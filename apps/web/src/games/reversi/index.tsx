@@ -1,4 +1,3 @@
-import type { MatchView } from '@bgx/protocol';
 import { reversiCatalog, type ReversiAction, type ReversiGameView } from '@bgx/protocol/games/reversi';
 import { Board } from './Board';
 import type { GamePanelProps, GameUiPlugin } from '../types';

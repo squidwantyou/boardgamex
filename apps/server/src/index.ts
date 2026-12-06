@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { gzipSync } from 'node:zlib';
 import cookie from '@fastify/cookie';
 import { Server } from 'socket.io';
 import { ZodError } from 'zod';
@@ -6,7 +7,7 @@ import { config } from './config.js';
 import { db, deleteExpiredSessions } from './db.js';
 import { registerDiscoveredGames } from './games/loader.js';
 import { registerHttp } from './http.js';
-import { deleteStaleMatches, resumeBotMatches } from './matches.js';
+import { backfillWinners, deleteStaleMatches, resumeBotMatches } from './matches.js';
 import { attachRealtime } from './realtime.js';
 import { AppError } from './errors.js';
 
@@ -18,6 +19,19 @@ const app = Fastify({
 });
 
 await app.register(cookie);
+
+// Apache 的 /bgx/api 反代不会自动压缩；大于 1KB 的 JSON 在进程内 gzip，
+// 一次 /api/progress（50KB）可降到约 7KB，且对客户端完全透明。
+app.addHook('onSend', async (request, reply, payload) => {
+  if (typeof payload !== 'string' || payload.length < 1024) return payload;
+  if (!String(reply.getHeader('content-type') ?? '').includes('application/json')) return payload;
+  const accept = request.headers['accept-encoding'];
+  if (typeof accept !== 'string' || !/\bgzip\b/.test(accept)) return payload;
+  reply.header('content-encoding', 'gzip');
+  reply.header('vary', 'Accept-Encoding');
+  return gzipSync(payload);
+});
+
 await registerHttp(app);
 
 app.setErrorHandler((err, request, reply) => {
@@ -37,6 +51,8 @@ const io = new Server(app.server, {
   path: '/socket.io',
   serveClient: false,
   maxHttpBufferSize: 256 * 1024,
+  // 四季一局 55KB 的 view 压缩后约 7KB；14 个连接时省下的带宽远大于压缩开销。
+  perMessageDeflate: { threshold: 2048 },
 });
 attachRealtime(io);
 
@@ -49,6 +65,8 @@ function cleanupStaleMatches(): void {
 }
 
 cleanupStaleMatches();
+const backfilledWinners = backfillWinners();
+if (backfilledWinners > 0) app.log.info({ backfilledWinners }, 'backfilled match winners');
 const resumedBots = resumeBotMatches();
 if (resumedBots > 0) app.log.info({ resumedBots }, 'resumed bot matches');
 setInterval(cleanupStaleMatches, 60 * 60 * 1000).unref();

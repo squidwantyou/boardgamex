@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 export const DEFAULT_PAGE_TITLE = 'BGX · 在线桌游';
-export const DEFAULT_PAGE_DESCRIPTION = 'BGX 在线桌游：黑白棋、炸飞机，多人在线对战。';
+export const DEFAULT_PAGE_DESCRIPTION = 'BGX 在线桌游：黑白棋、炸飞机、四季物语、骰戏，多人在线对战。';
 
 /**
  * 给当前页面设置 title / meta description；离开页面时恢复默认值。

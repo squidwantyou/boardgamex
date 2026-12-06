@@ -96,15 +96,6 @@ const STATUS_RULES: { key: ProgressStatusKey; words: string[] }[] = [
   { key: 'moved', words: ['转四季班', '转 GPT', '转框架班'] },
 ];
 
-const STATUS_LABEL: Record<ProgressStatusKey, string> = {
-  done: '完成 / 已修',
-  partial: '部分完成',
-  todo: '未处理',
-  rejected: '已拒 / 搁置',
-  moved: '转交',
-  other: '其他',
-};
-
 function splitRow(line: string): string[] {
   const body = line.trim().replace(/^\|/, '').replace(/\|$/, '');
   return body.split(/(?<!\\)\|/).map((cell) => cell.trim().replace(/\\\|/g, '|'));

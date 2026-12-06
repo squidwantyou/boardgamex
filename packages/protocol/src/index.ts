@@ -115,7 +115,7 @@ export interface MatchView<V = GameView> {
   hostId: string;
   minPlayers: number;
   maxPlayers: number;
-  /** 单人游戏：创建即锁定为房主一人（服务端也会强制私密） */
+  /** 单人游戏：创建时默认只有房主一个座位（房间仍可公开/私密、可旁观） */
   solo: boolean;
   /** 本局选中的开局选项值 */
   options: GameOptionValues;
