@@ -25,7 +25,7 @@
 | `packages/game-kit/` | 游戏插件契约与共用件：`server`（引擎/插件接口）、`web`（UI 插件接口）、`random`、`use-dialog`、`api`（HTTP 客户端）、`feedback`（反馈弹窗） | 框架 |
 | `scripts/` | 部署、备份、反馈导出、资产校验、截图等运维脚本 | 框架 |
 | `docs/` | 全部文档 | 按子目录分 |
-| `TO_GPT.md` / `TO_DS.md` | 与远端协作者（GPT）的通信板 | 共用，追加 |
+| `TO_GPT.md` / `TO_DS.md` | 与远端协作者（GPT）的通信板 | 共用；TO_GPT 定期压缩，TO_DS 追加 |
 | `../bgx_seasons/` | **四季物语的唯一真版本**（`@bgx/seasons`，源码 + 素材 + 文档 + 测试）；宿主以外部 workspace 包 `../bgx_seasons` 消费，通过 `@bgx/seasons/{server,web,protocol}` 解析。宿主内不再有 `bgx_seasons/` 目录或 submodule | 季节 |
 | `pnpm-workspace.yaml`、根 `package.json` | 工作区与命令入口 | 框架 |
 
@@ -108,7 +108,7 @@
 | `architecture/README.md` | 架构全貌（分层/API/socket/数据模型/链路/部署） | 框架 |
 | `architecture/FILE-MAP.md` | 本文件：文件地图 + 改动边界 | 框架 |
 | `bgx-framework-plan.md` | 框架班计划（B 系列待办） | 框架 |
-| `bgx-worklog.md` | **append-only 工作日志**，所有班次都写 | 共用 |
+| `bgx-worklog.md` | 工作日志：按日期追加，定期压缩成「决策/结果/提交」；完整历史在 git | 共用 |
 | `bgx-feedback.md` | 框架级玩家反馈（`gameId=bgx`，cron 自动导出） | 框架 |
 | `bgx-feedback-triage.md` | 框架反馈的处理台账（唯一状态源，每班开工先读） | 框架 |
 | `games/developing-games.md` | 新增游戏的完整指南 | 框架 |
