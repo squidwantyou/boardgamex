@@ -12,10 +12,10 @@
 - 部署：`apps/web/dist/` → `/var/www/bgx/`；服务端 → `/opt/bgx/app/`（`bgx.service`，127.0.0.1:8787，`PUBLIC_BASE_PATH=/bgx`）；DB `/var/lib/bgx/bgx.db`。`scripts/deploy-local.sh` 另把根包 `dist`/`docs/games`/`package.json` 复制进 `/opt/bgx/app/bgx_seasons` 并重建 `@bgx/game-kit`/`@bgx/protocol`/`zod`/`seasons` 链接，**运行时不依赖 `/home/squid`**。
 - 不要再找 `boardgamex/bgx_seasons`，不要跑 `sync-seasons-mirror.sh`（已删），别叫它「镜像/旧 clone」。
 
-## 2. 线上状态与游戏列表 `[校验 12-06 23:04]`
+## 2. 线上状态与游戏列表 `[校验 12-07 04:03]`
 
 - `https://thinktwice.top/bgx/`：Apache `bgx.conf`，`/bgx` 静态 + `/bgx/api` + `/bgx/socket.io` 反代。
-- 入口 **`index-BXI1wxhd.js`**（12-06 23:04 部署，四季班修 #123/#124/#133：结束回合不再写「晶化权结束」、月份日志去掉重复「季」、`.ss-inline-choice .ss-source-pool small` 修 #112 的白色文字）。上一版 `index-BAGNTf2v.js`（12-06 14:18，perf 重构 `c7f211a`：批量 view、winner 缓存、>1KB JSON gzip + socket `perMessageDeflate`；14 连接广播 15.7→1.6ms）。
+- 入口 **`index-qxE6ZlvW.js`**（12-07 04:03 部署，四季班修 #130：别人掷摸牌骰时自己手牌区抖动/移位）。上一版 `index-BXI1wxhd.js`（12-06 23:04，#123/#124/#133）；再上一版 `index-BAGNTf2v.js`（12-06 14:18，perf 重构 `c7f211a`：批量 view、winner 缓存、>1KB JSON gzip + socket `perMessageDeflate`；14 连接广播 15.7→1.6ms）。
 
 | id | 名称 | 说明 |
 | --- | --- | --- |
@@ -24,8 +24,8 @@
 | `plane-bomb` | 炸飞机 | |
 | `reversi` | 黑白棋 | |
 
-- 基线：`@bgx/seasons` **1467 tests**、`@bgx/server` **106 tests**、SSR 冒烟 **1938 次**（`SSR_BUDGET_MS=8`，本轮均 6.027ms / p95 18.065ms）。
-- 2026-12-06 23:00 班未整合 Angel-develop：`702bb3f` 是 main `0711ae2` 的祖先，`git diff main origin/Angel-develop` 反而删 PlayerIdentity/summon-plan，无新交付。
+- 基线：`@bgx/seasons` **1469 tests**、`@bgx/server` **106 tests**、SSR 冒烟 **1938 次**（`SSR_BUDGET_MS=8`，本轮均 5.741ms / p95 17.432ms）。
+- 2026-12-07 04:00 班未整合 Angel-develop：`702bb3f` 是 main `dfbb026` 的祖先（`merge-base --is-ancestor` 成功），无新交付；`TO_DS.md` 仍为 12-04 版，`bgx_seasons/TO_DS.md` 不存在。
 - 主机腾讯云 `152.136.253.223`，Ubuntu 24.04，3.7GB/4 核 + swap 2G；同机还跑 QQ bot、MariaDB、Apache、两条 DSH。`bgx.service` 设 `MemoryHigh=512M / MemoryMax=1G / MemorySwapMax=256M`；DB 每天 04:30 备份到 `/var/backups/bgx/`，留 14 天。
 - 页面：`/`（和纸新大厅，`/classic` 回退）、`/preview`、`/m/:id`、`/p/:id`、`/progress/`（读 `/api/progress`：两份台账 + 最近 7 天 inbox；`noindex`、不读库）。
 
@@ -73,10 +73,10 @@ curl -s localhost:8787/api/progress | head -c 300
 | #110 | 手牌/场上分区标注，未处理；#111 已修复 |
 | T8.10 / #129 | 聊天框默认半展开（T8.7 已完成的半展开模式之上改初始 `chatMode`），框架班 |
 | T8.11 / #134 | 等待房无「本局人数」选择，2 人进入即 1v1；`matches.ts:301` 证实房主点开始才 setup，未发现服务端自动开局，框架班确认交互 |
-| #130 / #131 | 他人掷摸牌骰时手牌区抖动/移位；多选卡牌间距/区分（四季班待做） |
+| #131 | 多选卡牌时加大间距/强化区分（四季班待做，与 #114 同区） |
 | 权限 | `export-seasons-feedback.mjs` 以 squid 跑读不到 `/var/lib/bgx/bgx.db`（目录 700），`docs/bgx-feedback.md` 停在 12-04；暂用 `sudo sqlite3` 直读 |
 
-**已完成，别再接手**：#123/#124/#133（2026-12-06 23:04）；T8.1/#21 局内聊天抽屉；T8.5/#77「官方卡组」→「基础卡组」；T8.7/#104 聊天半展开；T8.8 `seasons-ui-check.mjs` 大小写 import；T9.8/#94 多人局认输（3–4 人行动阶段可退出、其余继续）；T9.11/#99 晶化全选；#103（**离场清激活标记**，推翻 #72 的「离场不重置」；#102 台账仍待确认）。
+**已完成，别再接手**：#130（2026-12-07 04:03）；#123/#124/#133（2026-12-06 23:04）；T8.1/#21 局内聊天抽屉；T8.5/#77「官方卡组」→「基础卡组」；T8.7/#104 聊天半展开；T8.8 `seasons-ui-check.mjs` 大小写 import；T9.8/#94 多人局认输（3–4 人行动阶段可退出、其余继续）；T9.11/#99 晶化全选；#103（**离场清激活标记**，推翻 #72 的「离场不重置」；#102 台账仍待确认）。
 **待确认**：T8.2/#37 的 2 人认输入口已在 `apps/web/src/pages/MatchPage.tsx:704`，多人局由 #94 放开，但台账仍标「未处理」——先确认再关闭。
 **观察**：iOS < 16.4 Safari 白屏已修（`splitLogMessage` 去 lookbehind），待真机复核（台账 A4）。
 
@@ -93,7 +93,8 @@ curl -s localhost:8787/api/progress | head -c 300
 | 12-03 | 公开进度页 `/bgx/progress/`；整合 `1803e06`（回放接口+支付预检，1326 tests）；新大厅转正、旧厅留 `/classic`；#72 激活标记跟牌走；**台账回写成为硬性步骤** |
 | 12-04 | 搜索卡首轮只留两选项；接入 `024c958`（回放 v2 `stepVersion`，#70/#73，1483 tests）；`/leave` + `abortMatch` 放开 waiting + 离席/旁观；全站 `theme.css`；#21 聊天抽屉；**重构为包 `@bgx/seasons` + `game-kit`**；合并 `702bb3f` 控制台模式 |
 | 12-05 | **拆 submodule/gitlink**，workspace 改 `../bgx_seasons`（15:22）；#99 晶化全选；#101 死房过滤（presence + 5min 宽限）；#112–#118 卡上元素可支付；23:07 部署 `index-C6Z8Q8fC.js` |
-| 12-06 | #94 多人认输（1460 tests，04:06）；14:18 审查+热点重构 `c7f211a` 部署 `index-BAGNTf2v.js`（广播 9.8×、gzip） |
+| 12-06 | #94 多人认输（1460 tests，04:06）；14:18 审查+热点重构 `c7f211a` 部署 `index-BAGNTf2v.js`（广播 9.8×、gzip）；23:04 #123/#124/#133 → `index-BXI1wxhd.js` |
+| 12-07 | 04:03 #130 他人摸牌时手牌区抖动（`myDrawChoice` 门控 + 渲染回归测试，1469 tests）→ `index-qxE6ZlvW.js` |
 
 ## 7. 教训（仍有效）
 
@@ -123,6 +124,6 @@ curl -s localhost:8787/api/progress | head -c 300
 - submodule / 镜像快照 / 指针前滚 / `boardgamex/bgx_seasons` / `sync-seasons-mirror.sh` / `bgx_seasons/TO_DS.md`（拆 submodule 后已不存在）。
 - 「main 与 Angel-develop 分叉」：内容一致，缺的只是 git 血缘（用 `-s ours` 补记）。
 - 旧 50 卡 oracle（`oracle-seasons*.mjs`）基线：已停用。
-- 入口 `index-Cg8J6Uu8.js`、`index-C6Z8Q8fC.js`、`index-BAGNTf2v.js`：历史版本，当前 `index-BXI1wxhd.js`。
+- 入口 `index-Cg8J6Uu8.js`、`index-C6Z8Q8fC.js`、`index-BAGNTf2v.js`、`index-BXI1wxhd.js`：历史版本，当前 `index-qxE6ZlvW.js`。
 - 四季「只有 2 人局能认输」、卡池标签「官方卡组」：均已改（#94 / #77）。
 - 「SSR 6ms 不过 = 代码回归」：已证伪。

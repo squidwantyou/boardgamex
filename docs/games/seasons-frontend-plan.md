@@ -489,3 +489,11 @@
 - 修法：`bgx_seasons/src/web/table.css` 该行改 `margin: 0`，保留限宽；加注释引用 #98。
 - 验证：seasons 1442 tests、web build、smoke 1938 次（平均 6.165ms / p95 18.023ms，超默认 6ms 预算，按脚本注释放宽到 8ms 并回执）；线上 1920 首格 x=215、1280 不变；入口 `index-DO5-WWIm.js`（2026-12-04 23:06:32）。
 - 教训：限宽（`max-width`）与居中（`margin:auto`）是两件事；沿用 `ss-hand-track` 的居中写法前先确认该行是否以左对齐为基准。
+
+### 2026-12-07 04:03 · 反馈 #130 他人摸牌时手牌区抖动
+
+- 现象：别人掷摸牌骰时，自己的手牌整体移位/抖动。根因不在骰子动画，而在 `Panel.tsx` 手牌区：候选条 `.ss-draw-candidates` 在 `.ss-hand-track`（9 列 grid）里占 `grid-column: span 2`，却只按公开 `game.pendingChoice?.key === 'die_draw'` 渲染，没判断是否本人在选 → 别人摸牌时给自己插进一个空条，把手牌挤偏。
+- 修法：`Panel.tsx` 新增 `const myDrawChoice = isMyPendingChoice && game.pendingChoice?.key === 'die_draw'`，手牌标题与候选条都改由它门控；`isMyPendingChoice` 即 `pendingChoice.choosingSeat === mySeat`。
+- 回归：新增 `bgx_seasons/src/web/panel-hand.test.tsx`，用真实 `seasons.setup(2)` + 注入 `pendingChoice(choosingSeat)` 渲染 `SeasonsPanel`，断言「别人选 → 无 `ss-draw-candidates`」「自己选 → 有」；已反证旧代码会失败。
+- 验证：1469 tests、seasons 与 web build、SSR 1938 次（均 5.741ms / p95 17.432ms）；入口 `index-qxE6ZlvW.js`（2026-12-07 04:03:53）。未截图：内存 < 1200MB 且需双客户端对比。
+- 教训：凡是会改变 grid 占位的条件渲染，判断条件要跟「谁在看」绑定，不能只看公开状态字段。

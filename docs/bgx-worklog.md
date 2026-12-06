@@ -54,12 +54,20 @@
 - 23:04 验证/部署：`@bgx/seasons` 1467 tests（+1 回归）、seasons build、web build（入口 `index-BXI1wxhd.js`）、SSR 冒烟 1938 次（均 6.027ms / p95 18.065ms）；`deploy-local.sh` 23:04:31 完成、healthz OK；台账 123/124/133 已回写「已修复」+哈希。未截图：available 759MB < 1200MB。
 - 需框架班：#129 聊天默认半展开（T8.10）、#134 等待房人数选择（T8.11）。
 
+### 2026-12-07
+- 04:00 四季班：已读 `TO_DS.md`（仍 2026-12-04 版，`702bb3f` 控制台交付、要求 SSR 回执实数）、`FILE-MAP` §0/§7、架构 README §3.3/§4、`seasons-migration` §0/§9/§12、`TO_GPT` §0.1/§3.1/§4；结论：无新交付。`bgx_seasons/TO_DS.md` 已随 submodule 拆除不存在，TO_DS 只有宿主根一份（同文，无需 `cp`/`cmp`）。
+- 04:00 分支核查：`origin/main=dfbb026`（=本地 HEAD，clean）、`origin/Angel-develop=702bb3f`，后者是 main 祖先 → 无新交付，本轮不整合。
+- 04:00 inbox 清空 **0 条**：`feedback` 表 seasons 共 111 条，id 集合与 `seasons-feedback-triage.md` 完全一致。
+- 04:01 修 #130 他人掷摸牌骰时自己手牌区抖动/移位：`.ss-draw-candidates` 占 `grid-column: span 2` 却只按公开 `pendingChoice.key==='die_draw'` 渲染，别人摸牌时给自己插空条挤偏 9 列手牌；`Panel.tsx` 新增 `myDrawChoice = isMyPendingChoice && key==='die_draw'` 同时门控标题与候选条；新增 `src/web/panel-hand.test.tsx` 两例（已反证旧代码失败）。
+- 04:03 验证/部署：`@bgx/seasons` 1469 tests（+2）、web typecheck、seasons build、web build（入口 `index-qxE6ZlvW.js`）、SSR 冒烟 1938 次（均 5.741ms / p95 17.432ms）；`deploy-local.sh` 04:03:53 完成、healthz OK、线上入口哈希一致；台账 #130 已回写「已修复」+部署时间/哈希/根因。未截图：available 约 800MB < 1200MB，且该问题需双客户端前后对比，单机截图无判别力。
+- 下一班从 #131（多选卡间距）、#110（手牌/场上分区）起；#129/#134 仍待框架班 T8.10/T8.11。
+
 ## 当前状态 / 未完成
 
-- **站点**：4 个游戏（四季物语、炸飞机、黑白棋、骰戏），骰戏支持 1–4 人 + AI 对手；主页 `/` 为纸墨风新大厅，旧大厅在 `/classic`；`/bgx/progress/` 实时读 `/api/progress`。最新标志性入口：`index-BXI1wxhd.js`（12-06 23:04，反馈 #123/#124/#133），压缩前文档末版 `e8b25fc`。
+- **站点**：4 个游戏（四季物语、炸飞机、黑白棋、骰戏），骰戏支持 1–4 人 + AI 对手；主页 `/` 为纸墨风新大厅，旧大厅在 `/classic`；`/bgx/progress/` 实时读 `/api/progress`。最新标志性入口：`index-qxE6ZlvW.js`（12-07 04:03，反馈 #130），压缩前文档末版 `e8b25fc`。
 - **架构**：`@bgx/seasons` 是外部 workspace 包（`../bgx_seasons`），根仓库为唯一真版本，submodule 只剩下 `bgx_yatzy`。
 - **T8.9 SSR 6ms 预算未达标**：实测多在 6.0–6.8ms（超 6ms 预算 0.2–0.8ms），现按脚本 `SSR_BUDGET_MS=8` 放宽并回执实数，待内存宽裕时复测定标。
 - **A4**：iOS < 16.4 真机复核未做（代码侧 lookbehind 已清除）。
-- **台账遗留**：#80 待确认、#87 未处理、#100 未处理、#102 待确认（#103 已按「离场清激活标记」修复）、#110/#130/#131 未处理；#129/#134 已转框架班 T8.10/T8.11；#37 的 2 人入口已在 `MatchPage.tsx:704`，多人局 #94 已放开，台账仍标未处理，需确认后关闭。
+- **台账遗留**：#80 待确认、#87 未处理、#100 未处理、#102 待确认（#103 已按「离场清激活标记」修复）、#110/#131 未处理（#130 已修）；#129/#134 已转框架班 T8.10/T8.11；#37 的 2 人入口已在 `MatchPage.tsx:704`，多人局 #94 已放开，台账仍标未处理，需确认后关闭。
 - **文档**：根 `TO_DS.md` 仍是 2026-12-04 版（`702bb3f` 控制台交付），`bgx_seasons/TO_DS.md` 已随 submodule 拆除不存在；TO_GPT 的 §0 基线与台账条数在多处已过时，班次开工需以实际 `git ls-remote` 与就地台账为准。
 - **未取**：约 80MB 的 PDF 与 Windows 脚本（磁盘 6.8G，宿主机不放 PDF）。
