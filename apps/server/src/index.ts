@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import Fastify, { LogController } from 'fastify';
 import { gzipSync } from 'node:zlib';
 import cookie from '@fastify/cookie';
 import { Server } from 'socket.io';
@@ -15,7 +15,23 @@ const gameIds = await registerDiscoveredGames();
 
 const app = Fastify({
   logger: { level: process.env.LOG_LEVEL ?? 'info' },
+  // 默认的请求日志会把每次大厅轮询写成两行（incoming/completed），
+  // 3 秒一轮的 /api/matches 能在一小时内刷出上千行，真正的错误反而被淹没。
+  logController: new LogController({ disableRequestLogging: true }),
   trustProxy: true,
+});
+
+// 只记“需要人看”的请求：5xx、非 404 的 4xx、以及明显变慢的请求。
+// 404 只在 debug 级别保留（爬虫/扫描器会大量制造 404）。
+const SLOW_REQUEST_MS = 1000;
+app.addHook('onResponse', async (request, reply) => {
+  const status = reply.statusCode;
+  const ms = Math.round(reply.elapsedTime);
+  const line = { status, ms, method: request.method, url: request.url };
+  if (status >= 500) request.log.error(line, 'request failed');
+  else if (status >= 400 && status !== 404) request.log.warn(line, 'request rejected');
+  else if (status === 404) request.log.debug(line, 'request not found');
+  else if (ms >= SLOW_REQUEST_MS) request.log.warn(line, 'slow request');
 });
 
 await app.register(cookie);
