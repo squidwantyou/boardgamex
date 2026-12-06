@@ -26,6 +26,8 @@ export interface MatchRow {
   status: MatchStatus;
   visibility: Visibility;
   options: string;
+  /** 本局设定人数（#134）；旧行为 NULL，读取时按 minPlayers */
+  expected_players: number | null;
   seed: string;
   aborted: number;
   winner_seat: number | null;
@@ -111,7 +113,13 @@ const newMatchId = () => randomBytes(6).toString('base64url');
 const newSeed = () => randomBytes(16).toString('hex');
 
 /** 事件分级：开局/结束/中止/设置变更属于 major，其余是 info。 */
-const MAJOR_EVENTS = new Set(['match_started', 'game_over', 'match_aborted', 'options_changed']);
+const MAJOR_EVENTS = new Set([
+  'match_started',
+  'game_over',
+  'match_aborted',
+  'options_changed',
+  'expected_changed',
+]);
 function withEventLevels(events: GameEvent[]): GameEvent[] {
   return events.map((event) => ({
     ...event,
@@ -216,6 +224,7 @@ function toMatchRow(row: Record<string, unknown>): MatchRow {
     status: row.status as MatchStatus,
     visibility: row.visibility as Visibility,
     options: String(row.options ?? '{}'),
+    expected_players: row.expected_players == null ? null : Number(row.expected_players),
     seed: String(row.seed ?? ''),
     aborted: Number(row.aborted ?? 0),
     winner_seat: row.winner_seat == null ? null : Number(row.winner_seat),
@@ -277,6 +286,20 @@ export function validateOptions(engine: AnyGamePlugin, raw: unknown): GameOption
   return parsed.data as GameOptionValues;
 }
 
+/**
+ * 本局设定人数（反馈 #134）：房主希望在开局前说清“这局几个人”。
+ * 老房间没有该列时回落到 minPlayers；越界值按 min/max 夹住，避免脏数据锁死房间。
+ */
+export function expectedPlayersOf(
+  engine: AnyGamePlugin,
+  row: Pick<MatchRow, 'expected_players'>,
+): number {
+  const fallback = engine.meta.minPlayers;
+  const raw = row.expected_players;
+  if (raw == null || !Number.isFinite(raw)) return fallback;
+  return Math.min(engine.meta.maxPlayers, Math.max(engine.meta.minPlayers, Math.floor(raw)));
+}
+
 /** 读取库里已存的选项；旧对局没有该字段时回落到默认值。 */
 export function storedOptions(engine: AnyGamePlugin, row: MatchRow): GameOptionValues {
   try {
@@ -304,9 +327,20 @@ export function createMatch(
   tx(() => {
     db.prepare(
       `INSERT INTO matches
-         (id, game_id, host_id, status, visibility, options, seed, state, version, seq, created_at)
-       VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, 0, 0, ?)`,
-    ).run(id, gameId, host.id, visibility, JSON.stringify(options), seed, state, now);
+         (id, game_id, host_id, status, visibility, options, expected_players, seed, state,
+          version, seq, created_at)
+       VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, ?, 0, 0, ?)`,
+    ).run(
+      id,
+      gameId,
+      host.id,
+      visibility,
+      JSON.stringify(options),
+      engine.meta.minPlayers,
+      seed,
+      state,
+      now,
+    );
     db.prepare(
       'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at) VALUES (?, 0, ?, ?, ?)',
     ).run(id, host.id, host.name, now);
@@ -351,6 +385,64 @@ export function updateMatchOptions(
   });
 
   const event = withEventLevels([{ type: 'options_changed', options } satisfies GameEvent])[0];
+  bus.emit('update', { matchId, events: [event], seq: nextSeq });
+  return getSummary(matchId)!;
+}
+
+/**
+ * 房主设定「本局人数」（反馈 #134）：等待阶段可把开局门槛从 minPlayers
+ * 提高到 3/4 人，避免 2 人一进房就被开成 1v1。
+ */
+export function setExpectedPlayers(
+  matchId: string,
+  user: UserRow,
+  rawCount: unknown,
+): MatchSummary {
+  const row = getMatchRow(matchId);
+  if (!row) throw new AppError('match_not_found', '房间不存在', 404);
+  if (row.host_id !== user.id) {
+    throw new AppError('not_host', '只有房主可以修改本局人数', 403);
+  }
+  if (row.status !== 'waiting') {
+    throw new AppError('expected_locked', '对局已经开始，本局人数已锁定', 409);
+  }
+
+  const engine = getGame(row.game_id);
+  const count = Number(rawCount);
+  if (
+    !Number.isInteger(count) ||
+    count < engine.meta.minPlayers ||
+    count > engine.meta.maxPlayers
+  ) {
+    throw new AppError(
+      'invalid_expected_players',
+      `本局人数需在 ${engine.meta.minPlayers}–${engine.meta.maxPlayers} 人之间`,
+      400,
+    );
+  }
+  if (count === expectedPlayersOf(engine, row)) return getSummary(matchId)!;
+
+  const nextSeq = row.seq + 1;
+  const now = Date.now();
+  tx(() => {
+    db.prepare(
+      'UPDATE matches SET expected_players = ?, version = version + 1, seq = ? WHERE id = ?',
+    ).run(count, nextSeq, matchId);
+    db.prepare(
+      'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(
+      matchId,
+      nextSeq,
+      0,
+      'expected_changed',
+      JSON.stringify([{ type: 'expected_changed', expectedPlayers: count }]),
+      now,
+    );
+  });
+
+  const event = withEventLevels([
+    { type: 'expected_changed', expectedPlayers: count } satisfies GameEvent,
+  ])[0];
   bus.emit('update', { matchId, events: [event], seq: nextSeq });
   return getSummary(matchId)!;
 }
@@ -405,6 +497,14 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
     throw new AppError(
       'not_enough_players',
       `至少需要 ${engine.meta.minPlayers} 名玩家才能开始`,
+      409,
+    );
+  }
+  const expected = expectedPlayersOf(engine, row);
+  if (seats.length < expected) {
+    throw new AppError(
+      'expected_not_reached',
+      `本局设置为 ${expected} 人，当前 ${seats.length} 人`,
       409,
     );
   }
@@ -750,6 +850,7 @@ function viewFromContext(ctx: MatchViewContext, userId: string): MatchView {
     hostId: row.host_id,
     minPlayers: engine.meta.minPlayers,
     maxPlayers: engine.meta.maxPlayers,
+    expectedPlayers: expectedPlayersOf(engine, row),
     solo: isSoloGame(engine.meta),
     you: { userId, seat: viewerSeat, spectator: viewerSeat === null },
     currentSeat: ctx.currentSeat,
@@ -806,6 +907,7 @@ interface SummaryRow {
   created_at: number;
   started_at: number | null;
   ended_at: number | null;
+  expected_players: number | null;
 }
 
 function summaryOf(row: SummaryRow, seats: SeatRow[]): MatchSummary {
@@ -821,6 +923,7 @@ function summaryOf(row: SummaryRow, seats: SeatRow[]): MatchSummary {
     playerCount: seats.length,
     minPlayers: engine.meta.minPlayers,
     maxPlayers: engine.meta.maxPlayers,
+    expectedPlayers: expectedPlayersOf(engine, row),
     solo: isSoloGame(engine.meta),
     players: seats.map((s) => ({
       seat: s.seat,
@@ -875,7 +978,8 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
     status === 'all'
       ? db
           .prepare(
-            `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at
+            `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at,
+                    expected_players
                FROM matches
               WHERE visibility = 'public' AND status IN ('waiting', 'active')
               ORDER BY created_at DESC LIMIT 60`,
@@ -883,7 +987,8 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
           .all()
       : db
           .prepare(
-            `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at
+            `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at,
+                    expected_players
                FROM matches
               WHERE visibility = 'public' AND status = ?
               ORDER BY created_at DESC LIMIT 60`,

@@ -928,6 +928,26 @@ input {
   letter-spacing: 0.12em;
 }
 
+.invite-expected {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.expected-picker {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.expected-readonly {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
 .spectator-note {
   color: var(--muted);
   font-size: 13px;

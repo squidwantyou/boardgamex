@@ -51,6 +51,11 @@ const updateOptionsBody = z.object({
   options: z.record(optionValueSchema),
 });
 
+const expectedPlayersBody = z.object({
+  // 具体上下界按游戏 meta 在 matches.setExpectedPlayers 里校验。
+  count: z.number().int().min(1).max(16),
+});
+
 const nameBody = z.object({ name: z.string().min(1).max(32) });
 
 const authBody = z.object({
@@ -244,6 +249,13 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     const body = updateOptionsBody.parse(request.body ?? {});
     return { match: matches.updateMatchOptions(id, user, body.options) };
+  });
+
+  app.post('/api/matches/:id/expected', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const { id } = request.params as { id: string };
+    const body = expectedPlayersBody.parse(request.body ?? {});
+    return { match: matches.setExpectedPlayers(id, user, body.count) };
   });
 
   app.get('/api/matches/:id', async (request) => {

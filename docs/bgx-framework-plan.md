@@ -6,7 +6,7 @@
 
 ## §0 开班必读
 
-> 最后更新：2026-12-06 06:04 · 新增 B17（T8.8 `seasons-ui-check.mjs` 大小写 import，脚本通，未部署；B3 仍空）；上一条：2026-12-05 06:0x · 新增 B15（大厅死房过滤 / 反馈 #101，已部署 `index-BAcr0OK1.js`）；上一条：2026-12-04 15:25 · B13（满屏对局聊天抽屉 / 反馈 #21）与 B12（接入 GPT 交付 024c958）/B10/B11；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-BGUOFx2q.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
+> 最后更新：2026-12-07 06:05 · B18 完成并部署（`index-C7VDw0mv.js`，等待房本局人数，反馈 #134/T8.11）；上一条：2026-12-06 06:04 · 新增 B17（T8.8 `seasons-ui-check.mjs` 大小写 import，脚本通，未部署；B3 仍空）；上一条：2026-12-05 06:0x · 新增 B15（大厅死房过滤 / 反馈 #101，已部署 `index-BAcr0OK1.js`）；上一条：2026-12-04 15:25 · B13（满屏对局聊天抽屉 / 反馈 #21）与 B12（接入 GPT 交付 024c958）/B10/B11；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-BGUOFx2q.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
 > **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
 0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
@@ -67,7 +67,12 @@
 - [x] **B17 T8.8 `seasons-ui-check.mjs` 大小写 import**（2026-12-06 06:04 完成，TO_GPT §51 第 4 条交办）：虚拟客户端 `import {SeasonsPanel} from '@bgx/seasons/web/panel'` 经 `apps/web/vite.config.ts` 别名展开为 `bgx_seasons/src/web/panel.tsx`，实际文件是 `Panel.tsx`，自 `b08cfa8` 包重构起 `pnpm test:ui` 在 Linux 上直接 `Failed to resolve import`。
       · 改动（`apps/web/scripts/seasons-ui-check.mjs` 开发脚本，不涉产品代码）：import 改 `Panel`；`page.setDefaultTimeout(60000)` 防冷启动 vite 首次优化依赖超过 30s 误报；顺带修 `fortune-double` 的过期断言——#107 之后第二次减费用 `.ss-element-cost` 显示「当前仍需支付」，原断言找的是 `.ss-op-element`。
       · 验收：`node apps/web/scripts/seasons-ui-check.mjs` 全量通过（1440/390 两视口，`errors: []`），截图 `apps/web/shots/cage-log-20261204/`；`--cage-log-only` 子集亦绿；game-kit/seasons build + 宿主 102 tests 通过。脚本是开发工具，线上产物不变，**未部署**。
-- [ ] **B3（待用户/夜间班提出）** —— 每班开工时若 §1 已空，就从 `TO_GPT.md` §10 的已知差异与反馈台账里找框架层条目，先写进这里再动手。
+- [x] **B18 等待房「本局人数」选择（反馈 #134 / T8.11）**（2026-12-07 06:05 完成，部署 `index-C7VDw0mv.js`）—— 玩家反馈：等待房没有本局人数选择，2 人进入就开成 1v1，想组 4 人局没办法；「直接就開局了」。
+      · 勘察：服务端没有自动开局，只有房主 `POST /api/matches/:id/start`；`startMatch` 只校验 `seats >= minPlayers`，所以 2 人房一点就开始。
+      · 方案：`matches` 加 `expected_players`（旧行 NULL 视为 minPlayers）；`MatchView/MatchSummary.expectedPlayers`；host-only `POST /api/matches/:id/expected`（仅 waiting）；`startMatch` 要求 `seats >= expectedPlayers`；等待页房主选 2/3/4、非房主只读、开始按钮按 expected 禁用；大厅房间行显示 `playerCount/expectedPlayers`。
+      · 验收（2026-12-07 06:05）：`matches` 加 `expected_players INTEGER` + 迁移；`expectedPlayersOf()` 对旧行回落 minPlayers 并夹在 [min,max]；`setExpectedPlayers()`/`POST /api/matches/:id/expected`（host-only、仅 waiting、同值幂等、写 `expected_changed` 事件 + seq）；`startMatch` 加 `expected_not_reached` 409；protocol `MatchView/MatchSummary.expectedPlayers`；`MatchPage` 房主 2/3/4 选择器、非房主只读、headline/status/开始按钮全部改用本局人数；`Preview`/`Lobby` 等待行分母改 expected。
+      · 验证：server 110 tests 全过（含 `matches-expected.test.ts` 4 例）；game-kit/seasons/protocol build、web build（`index-C7VDw0mv.js`）、SSR smoke 1938 次（均 5.990ms / p95 17.968ms，`SSR_BUDGET_MS=8`）；线上 curl：设 4 → 2 人 start 返回 `expected_not_reached`「本局设置为 4 人，当前 2 人」，补到 4 人 start 成功，设 1 返回 `invalid_expected_players`；Playwright 单页实测点「4 人」round-trip 生效、无 pageerror，截图 `apps/web/shots/expected-20261207/`。
+      · 复核点（四季班）：`bgx_seasons/docs/games/seasons-feedback-triage.md` #134 行本轮已由框架班按「负责人：框架班」改为已修复；四季班下次开工确认即可。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
 
 ## §2 规则

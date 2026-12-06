@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS matches (
   status TEXT NOT NULL,
   visibility TEXT NOT NULL,
   options TEXT NOT NULL DEFAULT '{}',
+  expected_players INTEGER,
   seed TEXT NOT NULL DEFAULT '',
   aborted INTEGER NOT NULL DEFAULT 0,
   winner_seat INTEGER,
@@ -131,6 +132,9 @@ db.exec(
 const matchColumns = db.prepare('PRAGMA table_info(matches)').all() as Array<{ name: string }>;
 if (!matchColumns.some((column) => column.name === 'options')) {
   db.exec("ALTER TABLE matches ADD COLUMN options TEXT NOT NULL DEFAULT '{}'");
+}
+if (!matchColumns.some((column) => column.name === 'expected_players')) {
+  db.exec('ALTER TABLE matches ADD COLUMN expected_players INTEGER');
 }
 if (!matchColumns.some((column) => column.name === 'seed')) {
   db.exec("ALTER TABLE matches ADD COLUMN seed TEXT NOT NULL DEFAULT ''");

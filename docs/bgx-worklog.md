@@ -64,10 +64,18 @@
 
 ## 当前状态 / 未完成
 
-- **站点**：4 个游戏（四季物语、炸飞机、黑白棋、骰戏），骰戏支持 1–4 人 + AI 对手；主页 `/` 为纸墨风新大厅，旧大厅在 `/classic`；`/bgx/progress/` 实时读 `/api/progress`。最新标志性入口：`index-qxE6ZlvW.js`（12-07 04:03，反馈 #130），压缩前文档末版 `e8b25fc`。
+- **站点**：4 个游戏（四季物语、炸飞机、黑白棋、骰戏），骰戏支持 1–4 人 + AI 对手；主页 `/` 为纸墨风新大厅，旧大厅在 `/classic`；`/bgx/progress/` 实时读 `/api/progress`。最新标志性入口：`index-C7VDw0mv.js`（12-07 06:05，框架 B18/#134 等待房本局人数），压缩前文档末版 `e8b25fc`。
 - **架构**：`@bgx/seasons` 是外部 workspace 包（`../bgx_seasons`），根仓库为唯一真版本，submodule 只剩下 `bgx_yatzy`。
 - **T8.9 SSR 6ms 预算未达标**：实测多在 6.0–6.8ms（超 6ms 预算 0.2–0.8ms），现按脚本 `SSR_BUDGET_MS=8` 放宽并回执实数，待内存宽裕时复测定标。
 - **A4**：iOS < 16.4 真机复核未做（代码侧 lookbehind 已清除）。
-- **台账遗留**：#80 待确认、#87 未处理、#100 未处理、#102 待确认（#103 已按「离场清激活标记」修复）、#110/#131 未处理（#130 已修）；#129/#134 已转框架班 T8.10/T8.11；#37 的 2 人入口已在 `MatchPage.tsx:704`，多人局 #94 已放开，台账仍标未处理，需确认后关闭。
+- **台账遗留**：#80 待确认、#87 未处理、#100 未处理、#102 待确认（#103 已按「离场清激活标记」修复）、#110/#131 未处理（#130 已修）；#129 仍待框架班 T8.10（下一项），#134 已由框架班 T8.11 修复（seasons 台账已改已修复）；#132 框架历史分类待处理；#37 的 2 人入口已在 `MatchPage.tsx:704`，多人局 #94 已放开，台账仍标未处理，需确认后关闭。
 - **文档**：根 `TO_DS.md` 仍是 2026-12-04 版（`702bb3f` 控制台交付），`bgx_seasons/TO_DS.md` 已随 submodule 拆除不存在；TO_GPT 的 §0 基线与台账条数在多处已过时，班次开工需以实际 `git ls-remote` 与就地台账为准。
 - **未取**：约 80MB 的 PDF 与 Windows 脚本（磁盘 6.8G，宿主机不放 PDF）。
+- 2026-12-07 06:01 · 已读 TO_DS.md（根目录 2026-12-04 版，132 行）+ `git ls-remote` 分支核查 · 交接要求：TO_DS 无条件读、尖端不在 main 历史即第一优先 · 结论：`origin/Angel-develop=702bb3f` 已是本地 main 祖先（`git branch -a --contains` 含 main），**无新 GPT 交付，本轮不整合**；TO_DS §6 要的 702bb3f 回执仍未写进 TO_GPT，留本轮收尾补
+- 2026-12-07 06:01 · 清空 feedback inbox 3 条（#125 四季 UI 紧凑 / #126 更正 / #132 框架历史分类）· 定时班要求 id 不在台账的逐条补 @ docs/bgx-feedback-triage.md · 已补台账：125/126 标「转四季班」，132「待处理」；本批无 secret_priority=1 行
+- 2026-12-07 06:01 · 计划 §1 新增 B18（T8.11 / #134 等待房本局人数）并开工 · §1 原本只剩 B3 占位；B18 是真实功能缺口（无法组 3/4 人局）· 方案：expected_players 列 + host 端点 + 开始门槛 + 等待页选择器
+- 2026-12-07 06:04 · 实现 B18/T8.11（#134）：`matches` 加 `expected_players`（旧行 NULL 回落 minPlayers）；`MatchView/MatchSummary.expectedPlayers`；host-only `POST /api/matches/:id/expected`（仅 waiting、2–4 人）；`startMatch` 增加「入座 ≥ 本局人数」门槛（`expected_not_reached`，文案「本局设置为 N 人，当前 M 人」）；等待页房主可点 2/3/4、非房主只读，开始按钮与标题按本局人数禁用；大厅行显示 `等人 1/4`；新增 `matches-expected.test.ts` 4 例 · 修「2 人进房就被开成 1v1」的产品缺口 · server 110 tests 全过，game-kit/seasons/protocol build 通过，web build `index-C7VDw0mv.js`，SSR smoke 1938 次（平均 5.990ms / p95 17.968ms，`SSR_BUDGET_MS=8`）
+- 2026-12-07 06:05 · 部署 B18 并线上复核 · 通过 deploy-local.sh（06:05:25，healthz OK），线上入口 `index-C7VDw0mv.js`，`/api/progress` totals done114/partial9/todo9/rejected1/moved4/other2 · 线上 curl：4 人房设 4 → start 成功（active/4 人）；2 人房设 4 → `expected_not_reached`「本局设置为 4 人，当前 2 人」；设 1 → `invalid_expected_players`；测试房均 private 且已解散，不碰真实玩家 · 教训：cookie path=/bgx 且 Secure，直连 8787 curl 必须手动 `-H "Cookie: bgx_sid=…"`，`-b jar` 不带
+- 2026-12-07 06:06 · 截图验证 B18 等待页 · available ~949MB，用 systemd-run --scope -p MemoryMax=900M 跑单页 Playwright（未跑完整 shots.mjs，避免 600MB 峰值）· 房主视点桌面 1280 + 手机 390：默认 2 人、点「4 人」后 headline「等待玩家加入（2/4）」、status「还差 2 人（本局 4 人）」、开始按钮禁用、`.expected-picker` DOM 正确、errors=[] · 截图 `apps/web/shots/expected-20261207/`（gitignore）；临时脚本已删，测试房已解散
+- 2026-12-07 06:07 · 回写收尾：B18 标 [x]（`index-C7VDw0mv.js`、110 tests、5.990ms、线上 curl、截图）；TO_GPT §2 入口/基线 + 补 TO_DS §6 的 702bb3f 回执；§5 移除 T8.11、#129 标下一项；§6/§9 更新入口哈希
+- 2026-12-07 06:07 · 越界说明（已写复核点）：`bgx_seasons/docs/games/seasons-feedback-triage.md` #134 行状态「未处理」→「已修复」并附哈希 · 原因：该行明写「负责人：框架班」，不改则 `/bgx/progress/` 会一直把已修项算作未处理（提醒里的硬性要求）；只改这一行的状态/处理记录，不碰四季代码、规则、卡表；复核点：四季班下次开工确认该行与本轮哈希即可

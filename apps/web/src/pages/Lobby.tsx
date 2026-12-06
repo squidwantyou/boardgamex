@@ -276,7 +276,9 @@ export function Lobby() {
 
                 <div className="room-card-bottom">
                   <span className="room-code" title="房间号">
-                    #{match.id} · {match.playerCount}/{match.maxPlayers}
+                    #{match.id} ·{' '}
+                    {match.playerCount}/
+                    {match.status === 'waiting' ? match.expectedPlayers : match.maxPlayers}
                   </span>
                   <button
                     type="button"

@@ -115,6 +115,11 @@ export interface MatchView<V = GameView> {
   hostId: string;
   minPlayers: number;
   maxPlayers: number;
+  /**
+   * 房主为「本局」设定的人数（#134）：开局要求实际入座达到这个数；
+   * 老房间/未设置时等于 minPlayers。
+   */
+  expectedPlayers: number;
   /** 单人游戏：创建时默认只有房主一个座位（房间仍可公开/私密、可旁观） */
   solo: boolean;
   /** 本局选中的开局选项值 */
@@ -145,6 +150,8 @@ export interface MatchSummary {
   playerCount: number;
   minPlayers: number;
   maxPlayers: number;
+  /** 房主设定的本局人数；老房间回落为 minPlayers */
+  expectedPlayers: number;
   solo: boolean;
   players: { seat: number; userId: string; name: string; bot?: boolean }[];
   createdAt: number;

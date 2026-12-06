@@ -340,7 +340,9 @@ export function Preview() {
                     <div className="pv-room">
                       <span className={`pv-room-state${waiting ? '' : ' is-live'}`}>
                         <i className="pv-dot" aria-hidden />
-                        {waiting ? '等人中' : '进行中'}
+                        {waiting
+                          ? `等人 ${match.playerCount}/${match.expectedPlayers}`
+                          : '进行中'}
                       </span>
                       <Link to={`/m/${match.id}`} className="pv-room-name" title="进入房间旁观">
                         {isHost ? '我的房间' : `${match.hostName} 的房间`}
@@ -348,7 +350,10 @@ export function Preview() {
                           {match.gameName} · {names || '还没有人入座'}
                         </small>
                       </Link>
-                      <span className="pv-seats" aria-label={`${match.playerCount} / ${match.maxPlayers} 席`}>
+                      <span
+                        className="pv-seats"
+                        aria-label={`${match.playerCount} / ${match.maxPlayers} 席 · 本局 ${match.expectedPlayers} 人`}
+                      >
                         {Array.from({ length: match.maxPlayers }).map((_, seat) => (
                           <i
                             key={seat}

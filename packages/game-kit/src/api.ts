@@ -100,6 +100,11 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ options }),
     }),
+  setExpectedPlayers: (id: string, count: number) =>
+    request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}/expected`, {
+      method: 'POST',
+      body: JSON.stringify({ count }),
+    }),
   joinMatch: (id: string) =>
     request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}/join`, { method: 'POST' }),
   leaveMatch: (id: string) =>

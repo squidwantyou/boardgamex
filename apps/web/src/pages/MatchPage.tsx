@@ -72,6 +72,7 @@ export function MatchPage() {
   const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState<'resign' | 'rematch' | 'join' | 'start' | 'abort' | 'leave' | null>(null);
   const [optionBusy, setOptionBusy] = useState(false);
+  const [expectedBusy, setExpectedBusy] = useState(false);
 
   const socketRef = useRef<Socket | null>(null);
 
@@ -352,6 +353,19 @@ export function MatchPage() {
     }
   }
 
+  async function changeExpected(count: number) {
+    if (expectedBusy || !view || view.hostId !== me?.id) return;
+    if (count === expectedPlayers) return;
+    setExpectedBusy(true);
+    try {
+      await api.setExpectedPlayers(matchId, count);
+    } catch (err) {
+      show(errorMessage(err), 'error');
+    } finally {
+      setExpectedBusy(false);
+    }
+  }
+
   async function changeOptions(patch: GameOptionValues) {
     if (optionBusy || !view || view.hostId !== me?.id) return;
     setOptionBusy(true);
@@ -394,6 +408,12 @@ export function MatchPage() {
   const finished = view?.status === 'finished';
   const maxPlayers = view?.maxPlayers ?? summary?.maxPlayers ?? 2;
   const minPlayers = view?.minPlayers ?? summary?.minPlayers ?? 2;
+  // 本局人数（#134）：房主可在等待阶段把开局门槛从 minPlayers 提高。
+  const expectedPlayers = view?.expectedPlayers ?? summary?.expectedPlayers ?? minPlayers;
+  const expectedChoices = Array.from(
+    { length: Math.max(0, maxPlayers - minPlayers + 1) },
+    (_, index) => minPlayers + index,
+  );
   const solo = view?.solo ?? summary?.solo ?? false;
   const playerCount = view?.players.length ?? summary?.playerCount ?? 0;
   const full = playerCount >= maxPlayers;
@@ -469,7 +489,9 @@ export function MatchPage() {
     if (!view) return '正在进入房间…';
     if (waiting) {
       if (solo) return isHost ? '准备好了吗？' : '旁观 · 等待开局';
-      if (playerCount < minPlayers) return '等待玩家加入';
+      if (playerCount < expectedPlayers) {
+        return `等待玩家加入（${playerCount}/${expectedPlayers}）`;
+      }
       return isHost ? '可以开始了' : isPlayer ? '等待房主开始' : '旁观 · 等待开局';
     }
     if (view.aborted) return view.startedAt ? '房主中止了对局' : '房间已解散';
@@ -485,10 +507,10 @@ export function MatchPage() {
           ? '一个人也能开局 · 点击「开始游戏」进入挑战'
           : '等待房主开始这局单人挑战';
       }
-      const need = minPlayers - playerCount;
+      const need = expectedPlayers - playerCount;
       return need > 0
-        ? `还差 ${need} 人 · 房主开始后进入对局`
-        : '人齐了 · 等待房主点击「开始对局」';
+        ? `还差 ${need} 人（本局 ${expectedPlayers} 人）· 房主开始后进入对局`
+        : `人齐了（${playerCount} 人）· 等待房主点击「开始对局」`;
     }
     if (view.aborted) {
       return view.startedAt ? '本局由房主中止，不计胜负' : '这个房间还没开局就解散了。';
@@ -578,6 +600,29 @@ export function MatchPage() {
                 <div>
                   <p className="invite-label">{solo ? '单人挑战' : '房间号'}</p>
                   <p className="invite-code">{matchId}</p>
+                  {!solo && maxPlayers > minPlayers && (
+                    <div className="invite-expected">
+                      <span className="invite-label">本局人数</span>
+                      {isHost ? (
+                        <div className="expected-picker" role="group" aria-label="本局人数">
+                          {expectedChoices.map((count) => (
+                            <button
+                              key={count}
+                              type="button"
+                              className={`btn btn-sm${count === expectedPlayers ? ' btn-primary' : ' btn-ghost'}`}
+                              aria-pressed={count === expectedPlayers}
+                              disabled={expectedBusy || conn !== 'online'}
+                              onClick={() => void changeExpected(count)}
+                            >
+                              {count} 人
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="expected-readonly">{expectedPlayers} 人</span>
+                      )}
+                    </div>
+                  )}
                   {solo && (
                     <p className="muted small invite-solo-note">
                       {(view?.visibility ?? summary?.visibility) === 'private'
@@ -595,17 +640,22 @@ export function MatchPage() {
                       onClick={() => void startGame()}
                       disabled={
                         busy === 'start' ||
-                        playerCount < minPlayers ||
+                        playerCount < expectedPlayers ||
                         conn !== 'online' ||
                         hasUnsupportedOptions
+                      }
+                      title={
+                        playerCount < expectedPlayers
+                          ? `本局设置为 ${expectedPlayers} 人，还差 ${expectedPlayers - playerCount} 人`
+                          : undefined
                       }
                     >
                       {busy === 'start'
                         ? '开始中…'
                         : hasUnsupportedOptions
                           ? '请先调整扩展设置'
-                        : playerCount < minPlayers
-                          ? `还差 ${minPlayers - playerCount} 人`
+                        : playerCount < expectedPlayers
+                          ? `还差 ${expectedPlayers - playerCount} 人`
                           : solo
                             ? '开始游戏'
                             : '开始对局'}
@@ -758,7 +808,7 @@ export function MatchPage() {
                     : view?.status === 'finished'
                       ? '已完成'
                       : '等待开始'
-                  : `${playerCount}/${maxPlayers} · 至少 ${minPlayers}`}
+                  : `${playerCount}/${maxPlayers} · 本局 ${expectedPlayers} 人`}
               </span>
             </div>
             <ul className="player-list">
