@@ -6,7 +6,7 @@
 
 ## §0 开班必读
 
-> 最后更新：2026-12-07 06:05 · B18 完成并部署（`index-C7VDw0mv.js`，等待房本局人数，反馈 #134/T8.11）；上一条：2026-12-06 06:04 · 新增 B17（T8.8 `seasons-ui-check.mjs` 大小写 import，脚本通，未部署；B3 仍空）；上一条：2026-12-05 06:0x · 新增 B15（大厅死房过滤 / 反馈 #101，已部署 `index-BAcr0OK1.js`）；上一条：2026-12-04 15:25 · B13（满屏对局聊天抽屉 / 反馈 #21）与 B12（接入 GPT 交付 024c958）/B10/B11；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-BGUOFx2q.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
+> 最后更新：2026-12-07 17:41 · **B19 框架大升级**完成并部署（`index-BFjn4hMA.js`：Elo/全游戏反馈/调座位/组队接口/主页 Elo+bio；server 122 tests、seasons 1471 tests）；上一条：2026-12-07 06:05 · B18 完成并部署（`index-C7VDw0mv.js`，等待房本局人数，反馈 #134/T8.11）；上一条：2026-12-06 06:04 · 新增 B17（T8.8 `seasons-ui-check.mjs` 大小写 import，脚本通，未部署；B3 仍空）；上一条：2026-12-05 06:0x · 新增 B15（大厅死房过滤 / 反馈 #101，已部署 `index-BAcr0OK1.js`）；上一条：2026-12-04 15:25 · B13（满屏对局聊天抽屉 / 反馈 #21）与 B12（接入 GPT 交付 024c958）/B10/B11；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-BGUOFx2q.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
 > **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
 0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
@@ -73,6 +73,14 @@
       · 验收（2026-12-07 06:05）：`matches` 加 `expected_players INTEGER` + 迁移；`expectedPlayersOf()` 对旧行回落 minPlayers 并夹在 [min,max]；`setExpectedPlayers()`/`POST /api/matches/:id/expected`（host-only、仅 waiting、同值幂等、写 `expected_changed` 事件 + seq）；`startMatch` 加 `expected_not_reached` 409；protocol `MatchView/MatchSummary.expectedPlayers`；`MatchPage` 房主 2/3/4 选择器、非房主只读、headline/status/开始按钮全部改用本局人数；`Preview`/`Lobby` 等待行分母改 expected。
       · 验证：server 110 tests 全过（含 `matches-expected.test.ts` 4 例）；game-kit/seasons/protocol build、web build（`index-C7VDw0mv.js`）、SSR smoke 1938 次（均 5.990ms / p95 17.968ms，`SSR_BUDGET_MS=8`）；线上 curl：设 4 → 2 人 start 返回 `expected_not_reached`「本局设置为 4 人，当前 2 人」，补到 4 人 start 成功，设 1 返回 `invalid_expected_players`；Playwright 单页实测点「4 人」round-trip 生效、无 pageerror，截图 `apps/web/shots/expected-20261207/`。
       · 复核点（四季班）：`bgx_seasons/docs/games/seasons-feedback-triage.md` #134 行本轮已由框架班按「负责人：框架班」改为已修复；四季班下次开工确认即可。
+- [x] **B19 框架大升级：Elo / 全游戏反馈 / 调座位 / 组队接口 / 主页 / 自我介绍**（2026-12-07 17:41 完成，部署 `index-BFjn4hMA.js`）—— 用户六项需求：Elo（每游戏初始 1500、K=40、多人两两结算）、每个游戏都有反馈且新游戏自动有、等待页房主调座位、组队框架接口（如 4 人 2v2）、点头像进主页看 Elo+历史、账号 100 字 bio。
+      · Elo：新建 `apps/server/src/ratings.ts`（`settleMatchRatings`/`listRatings`/`backfillRatings`），表 `player_ratings` + `match_rating_changes`；只结算 finished/未中止/≥2 真人；名次 `match_rankings` → `engine.rankings` → `winner_seat`；两两 `K*(score-expected)`；`applyAction` 终局后触发；启动补算历史。
+      · 反馈：`MatchPage` 永久「反馈」按钮，自动带 `gameId/gameName/matchId`；`FeedbackDialog` 默认 `bgx` + 通用文案；四季牌桌内入口显式传 gameId。新游戏零接入。
+      · 座位：`reorderSeats` + `PUT /api/matches/:id/seats`（host+waiting，集合校验，重映射 teams，`seats_reordered`）；等待页 ↑/↓。
+      · 组队：`GameMeta.teamSizes`、`TeamInfo`、`MatchView.teams/teamSizes`、`PlayerInfo.team`、`you.team`；`setTeams` + `PUT /api/matches/:id/teams`；teamSizes 存在时锁人数；`startMatch` 要求 `teams_required`、拒绝 bot；`setup(...,{teams})`。当前无游戏启用，`ratings-teams.test.ts` 的 `test-team` 覆盖。
+      · 主页/bio：`users.bio` + `BIO_MAX=100` + `sanitizeBio` + `POST /api/me/bio`；`getPlayerProfile` 返回 bio/ratings/每局 delta；ProfilePage 简介编辑、Elo 列表、历史 Elo 变化、对手头像可点；大厅座位头像可点。
+      · 验证：seasons 1471 tests、server 122 tests（新增 `ratings-teams.test.ts` 12 例）；protocol/game-kit/seasons/web build；线上 `e2e-smoke` 全过、`/api/users/:id` 与 `/api/me/bio` 实测、DB 96 行 ratings/229 行 changes。未截图（available 807MB）。
+      · 遗留：没有线上游戏声明 `teamSizes`（接口就绪等你来）；组队局 Elo 仍按个人名次；SSR 冒烟未跑，下次前端大改补。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
 
 ## §2 规则

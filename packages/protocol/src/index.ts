@@ -19,6 +19,29 @@ export interface GameMeta {
    * 由游戏自己的目录元信息声明，框架只负责排序——加新游戏不用改框架代码。
    */
   order?: number;
+  /**
+   * 组队人数声明，例如 `[2, 2]` 表示 4 人分成两队、每队 2 人。
+   *
+   * 只有声明了该字段的游戏才允许房主在等待页分队；框架只负责校验、保存、
+   * 下发队伍，以及在 `setup(..., ctx.teams)` 里把分队结果交给引擎。
+   * 队伍对规则意味着什么（队友是否共享视野、胜负怎么算）由游戏自己决定。
+   */
+  teamSizes?: number[];
+}
+
+/**
+ * 一局的分队结果。队伍下标与 `GameMeta.teamSizes` 一一对应。
+ *
+ * 框架不知道“队伍”在游戏规则里的含义：它只保证等待页分好的队会原样
+ * 出现在 `MatchView.teams` 与引擎 `setup()` 的 `ctx.teams` 里。
+ */
+export interface TeamInfo {
+  /** 队伍下标，从 0 开始 */
+  id: number;
+  /** 展示名；缺省为「队伍 N」 */
+  name: string;
+  /** 该队占用的座位号，按升序 */
+  seats: number[];
 }
 
 /**
@@ -82,6 +105,8 @@ export interface PlayerInfo {
   isYou: boolean;
   /** 服务端 AI 座位（没有真实账号，不能聊天/入座） */
   bot?: boolean;
+  /** 所属队伍下标；未分队/不支持组队时为 null（AI 座位不分队） */
+  team: number | null;
 }
 
 /**
@@ -122,9 +147,16 @@ export interface MatchView<V = GameView> {
   expectedPlayers: number;
   /** 单人游戏：创建时默认只有房主一个座位（房间仍可公开/私密、可旁观） */
   solo: boolean;
+  /** 组队玩法每队人数；个人赛为 null */
+  teamSizes: number[] | null;
   /** 本局选中的开局选项值 */
   options: GameOptionValues;
-  you: { userId: string; seat: number | null; spectator: boolean };
+  /**
+   * 本局分队结果；未分队或游戏不支持组队时为 null。
+   * 引擎在 `setup(..., ctx.teams)` 里拿到同一份数据。
+   */
+  teams: TeamInfo[] | null;
+  you: { userId: string; seat: number | null; spectator: boolean; team: number | null };
   /** 当前该谁行动（seat 下标）；无先后手/等待中为 null */
   currentSeat: number | null;
   winner: number | null;
@@ -153,6 +185,10 @@ export interface MatchSummary {
   /** 房主设定的本局人数；老房间回落为 minPlayers */
   expectedPlayers: number;
   solo: boolean;
+  /** 组队玩法每队人数；个人赛为 null */
+  teamSizes: number[] | null;
+  /** 分队结果；未分队/不支持组队为 null */
+  teams: TeamInfo[] | null;
   players: { seat: number; userId: string; name: string; bot?: boolean }[];
   createdAt: number;
   startedAt: number | null;
@@ -189,6 +225,8 @@ export interface PublicUser {
   name: string;
   /** 已注册账号的用户名；游客为 null */
   username: string | null;
+  /** 自我介绍（≤100 字，纯文本）；未填写为 null */
+  bio: string | null;
 }
 
 export interface MeResponse {
@@ -218,8 +256,26 @@ export interface ProfileMatch {
   endedAt: number | null;
   /** 已执行的动作数（含布阵/落子/开炮） */
   moveCount: number;
+  /** 本局结束后的 Elo 变化；未结算/单人/中止/与 AI 对局为 null */
+  ratingDelta: number | null;
+  /** 本局结束后的 Elo；未结算为 null */
+  ratingAfter: number | null;
+  /** 本局结束前的 Elo；未结算为 null */
+  ratingBefore: number | null;
   players: { seat: number; userId: string; name: string; bot?: boolean }[];
   opponentName: string | null;
+}
+
+/** 单个玩家在某个游戏里的 Elo 档案；未对局过的游戏没有记录（初始分见服务端）。 */
+export interface GameRating {
+  gameId: GameId;
+  gameName: string;
+  rating: number;
+  games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  updatedAt: number;
 }
 
 export interface PlayerProfile {
@@ -234,6 +290,8 @@ export interface PlayerProfile {
     /** 正在进行中的对局数 */
     active: number;
   };
+  /** 每个玩过的游戏的 Elo；按最近结算时间倒序 */
+  ratings: GameRating[];
   matches: ProfileMatch[];
 }
 

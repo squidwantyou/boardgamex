@@ -72,6 +72,7 @@ SQLite  /var/lib/bgx/bgx.db（WAL）
 | GET | `/healthz` | 健康检查 |
 | GET | `/api/me` | 当前用户；没有会话时自动创建游客 |
 | POST | `/api/me/name` | 修改昵称（游客也可用） |
+| POST | `/api/me/bio` | 自我介绍 `{ bio: string \| null }`，去控制字符、压空白，最多 100 字 |
 | POST | `/api/auth/register` | 注册；游客升级为账号并保留 user id |
 | POST | `/api/auth/login` | 登录；成功后换发新 session |
 | POST | `/api/auth/logout` | 退出；删除旧 session，生成新游客 |
@@ -87,6 +88,8 @@ SQLite  /var/lib/bgx/bgx.db（WAL）
 | POST | `/api/matches/:id/leave` | 等待中的玩家退出房间；座位号自动重排，房主退出则转给最早入座者，最后一人退出即解散 |
 | POST | `/api/matches/:id/start` | 房主开始对局；至少 `minPlayers` 人 |
 | PATCH | `/api/matches/:id/options` | 房主在等待阶段修改开局选项 |
+| PUT | `/api/matches/:id/seats` | 房主调整座位顺序 `{ order: userId[] }`；必须覆盖当前所有玩家 |
+| PUT | `/api/matches/:id/teams` | 房主分队 `{ teams: [{ name?, seats }] \| null }`；仅声明了 `teamSizes` 的游戏 |
 | POST | `/api/matches/:id/abort` | 房主中止对局（`aborted=true`，不计胜负）；等待中的房间也接受，语义是「解散房间」 |
 | POST | `/api/matches/:id/rematch` | 结束后复制座位创建新局；发起者成为新房主，等待开始 |
 | GET | `/api/matches/:id/chat` | 聊天历史 |
@@ -133,6 +136,12 @@ Cookie 为 `bgx_sid`：HttpOnly、`Path=/bgx`、SameSite=Lax，线上加 `Secure
 - `profiles.ts`
   - 联查 `matches JOIN match_seats`，计算胜/负/和/进行中
   - 私密房间只对本人或参与者可见
+  - 返回 `bio`、每个游戏的 Elo（`ratings`）、每局 Elo 变化（`ratingDelta`）
+- `ratings.ts`
+  - Elo 的唯一实现：`settleMatchRatings(matchId)` 在终局后由 `applyAction` 调用
+  - `listRatings` 对每个已注册游戏返回一行，没下过的游戏显示初始 1500
+  - `backfillRatings()` 启动时补算历史终局；`match_rating_changes` 兼作幂等标记
+  - 规则见 §4「Elo 积分」
 - `auth.ts` / `password.ts`
   - 游客自动建号；注册升级当前游客
   - scrypt N=16384, r=8, p=1，加盐哈希
@@ -149,8 +158,13 @@ Cookie 为 `bgx_sid`：HttpOnly、`Path=/bgx`、SameSite=Lax，线上加 `Secure
 ### 3.4 游戏引擎接口
 
 ```ts
+interface SetupContext {
+  /** 等待页已经分好的队伍；个人赛为 undefined */
+  teams?: TeamInfo[];
+}
+
 interface GameEngine<S, V, A, O> {
-  setup(playerCount: number, options: O, rng: RandomSource): S;
+  setup(playerCount: number, options: O, rng: RandomSource, ctx?: SetupContext): S;
   reduce(state: S, seat: number, action: A, ctx: { now: number; rng: RandomSource }): ReduceResult<S>;
   resignable(state: S, seat: number): boolean;
   rankings?(state: S): Array<{ seat: number; rank: number; score?: number }>;
@@ -175,23 +189,40 @@ interface GamePlugin<S, V, A, O> extends GameEngine<S, V, A, O> {
 - `view` 是唯一输出，必须按 viewer 裁剪秘密信息
 - `finished` / `winner` 决定 `matches.status` 与结果
 - 炸飞机 `turn()` 恒为 `null`：没有先后手，靠 `phase + pendingShots` 判断
+- 组队：`meta.teamSizes = [2, 2]` 声明队伍人数后，框架自动把本局人数锁为 4、等待页出现分队 UI、开局时把 `teams` 传给 `setup(..., { teams })`；引擎按 `team` 解释行动即可（当前没有游戏启用，接口已就绪）
 
 ## 4. 数据模型
 
 ```sql
-users(id, name, username, password_hash, created_at)
+users(id, name, username, password_hash, bio, created_at)
 sessions(id, user_id, created_at, expires_at)
-matches(id, game_id, host_id, status, visibility, options, seed, aborted, state,
-        version, seq, created_at, started_at, ended_at)
+matches(id, game_id, host_id, status, visibility, options, expected_players, teams, seed,
+        aborted, state, version, seq, created_at, started_at, ended_at)
 match_seats(match_id, seat, user_id, name, joined_at)
 match_events(match_id, seq, actor, type, payload, created_at)
 match_actions(match_id, action_id, seat, seq, payload, created_at)
 match_rankings(match_id, user_id, seat, rank, score, created_at)
 chat_messages(id, match_id, user_id, name, body, created_at)
 feedback(id, game_id, category, message, contact, user_id, match_id, created_at)
+player_ratings(user_id, game_id, rating, games, wins, losses, draws, updated_at)
+match_rating_changes(match_id, user_id, game_id, before, after, delta, created_at)
 ```
 
 `feedback.game_id` 为 `bgx` 表示框架级反馈（大厅入口），其余为具体游戏（如 `seasons`）。
+每个游戏的对局页都有框架提供的「反馈」入口，`game_id` 自动取当前对局，新游戏不需要接。
+
+### Elo 积分
+
+产品口径（2026-12-07）：每个账号在**每个游戏**里独立计分，初始 1500，K=40。
+
+- 只结算 `finished`、未中止、至少 2 名真人的对局；AI 座位、单人局不参与
+- 名次优先 `match_rankings`，老局回落 `engine.rankings(state)`，再回落 `winner_seat`
+- 多人局按「赢过每一个排名更靠后的玩家」两两结算：每对玩家算一次期望胜率
+  `1 / (1 + 10^((Rb-Ra)/400))` 与实际得分（胜 1 / 平 0.5 / 负 0），双方各累加
+  `K * (score - expected)`；4 人全 1500 开局时约为 `+60 / +20 / -20 / -60`
+- 结算使用「本局开始前」的分数，同一局只结算一次（`match_rating_changes` 幂等）
+- 终局在 `applyAction` 内触发；结算失败只记日志，不影响对局结果
+- 历史对局在服务启动时由 `backfillRatings()` 按结束时间顺序补算
 
 关键点：
 

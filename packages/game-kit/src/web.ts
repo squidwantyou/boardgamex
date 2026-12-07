@@ -13,6 +13,8 @@ export interface GameUiMeta {
   /** 与 protocol 的 GameMeta 一致，用于大厅判断单人/人数；由 catalog 展开带入 */
   minPlayers: number;
   maxPlayers: number;
+  /** 组队玩法：每队人数，例如 [2,2]；为空表示个人赛（当前所有游戏都是个人赛） */
+  teamSizes?: number[];
   icon: string;
   /** 大厅/选择器顺序：数字小的在前，缺省 100；同序按 id 字母序。 */
   order?: number;

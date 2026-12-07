@@ -8,6 +8,7 @@ import { db, deleteExpiredSessions } from './db.js';
 import { registerDiscoveredGames } from './games/loader.js';
 import { registerHttp } from './http.js';
 import { backfillWinners, deleteStaleMatches, resumeBotMatches } from './matches.js';
+import { backfillRatings } from './ratings.js';
 import { attachRealtime } from './realtime.js';
 import { AppError } from './errors.js';
 
@@ -83,6 +84,9 @@ function cleanupStaleMatches(): void {
 cleanupStaleMatches();
 const backfilledWinners = backfillWinners();
 if (backfilledWinners > 0) app.log.info({ backfilledWinners }, 'backfilled match winners');
+// Elo 是后加的：历史对局按结束时间补算一次。已结算的局会被幂等跳过。
+const settledRatings = backfillRatings();
+if (settledRatings > 0) app.log.info({ settledRatings }, 'backfilled Elo ratings');
 const resumedBots = resumeBotMatches();
 if (resumedBots > 0) app.log.info({ resumedBots }, 'resumed bot matches');
 setInterval(cleanupStaleMatches, 60 * 60 * 1000).unref();

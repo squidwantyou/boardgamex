@@ -57,7 +57,12 @@ export function attachRealtime(io: Server): void {
       try {
         matches.applyAction(
           msg.data.matchId,
-          { id: socket.data.userId as string, name: socket.data.userName as string, username: null },
+          {
+            id: socket.data.userId as string,
+            name: socket.data.userName as string,
+            username: null,
+            bio: null,
+          },
           msg.data.action,
           msg.data.actionId,
         );
@@ -82,7 +87,12 @@ export function attachRealtime(io: Server): void {
       try {
         const message = matches.addChat(
           msg.data.matchId,
-          { id: socket.data.userId as string, name: socket.data.userName as string, username: null },
+          {
+            id: socket.data.userId as string,
+            name: socket.data.userName as string,
+            username: null,
+            bio: null,
+          },
           msg.data.text,
         );
         io.to(roomOf(msg.data.matchId)).emit('chat', { t: 'chat', message });

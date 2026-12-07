@@ -367,3 +367,132 @@
     font-size: 10.5px;
   }
 }
+
+/* ── 自我介绍 ─────────────────────────────────────── */
+.profile-page .profile-bio {
+  max-width: 46em;
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.profile-page .profile-bio.is-empty {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.profile-page .profile-identity-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.profile-page .bio-input {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font);
+  line-height: 1.6;
+}
+
+.profile-page .bio-count {
+  margin: 4px 0 0;
+  text-align: right;
+}
+
+/* ── Elo ─────────────────────────────────────────── */
+.profile-page .profile-elo {
+  margin-top: 26px;
+}
+
+.profile-page .profile-elo .panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-page .profile-elo .panel-head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.profile-page .elo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.profile-page .elo-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px auto;
+  align-items: baseline;
+  gap: 14px;
+  padding: 11px 4px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.profile-page .elo-list li:first-child {
+  border-top: 0;
+}
+
+.profile-page .elo-game {
+  font-family: var(--serif);
+  font-size: 16px;
+}
+
+.profile-page .elo-rating {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 400;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-page .elo-rating.is-up {
+  color: var(--ok);
+}
+
+.profile-page .elo-rating.is-down {
+  color: var(--danger);
+}
+
+.profile-page .elo-record {
+  text-align: right;
+}
+
+/* ── 历史账页里的头像 / Elo 变化 ───────────────────── */
+.profile-page .history-avatar-link {
+  display: inline-flex;
+  text-decoration: none;
+}
+
+.profile-page .history-row .history-result,
+.profile-page .history-row .history-body {
+  color: inherit;
+  text-decoration: none;
+}
+
+.profile-page .history-elo {
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--muted) 14%, transparent);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.profile-page .history-elo.is-up {
+  background: color-mix(in oklab, var(--ok) 18%, transparent);
+  color: var(--ok);
+}
+
+.profile-page .history-elo.is-down {
+  background: color-mix(in oklab, var(--danger) 16%, transparent);
+  color: var(--danger);
+}

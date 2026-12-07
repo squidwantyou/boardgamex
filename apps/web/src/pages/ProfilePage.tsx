@@ -35,41 +35,63 @@ function profileDescription(profile: PlayerProfile | null): string {
 function HistoryRow({ match }: { match: ProfileMatch }) {
   const opponent = match.players.find((player) => player.seat !== match.mySeat);
   const when = match.endedAt ?? match.startedAt ?? match.createdAt;
+  const delta = match.ratingDelta;
   return (
-    <li>
-      <Link className="history-row" to={`/m/${match.matchId}`}>
-        <span className={`history-result result-${match.result}`}>
-          {RESULT_LABEL[match.result]}
-        </span>
+    <li className="history-row">
+      <Link className={`history-result result-${match.result}`} to={`/m/${match.matchId}`}>
+        {RESULT_LABEL[match.result]}
+      </Link>
+      {match.solo ? (
         <span
-          className={`avatar avatar-sm${match.solo ? ' avatar-solo' : ''}`}
-          style={{
-            background: match.solo
-              ? 'var(--accent)'
-              : opponent
-                ? `hsl(${hueOf(opponent.userId)} 52% 40%)`
-                : 'transparent',
-          }}
+          className="avatar avatar-sm avatar-solo"
+          style={{ background: 'var(--accent)' }}
           aria-hidden
         >
-          {match.solo ? '单' : opponent ? opponent.name.slice(0, 1) : '?'}
+          单
         </span>
-        <span className="history-body">
-          <span className="history-title">
-            {match.gameName}
-            <span className="history-vs">·</span>
-            <span className="history-opponent">
-              {match.solo ? '单人挑战' : (match.opponentName ?? '等待对手')}
+      ) : opponent ? (
+        <Link
+          to={`/p/${opponent.userId}`}
+          className="history-avatar-link"
+          title={`查看 ${opponent.name} 的主页`}
+          aria-label={`查看 ${opponent.name} 的主页`}
+        >
+          <span
+            className="avatar avatar-sm"
+            style={{ background: `hsl(${hueOf(opponent.userId)} 52% 40%)` }}
+            aria-hidden
+          >
+            {opponent.name.slice(0, 1)}
+          </span>
+        </Link>
+      ) : (
+        <span className="avatar avatar-sm" aria-hidden>
+          ?
+        </span>
+      )}
+      <Link className="history-body" to={`/m/${match.matchId}`}>
+        <span className="history-title">
+          {match.gameName}
+          <span className="history-vs">·</span>
+          <span className="history-opponent">
+            {match.solo ? '单人挑战' : (match.opponentName ?? '等待对手')}
+          </span>
+          {match.solo && <span className="private-tag solo-tag">单人</span>}
+          {match.visibility === 'private' && <span className="private-tag">私密</span>}
+        </span>
+        <span className="history-meta">
+          {timeAgo(when)} · {match.moveCount} 个动作 · #{match.matchId}
+          {delta !== null && (
+            <span
+              className={`history-elo${delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : ''}`}
+              title="本局 Elo 变化"
+            >
+              {delta > 0 ? `+${delta}` : delta}
             </span>
-            {match.solo && <span className="private-tag solo-tag">单人</span>}
-            {match.visibility === 'private' && <span className="private-tag">私密</span>}
-          </span>
-          <span className="history-meta">
-            {timeAgo(when)} · {match.moveCount} 个动作 · #{match.matchId}
-          </span>
+          )}
         </span>
-        <span className={`history-status status-${match.status}`}>{statusLabel(match)}</span>
       </Link>
+      <span className={`history-status status-${match.status}`}>{statusLabel(match)}</span>
     </li>
   );
 }
@@ -84,6 +106,10 @@ export function ProfilePage() {
   const [nameValue, setNameValue] = useState('');
   const [savingName, setSavingName] = useState(false);
   const [nameError, setNameError] = useState('');
+  const [bioOpen, setBioOpen] = useState(false);
+  const [bioValue, setBioValue] = useState('');
+  const [savingBio, setSavingBio] = useState(false);
+  const [bioError, setBioError] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -116,6 +142,15 @@ export function ProfilePage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [renameOpen]);
 
+  useEffect(() => {
+    if (!bioOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setBioOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [bioOpen]);
+
   function openRename() {
     setNameValue(profile?.user.name ?? '');
     setNameError('');
@@ -144,6 +179,32 @@ export function ProfilePage() {
       setNameError(errorMessage(err));
     } finally {
       setSavingName(false);
+    }
+  }
+
+  function openBio() {
+    setBioValue(profile?.user.bio ?? '');
+    setBioError('');
+    setBioOpen(true);
+  }
+
+  async function submitBio(e: FormEvent) {
+    e.preventDefault();
+    if (savingBio) return;
+    setSavingBio(true);
+    setBioError('');
+    try {
+      const res = await api.setBio(bioValue.trim() || null);
+      setCachedMe(res.user);
+      setMe(res.user);
+      setProfile((prev) =>
+        prev ? { ...prev, user: { ...prev.user, bio: res.user.bio } } : prev,
+      );
+      setBioOpen(false);
+    } catch (err) {
+      setBioError(errorMessage(err));
+    } finally {
+      setSavingBio(false);
     }
   }
 
@@ -208,10 +269,27 @@ export function ProfilePage() {
             </span>
             加入于 {timeAgo(profile.user.createdAt)}
           </p>
+          <p className={`profile-bio${profile.user.bio ? '' : ' is-empty'}`}>
+            {profile.user.bio ??
+              (isMe ? '还没有自我介绍，写一句让牌友认识你。' : '这位玩家还没有写自我介绍。')}
+          </p>
           {isMe && (
-            <button type="button" className="btn btn-ghost btn-sm profile-rename" onClick={openRename}>
-              修改昵称
-            </button>
+            <div className="profile-identity-actions">
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm profile-rename"
+                onClick={openRename}
+              >
+                修改昵称
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm profile-rename"
+                onClick={openBio}
+              >
+                编辑简介
+              </button>
+            </div>
           )}
         </div>
 
@@ -239,6 +317,28 @@ export function ProfilePage() {
             </div>
           )}
         </div>
+      </section>
+
+      <section className="panel profile-elo">
+        <div className="panel-head">
+          <h2>Elo 积分</h2>
+          <span className="muted small">每个游戏独立计分 · 初始 1500 · K=40 · 按名次两两结算</span>
+        </div>
+        <ul className="elo-list">
+          {profile.ratings.map((rating) => (
+            <li key={rating.gameId}>
+              <span className="elo-game">{rating.gameName}</span>
+              <strong className={`elo-rating${rating.rating >= 1500 ? ' is-up' : ' is-down'}`}>
+                {rating.rating}
+              </strong>
+              <span className="elo-record muted small">
+                {rating.games > 0
+                  ? `${rating.games} 局 · ${rating.wins} 胜 ${rating.losses} 负 ${rating.draws} 和`
+                  : '还没结算过对局'}
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section className="panel profile-history">
@@ -301,6 +401,42 @@ export function ProfilePage() {
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={savingName}>
                   {savingName ? '保存中…' : '保存'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {bioOpen && (
+        <div className="dialog-backdrop" onClick={() => setBioOpen(false)}>
+          <div
+            className="dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="编辑自我介绍"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="dialog-title">自我介绍</h2>
+            <p className="dialog-hint">最多 100 字，展示在你的主页上。</p>
+            <form onSubmit={submitBio}>
+              <textarea
+                className="input bio-input"
+                value={bioValue}
+                maxLength={100}
+                rows={3}
+                autoFocus
+                placeholder="喜欢什么游戏、什么时候常在线……"
+                onChange={(e) => setBioValue(e.target.value)}
+                aria-label="自我介绍"
+              />
+              <p className="bio-count muted small">{Array.from(bioValue).length}/100</p>
+              {bioError && <p className="form-error">{bioError}</p>}
+              <div className="dialog-actions">
+                <button type="button" className="btn btn-ghost" onClick={() => setBioOpen(false)}>
+                  取消
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={savingBio}>
+                  {savingBio ? '保存中…' : '保存'}
                 </button>
               </div>
             </form>

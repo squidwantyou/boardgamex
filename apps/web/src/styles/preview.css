@@ -728,6 +728,23 @@ body.pv-body {
   border-color: var(--pv-ink-soft);
   background: var(--pv-ink-soft);
 }
+.pv-seat-link {
+  display: inline-flex;
+  text-decoration: none;
+}
+.pv-seat.is-player {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  color: #fff;
+  font-family: var(--pv-sans);
+  font-size: 10px;
+  font-style: normal;
+  line-height: 1;
+}
 .pv-room-age {
   font-size: 11.5px;
   letter-spacing: 0.05em;

@@ -64,7 +64,7 @@
 
 ## 当前状态 / 未完成
 
-- **站点**：4 个游戏（四季物语、炸飞机、黑白棋、骰戏），骰戏支持 1–4 人 + AI 对手；主页 `/` 为纸墨风新大厅，旧大厅在 `/classic`；`/bgx/progress/` 实时读 `/api/progress`。最新标志性入口：`index-C7VDw0mv.js`（12-07 06:05，框架 B18/#134 等待房本局人数），压缩前文档末版 `e8b25fc`。
+- **站点**：4 个游戏（四季物语、炸飞机、黑白棋、骰戏），骰戏支持 1–4 人 + AI 对手；主页 `/` 为纸墨风新大厅，旧大厅在 `/classic`；`/bgx/progress/` 实时读 `/api/progress`。最新标志性入口：`index-BFjn4hMA.js`（12-07 17:41，框架大升级：Elo/全游戏反馈/调座位/组队接口/主页 Elo+bio）。
 - **架构**：`@bgx/seasons` 是外部 workspace 包（`../bgx_seasons`），根仓库为唯一真版本，submodule 只剩下 `bgx_yatzy`。
 - **T8.9 SSR 6ms 预算未达标**：实测多在 6.0–6.8ms（超 6ms 预算 0.2–0.8ms），现按脚本 `SSR_BUDGET_MS=8` 放宽并回执实数，待内存宽裕时复测定标。
 - **A4**：iOS < 16.4 真机复核未做（代码侧 lookbehind 已清除）。
@@ -87,3 +87,19 @@
 - 15:25 · 部署四季卡名规范（`bgx_seasons` `7042110`）：9 个中文名按用户指定改名，英文撇号统一 ASCII；
   `deploy-local.sh` 15:25:29 完成，healthz OK，入口 `index-BRRPGaeY.js`（旧 `index-t9y0wZ_q.js`）。
   线上验证：bundle 中 9 个旧名均为 0 处、新名齐全；部署产物卡表无 U+2032/U+2019，引擎日志字符串同步。
+
+### 2026-12-07 框架大升级（Elo / 全游戏反馈 / 房主调座位 / 组队接口 / 玩家主页 / 自我介绍）
+
+用户需求（六项，先后端后前端、同步文档）：Elo（每游戏初始 1500、K=40、多人两两结算）、每个游戏都有反馈且新游戏自动有、等待页房主可调座位顺序、框架层组队接口（如 4 人 2v2）、点头像进主页看 Elo 与历史、账号 100 字以内自我介绍。
+
+- Elo（后端）：新建 `apps/server/src/ratings.ts`：`BASE_RATING=1500`、`K_FACTOR=40`、`MIN_RATING=100`；`settleMatchRatings` 只结算 finished/未中止/≥2 真人；名次优先 `match_rankings` → `engine.rankings` → `winner_seat`（平局全 1）；每对玩家 `expected=1/(1+10^((Rb-Ra)/400))`、`delta=40*(score-expected)` 双向累加，4 人全 1500 约 +60/+20/-20/-60；用赛前分数、`match_rating_changes` 幂等、取整后不低于 100；`backfillRatings()` 启动补历史。`matches.applyAction` 终局后结算，失败只记日志。表 `player_ratings`（每账号每游戏一行）+ `match_rating_changes`。选两两结算而不是「赢家 +N/输家 -N」是因为需求明确「赢过排名靠后的每个玩家分别结算」，且能自然处理 3/4 人局与平局。
+- 座位顺序（后端）：`matches.reorderSeats`（`PUT /api/matches/:id/seats`）host+waiting，order 必须与当前座位等长且同集合，按 userId 重排并重映射队伍，写 `seats_reordered` 事件；前端等待页每个玩家行有 ↑/↓（仅房主、仅等待阶段）。
+- 组队（框架接口）：`GameMeta.teamSizes`（例 `[2,2]`）、`TeamInfo`、`MatchView.teams/teamSizes`、`PlayerInfo.team`、`you.team`；`matches.setTeams`（`PUT /api/matches/:id/teams`）host 校验人数/唯一/全覆盖；`expectedPlayersOf` 在 teamSizes 存在时锁人数；`startMatch` 要求 `teams_required`、拒绝 bot 补位；`engine.setup(..., { teams })`（`SetupContext`）。入座/离席会清空队伍并广播 `teams_cleared`。等待页自动出现分队区（按座位/随机/清除），未分队开始按钮禁用。当前无游戏声明 teamSizes，用测试插件 `test-team` 验证。
+- 反馈（自动）：`MatchPage` 增加框架级「反馈」按钮（任何阶段、任何游戏都有），弹窗自动带 `gameId/gameName/matchId`；`FeedbackDialog` 默认 gameId 改为 `bgx`，新增 `gameName` 与通用文案；四季牌桌内入口显式传 `gameId="seasons" gameName="四季物语"`。因此未来新游戏不需要接反馈。
+- 自我介绍：`users.bio`、`BIO_MAX=100`、`sanitizeBio`（去控制字符/压空白/按码点截断）、`setUserBio`、`POST /api/me/bio`（超 100 字 `invalid_bio`）；`PublicUser.bio`；主页展示，本人可编辑/清空。
+- 玩家主页：`getPlayerProfile` 返回 `bio`、`ratings`（每个已注册游戏一行，没下过显示 1500/0 局）、每局 `ratingBefore/After/Delta`；前端 ProfilePage 新增简介区/编辑弹窗、Elo 列表、历史行 Elo 变化；历史对手头像可进主页；大厅座位圆点改为玩家首字头像并链接 `/p/:id`（原玩家列表/页头/聊天已有链接）。
+- 测试：新增 `apps/server/src/ratings-teams.test.ts` 12 例（2/4 人结算、幂等、平局、单人、座位重排、分队与开局、离座清队、bio 清洗/截断/主页）；server 全量 17 文件 122 tests 通过；seasons 测试见下条；protocol/game-kit/seasons/web 均构建通过。
+- 文档：`docs/games/developing-games.md` 新增 §3.10 组队、重写 §5「框架自动提供什么」、补错误码/事件/检查清单（新游戏不写积分/反馈/主页代码）；`docs/architecture/README.md` 补 API/数据模型/`ratings.ts`/Elo 规则/`SetupContext`；`docs/architecture/FILE-MAP.md` 同步；根 `README.md` 补 Elo/组队/简介。
+- 17:40 · 全量验证：`@bgx/seasons` 17 文件 **1471 tests** 通过（Panel 反馈参数改动）、`@bgx/server` 17 文件 **122 tests** 通过（新增 `ratings-teams.test.ts` 12 例）；protocol/game-kit/seasons/web 构建通过（入口 `index-BFjn4hMA.js`，CSS `index-CQykGACK.css`）。
+- 17:41 · 部署六项升级：`deploy-local.sh` 17:41:39 完成、healthz OK；线上入口 `index-BFjn4hMA.js`（旧 `index-C7VDw0mv.js`）。线上验证：`e2e-smoke` **ALL CHECKS PASSED**（建房/入座/开局/落子/幂等/聊天/观战/认输/再来一局/账号全链路）；`GET /api/users/ZVDGHgTLqDrG` 返回 `bio:null` + 四个游戏的 ratings（含 1500/0 局）与历史局 Elo 字段；`POST /api/me/bio` 写入成功、101 字返回 `invalid_bio`「自我介绍最多 100 个字」、`{"bio":null}` 可清空；`sudo sqlite3` 确认 `player_ratings` 96 行、`match_rating_changes` 229 行（启动时 `backfillRatings` 已把历史终局补算完）。未截图：available 807MB < 1200MB 规则。
+- 17:42 · 未做/遗留：组队目前只有框架与测试插件（无线上游戏声明 `teamSizes`）；Elo 组队局仍按个人名次结算（如需按队伍胜负需改 `ratings.ts`，属框架改动）；SSR 冒烟本轮未跑（前端大改应补）；`docs/bgx-ai-engine-research-2026-12-05.md` 仍是未跟踪文件，未纳入本次提交。

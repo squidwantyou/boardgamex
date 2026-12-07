@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { GameOptionDefinition } from '@bgx/protocol';
 import { FeedbackDialog } from '../components/FeedbackDialog';
 import { Toast } from '../components/Toast';
-import { timeAgo } from '../lib/format';
+import { hueOf, timeAgo } from '../lib/format';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useLobby } from './lobby/useLobby';
 import '../styles/preview.css';
@@ -354,13 +354,34 @@ export function Preview() {
                         className="pv-seats"
                         aria-label={`${match.playerCount} / ${match.maxPlayers} 席 · 本局 ${match.expectedPlayers} 人`}
                       >
-                        {Array.from({ length: match.maxPlayers }).map((_, seat) => (
-                          <i
-                            key={seat}
-                            className={`pv-seat${seat < match.playerCount ? ' is-taken' : ''}`}
-                            title={`座位${SEAT_CN[seat] ?? seat + 1}`}
-                          />
-                        ))}
+                        {Array.from({ length: match.maxPlayers }).map((_, seat) => {
+                          const player = match.players.find((entry) => entry.seat === seat) ?? null;
+                          if (player && !player.bot) {
+                            return (
+                              <Link
+                                key={seat}
+                                to={`/p/${player.userId}`}
+                                className="pv-seat-link"
+                                title={`${player.name} · 座位${SEAT_CN[seat] ?? seat + 1}`}
+                                aria-label={`查看 ${player.name} 的主页`}
+                              >
+                                <i
+                                  className="pv-seat is-taken is-player"
+                                  style={{ background: `hsl(${hueOf(player.userId)} 52% 40%)` }}
+                                >
+                                  {player.name.slice(0, 1)}
+                                </i>
+                              </Link>
+                            );
+                          }
+                          return (
+                            <i
+                              key={seat}
+                              className={`pv-seat${player ? ' is-taken' : ''}`}
+                              title={`座位${SEAT_CN[seat] ?? seat + 1}`}
+                            />
+                          );
+                        })}
                       </span>
                       <span className="pv-room-age">{timeAgo(match.createdAt)}</span>
                       <span className="pv-room-actions">

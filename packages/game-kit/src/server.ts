@@ -1,5 +1,22 @@
 import type { ZodType } from 'zod';
-import type { GameCatalog, GameEvent, GameOptionValues, RandomSource } from '@bgx/protocol';
+import type {
+  GameCatalog,
+  GameEvent,
+  GameOptionValues,
+  RandomSource,
+  TeamInfo,
+} from '@bgx/protocol';
+
+/**
+ * 组队开局上下文。meta.teamSizes 非空的游戏会在 setup 收到它：
+ * 每队人数、队名、队伍占用的座位。座位号与后续 reduce 的 seat 一致。
+ *
+ * 现在的所有游戏都是个人赛，可以不声明 teamSizes、忽略这个参数；
+ * 框架已经把「等待页分队 → 开局校验 → 视图广播」整条链路准备好。
+ */
+export interface SetupContext {
+  teams?: TeamInfo[];
+}
 
 export type ReduceResult<S> =
   | { ok: true; state: S; events: GameEvent[] }
@@ -21,8 +38,12 @@ export interface GameEngine<
   A = unknown,
   O extends GameOptionValues = GameOptionValues,
 > {
-  /** 创建初始状态；playerCount 是实际入座人数，options 是已校验的开局选项，rng 由框架按房间种子注入 */
-  setup(playerCount: number, options: O, rng: RandomSource): S;
+  /**
+   * 创建初始状态；playerCount 是实际入座人数（含 AI），options 是已校验的开局选项，
+   * rng 由框架按房间种子注入。支持组队的游戏在 meta.teamSizes 中声明人数，
+   * 并从 ctx.teams 读取分队结果（此时 playerCount 等于各队人数之和）。
+   */
+  setup(playerCount: number, options: O, rng: RandomSource, ctx?: SetupContext): S;
   /**
    * 由服务端在事务中调用；seat 从 0 开始。
    * ctx.rng 由框架按「房间种子 + 本次动作 seq」派生，保证重放时同一动作得到同一随机序列。

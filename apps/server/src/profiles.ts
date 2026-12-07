@@ -2,11 +2,13 @@ import type { PlayerProfile, ProfileMatch, ProfileResult, Visibility } from '@bg
 import { db } from './db.js';
 import { AppError } from './errors.js';
 import { getGame } from './games/registry.js';
+import { listRatings, ratingChangesForUser } from './ratings.js';
 
 interface UserProfileRow {
   id: string;
   name: string;
   username: string | null;
+  bio: string | null;
   created_at: number;
 }
 
@@ -96,7 +98,7 @@ function seatsFor(matchIds: readonly string[]): Map<string, SeatNameRow[]> {
  */
 export function getPlayerProfile(userId: string, viewerId: string | null): PlayerProfile {
   const user = db
-    .prepare('SELECT id, name, username, created_at FROM users WHERE id = ?')
+    .prepare('SELECT id, name, username, bio, created_at FROM users WHERE id = ?')
     .get(userId) as (Record<string, unknown> & UserProfileRow) | undefined;
   if (!user) throw new AppError('user_not_found', '玩家不存在', 404);
 
@@ -125,6 +127,8 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
     (row) => row.visibility !== 'private' || viewerId === userId || viewerSeats.has(row.id),
   );
   const seatsByMatch = seatsFor(visibleRows.map((row) => row.id));
+  // Elo 变化按局取一次；没有结算记录的老局返回 null，不假装是 0。
+  const ratingChanges = ratingChangesForUser(userId);
 
   const matches: ProfileMatch[] = [];
   for (const row of visibleRows) {
@@ -152,6 +156,8 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
     else if (winner === null) result = 'draw';
     else result = winner === row.my_seat ? 'win' : 'loss';
 
+    const rating = ratingChanges.get(row.id) ?? null;
+
     matches.push({
       matchId: row.id,
       gameId: row.game_id,
@@ -168,6 +174,9 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
       moveCount: Number(row.seq),
       players,
       opponentName,
+      ratingBefore: rating ? rating.before : null,
+      ratingAfter: rating ? rating.after : null,
+      ratingDelta: rating ? rating.delta : null,
     });
   }
 
@@ -185,9 +194,11 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
       id: String(user.id),
       name: String(user.name),
       username: user.username === null ? null : String(user.username),
+      bio: user.bio === null ? null : String(user.bio),
       createdAt: Number(user.created_at),
     },
     stats,
+    ratings: listRatings(userId),
     matches,
   };
 }

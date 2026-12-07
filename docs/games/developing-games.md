@@ -9,6 +9,10 @@ protocol 类型/校验  +  服务端纯函数引擎  +  前端 UI 插件
 三块都按目录自动发现。新增游戏时**不需要修改框架代码**，也不需要改 `package.json`、注册表、`MatchPage`、`Lobby`。
 
 > 快速结论：照抄一个现有游戏目录（`reversi` 或 `plane-bomb`），替换规则、协议和界面即可。
+>
+> **2026-12-07 起框架自动提供**（新游戏什么都不用写）：Elo 积分（每游戏独立、初始 1500、K=40、
+> 多人两两结算）、每个游戏的对局内反馈入口、房主等待页调座位顺序、玩家主页（bio + Elo + 历史）、
+> 组队接口（`meta.teamSizes`，当前无游戏启用）。细节见 §3.10 与 §5。
 
 ---
 
@@ -430,6 +434,55 @@ interface GameEngine<S, V, A, O> {
 
 参考实现：`apps/server/src/games/yatzy/ai.ts`、`apps/server/src/matches.ts`（`scheduleBots` / `resumeBotMatches`）、`apps/web/src/pages/MatchPage.tsx`（bot 标签）。
 
+### 3.10 组队玩法（框架接口已就绪，暂无游戏启用）
+
+有些游戏适合 4 人 2v2。框架已经把「分队」做成通用能力，游戏只需要声明每队人数，
+剩下的人数锁定、等待页分队 UI、开局校验、视图下发都由框架负责。
+
+```ts
+// packages/protocol/src/games/<id>.ts —— catalog 里声明
+export const yourCatalog: GameCatalog = {
+  id: 'your-game',
+  // ...
+  minPlayers: 4,
+  maxPlayers: 4,
+  teamSizes: [2, 2], // 两队、每队 2 人；和必须等于本局人数
+};
+```
+
+引擎的 `setup` 会收到已经分好的队伍：
+
+```ts
+interface SetupContext {
+  teams?: TeamInfo[]; // [{ id: 0, name: '队伍 1', seats: [0, 1] }, ...]
+}
+
+setup(playerCount, options, rng, ctx) {
+  const teams = ctx?.teams;
+  // 把 seat -> team 记进状态，后面 reduce/view 用
+}
+```
+
+约定与边界：
+
+1. `teamSizes` 一旦声明，`expectedPlayers` 就固定为各队人数之和，房主不能改人数；
+   `POST /api/matches/:id/expected` 返回 `expected_locked_by_teams`。
+2. 等待页由 `MatchPage` 自动渲染分队区（按座位分队 / 随机分队 / 清除），房主通过
+   `PUT /api/matches/:id/teams` 提交；新玩家入座、有人离席、房主调座位顺序都会清空或
+   按玩家重映射队伍，不会出现「队伍指向错误的人」。
+3. 开局要求队伍已完整覆盖所有座位，否则 `start` 返回 `teams_required`；
+   组队局暂不支持 AI 补位（`teams_with_bots_unsupported`）。
+4. `MatchView` 增加 `teamSizes`、`teams`，`PlayerInfo` 增加 `team`，`you.team` 是当前
+   查看者的队伍序号；引擎/前端都从 view 读，不要自己再算一遍。
+5. 名次与 Elo：组队局目前仍按**个人名次**结算 Elo（`rankings()` 返回每个人名次）。
+   如果将来要按队伍胜负结算，需要先在 `ratings.ts` 加队伍口径——这是框架改动，
+   不是插件改动。
+6. 当前所有线上游戏（黑白棋、炸飞机、骰戏、四季物语）都是个人赛，不声明 `teamSizes`；
+   新游戏要组队时按上面的方式接入即可。
+
+测试参考：`apps/server/src/ratings-teams.test.ts` 里的 `test-team` 插件（`teamSizes:[2,2]`），
+覆盖未分队不能开局、分队后 `view.teams`/`player.team` 正确、离席清空队伍。
+
 ---
 
 ## 4. 前端 UI 插件
@@ -556,7 +609,19 @@ interface GameUiPlugin<V> {
 - 创建/加入房间、公开/私密、房间号、邀请链接、入座/观战
 - 开局选项：创建时传入、等待页房主可改，自动校验/重建状态/广播
 - 1-N 人房间（`minPlayers=1 && maxPlayers=1` 即单人）、房主手动开始（`POST /api/matches/:id/start`）
-- 对局种子与可复现随机源（`setup(playerCount, options, rng)`）
+- 本局人数（`expectedPlayers`）：房主在等待页设定，开局门槛自动生效
+- **房主调整座位顺序**：等待页点玩家行的 ↑/↓，走 `PUT /api/matches/:id/seats`；
+  服务端重排座位、按玩家重映射队伍、广播 `seats_reordered`。游戏插件不用接
+- **组队**：`meta.teamSizes` 声明后，人数锁定、分队 UI、开局校验、`setup(..., { teams })`
+  全部由框架完成（§3.10）
+- **Elo 积分**：终局自动结算，每个账号每个游戏独立、初始 1500、K=40、多人局两两结算；
+  单人局/AI 局/中止局不结算。游戏插件**不需要写任何积分代码**，只要正确实现
+  `finished` / `winner` / `rankings`（推荐）
+- **玩家反馈**：每个游戏的对局页都有框架提供的「反馈」入口，自动带上 `gameId/gameName/matchId`；
+  新游戏不需要自己接 `FeedbackDialog`（四季保留了自己的牌桌内入口，是额外文案，不是必需）
+- **玩家主页**：`/p/:userId` 展示 bio（≤100 字，本人可编辑）、每个游戏 Elo、历史对局与
+  每局 Elo 变化；大厅座位、房间玩家行、历史对手头像都可点进主页
+- 对局种子与可复现随机源（`setup(playerCount, options, rng, ctx?)`）
 - `POST /api/matches`、`GET /api/matches`、`POST /api/matches/:id/join`
 - Socket.IO 鉴权（Cookie）、`join / action / chat / leave`
 - `actionId` 幂等（`match_actions`），重复提交不会执行两次
@@ -572,6 +637,7 @@ interface GameUiPlugin<V> {
 - 动作集合、合法条件、错误码
 - 胜负/平局判定、回合/轮次语义
 - 哪些信息对本人可见、对观战者可见、终局是否公开
+- 组队局里「队伍怎么算胜负」——框架只负责把 `teams` 传进来并展示
 
 ---
 
@@ -605,13 +671,22 @@ socket.emit('action', {
 
 框架级：`game_not_found`、`match_not_found`、`not_in_match`、`match_not_active`、`match_not_started`、`match_full`、`bad_action`、`bad_message`、`not_enough_players`、`not_host`、`options_locked`、`resign_not_allowed`。
 
+座位/组队/Elo 相关（框架已有，新游戏不用实现）：
+
+- `expected_not_reached`：开局人数没到房主设定
+- `expected_locked`：开局后不能改人数
+- `expected_locked_by_teams`：组队游戏的人数由 `teamSizes` 决定
+- `invalid_seat_order` / `seats_locked`：调座位顺序的参数不对 / 已开局
+- `teams_unsupported` / `invalid_teams` / `teams_required` / `teams_with_bots_unsupported` / `teams_incomplete` / `teams_locked`
+- `invalid_bio`：自我介绍超过 100 字
+
 游戏级：自定义，例如 `not_your_turn`、`cell_taken`、`illegal_move`、`invalid_placement`。前端会把 `message` 直接弹 toast。
 
 ### 事件
 
 `reduce` 返回的 `events` 会写入 `match_events` 并广播。事件是公开信息，**不要**把秘密坐标、对手舰队、未结算报点写进去。
 
-事件要少：只发玩家需要即时看到的里程碑，常规状态变化靠 `MatchView` 的 `seq` 刷新。框架会把 `match_started`、`game_over`、`match_aborted`、`options_changed` 标为 `level:'major'`，其余默认 `info`。
+事件要少：只发玩家需要即时看到的里程碑，常规状态变化靠 `MatchView` 的 `seq` 刷新。框架会把 `match_started`、`game_over`、`match_aborted`、`options_changed`、`expected_changed`、`seats_reordered`、`teams_changed`、`teams_cleared` 标为 `level:'major'`，其余默认 `info`。
 
 ```ts
 { type: 'move', seat: 0, cell: 4 }
@@ -704,6 +779,13 @@ bash scripts/deploy.sh
 - [ ] 1–4 人同时行动：每人独立骰子/计分表，先填者等待，所有人填完才进下一轮，重置不丢分
 - [ ] 1–4 人同时行动：标签页可切换只读查看，实况事件带 seat 且不重复
 - [ ] AI 对手：`botCount` 补座、`botAction` 合法、自动完成一轮、重启恢复、AI 标签正确
-- [ ] 线上检查大厅、对局、观战、rematch、页面 meta
+- [ ] 组队游戏：catalog 声明 `teamSizes`，有人数锁定、分队 UI、未分队不能开局、`setup` 收到 `teams`
+- [ ] 组队游戏：确认 Elo 仍按个人名次结算（或另立框架改动，不要在插件里算分）
+- [ ] 不写任何积分/反馈/主页代码：Elo、反馈入口、bio、座位调整都由框架提供
+- [ ] 线上检查大厅、对局、观战、rematch、页面 meta，以及主页的 Elo/历史
 
 做到以上，框架不需要为这个游戏改动一行代码。
+
+> 2026-12-07 升级后，Elo、反馈、座位顺序、组队、玩家主页都是**框架自动提供**的；
+> 新游戏要做的只是「让引擎把名次算对」。如果发现必须改 `MatchPage`、`ratings.ts`
+> 才能让新游戏跑起来，先回到本文档确认是不是漏了 `rankings()` 或 `teamSizes`。

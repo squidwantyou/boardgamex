@@ -14,8 +14,10 @@ const CATEGORIES = [
 type Category = (typeof CATEGORIES)[number]['id'];
 
 export interface FeedbackDialogProps {
-  /** 'bgx' 表示网站/框架反馈；'seasons' 表示对局内反馈（默认）。 */
+  /** 'bgx' 表示网站/框架反馈；其余按游戏 id 归档（默认 bgx）。 */
   gameId?: string;
+  /** 游戏显示名，用于通用文案；新游戏不用改这里。 */
+  gameName?: string;
   matchId?: string | null;
   onClose: () => void;
 }
@@ -39,9 +41,31 @@ const COPY = {
   },
 } as const;
 
-/** 玩家反馈入口：把真实反馈写进服务端，夜间由维护者导出给开发方分析。 */
-export function FeedbackDialog({ matchId, gameId = 'seasons', onClose }: FeedbackDialogProps) {
-  const copy = COPY[gameId === 'bgx' ? 'bgx' : 'seasons'];
+/**
+ * 玩家反馈入口：把真实反馈写进服务端，夜间由维护者导出给开发方分析。
+ *
+ * 游戏内的入口由框架自动提供（对局页、每个游戏都有），所以新游戏不需要
+ * 自己接反馈；只有想写自己文案的游戏才需要传 gameName。
+ */
+export function FeedbackDialog({
+  matchId,
+  gameId = 'bgx',
+  gameName,
+  onClose,
+}: FeedbackDialogProps) {
+  const name = gameName?.trim() || '这个游戏';
+  const copy =
+    gameId === 'bgx'
+      ? COPY.bgx
+      : gameId === 'seasons'
+        ? COPY.seasons
+        : {
+            title: `${name}反馈`,
+            intro: '遇到规则错误、界面看不懂、或者有改进想法，都可以写在这里，会带上本局记录。',
+            placeholder: '发生了什么？当时在哪个阶段、点了什么、你期望的结果是什么？',
+            done: '继续游戏',
+            doneHint: '反馈会进入开发者的复盘清单，用来优先修真实对局里遇到的问题。',
+          };
   const [category, setCategory] = useState<Category>('bug');
   const [message, setMessage] = useState('');
   const [contact, setContact] = useState('');

@@ -17,6 +17,7 @@ import { useToast } from '../hooks/useToast';
 import { getGameUi } from '../games';
 import type { StartedMatchView } from '../games/types';
 import { Chat } from '../components/Chat';
+import { FeedbackDialog } from '../components/FeedbackDialog';
 import { GameOptions } from '../components/GameOptions';
 import { Toast } from '../components/Toast';
 import { hueOf, timeAgo } from '../lib/format';
@@ -70,9 +71,12 @@ export function MatchPage() {
   const [connMessage, setConnMessage] = useState('');
   const [joinAttempt, setJoinAttempt] = useState(0);
   const [notFound, setNotFound] = useState(false);
-  const [busy, setBusy] = useState<'resign' | 'rematch' | 'join' | 'start' | 'abort' | 'leave' | null>(null);
+  const [busy, setBusy] = useState<
+    'resign' | 'rematch' | 'join' | 'start' | 'abort' | 'leave' | 'seats' | 'teams' | null
+  >(null);
   const [optionBusy, setOptionBusy] = useState(false);
   const [expectedBusy, setExpectedBusy] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const socketRef = useRef<Socket | null>(null);
 
@@ -378,6 +382,61 @@ export function MatchPage() {
     }
   }
 
+  /** 房主在等待页调整座位顺序：上移/下移，服务端按 userId 重排。 */
+  async function moveSeat(userId: string, delta: -1 | 1) {
+    if (!view || !isHost || !waiting || busy) return;
+    const ids = view.players.map((player) => player.userId);
+    const index = ids.indexOf(userId);
+    const target = index + delta;
+    if (index < 0 || target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target]!, ids[index]!];
+    setBusy('seats');
+    try {
+      await api.reorderSeats(matchId, ids);
+    } catch (err) {
+      show(errorMessage(err), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /** 分队（框架接口）：当前只有测试游戏声明 teamSizes，界面按 teamSizes 自动出现。 */
+  async function assignTeams(mode: 'contiguous' | 'random' | 'clear') {
+    if (!view || !isHost || !waiting || busy) return;
+    if (mode === 'clear') {
+      setBusy('teams');
+      try {
+        await api.setTeams(matchId, null);
+      } catch (err) {
+        show(errorMessage(err), 'error');
+      } finally {
+        setBusy(null);
+      }
+      return;
+    }
+    const sizes = view.teamSizes ?? [];
+    const seats = view.players.map((player) => player.seat);
+    if (!sizes.length || seats.length !== sizes.reduce((sum, size) => sum + size, 0)) {
+      show(`需要 ${sizes.reduce((sum, size) => sum + size, 0)} 名玩家才能分队`, 'error');
+      return;
+    }
+    const pool = mode === 'random' ? [...seats].sort(() => Math.random() - 0.5) : [...seats];
+    let cursor = 0;
+    const teams = sizes.map((size, index) => {
+      const teamSeats = pool.slice(cursor, cursor + size).sort((a, b) => a - b);
+      cursor += size;
+      return { name: `队伍 ${index + 1}`, seats: teamSeats };
+    });
+    setBusy('teams');
+    try {
+      await api.setTeams(matchId, teams);
+    } catch (err) {
+      show(errorMessage(err), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function copyInvite() {
     const link = `${window.location.origin}${import.meta.env.BASE_URL}m/${matchId}`;
     try {
@@ -415,6 +474,8 @@ export function MatchPage() {
     (_, index) => minPlayers + index,
   );
   const solo = view?.solo ?? summary?.solo ?? false;
+  const teamSizes = view?.teamSizes ?? summary?.teamSizes ?? null;
+  const isTeamGame = Boolean(teamSizes && teamSizes.length > 0);
   const playerCount = view?.players.length ?? summary?.playerCount ?? 0;
   const full = playerCount >= maxPlayers;
   const startedView =
@@ -699,6 +760,67 @@ export function MatchPage() {
               </div>
             )}
 
+            {waiting && view && isTeamGame && (
+              <div className="teams-box">
+                <div className="options-head">
+                  <span className="options-title">分队</span>
+                  <span className="muted small">
+                    {isHost ? `这个游戏按队伍进行（${teamSizes!.join(' v ')}）` : '由房主分队'}
+                  </span>
+                </div>
+                <ul className="teams-list">
+                  {view.teams ? (
+                    view.teams.map((team) => (
+                      <li key={team.id}>
+                        <span className="team-name">{team.name}</span>
+                        <span className="team-seats">
+                          {team.seats
+                            .map(
+                              (seat) =>
+                                view.players.find((player) => player.seat === seat)?.name ??
+                                `座位 ${seat + 1}`,
+                            )
+                            .join('、')}
+                        </span>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="muted small">还没有分队；分好队才能开始。</li>
+                  )}
+                </ul>
+                {isHost && (
+                  <div className="expected-picker">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      disabled={busy === 'teams' || conn !== 'online'}
+                      onClick={() => void assignTeams('contiguous')}
+                    >
+                      按座位分队
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-ghost"
+                      disabled={busy === 'teams' || conn !== 'online'}
+                      onClick={() => void assignTeams('random')}
+                    >
+                      随机分队
+                    </button>
+                    {view.teams && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-ghost"
+                        disabled={busy === 'teams' || conn !== 'online'}
+                        onClick={() => void assignTeams('clear')}
+                      >
+                        清除分队
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {waiting && view && optionDefs.length > 0 && (
               <div className="options-box">
                 <div className="options-head">
@@ -783,6 +905,16 @@ export function MatchPage() {
                   回到大厅
                 </Link>
               )}
+              {view && (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setFeedbackOpen(true)}
+                  title="这个入口由框架提供，所有游戏都有"
+                >
+                  反馈
+                </button>
+              )}
             </div>
           </section>
 
@@ -853,7 +985,37 @@ export function MatchPage() {
                           {player.name}
                           {player.bot && <span className="ai-tag">AI</span>}
                           {player.isYou && <span className="you-tag">你</span>}
+                          {isTeamGame && player.team !== null && (
+                            <span className="team-tag">
+                              {view?.teams?.find((team) => team.id === player.team)?.name ??
+                                `队伍 ${player.team + 1}`}
+                            </span>
+                          )}
                         </span>
+                        {waiting && isHost && !player.bot && (
+                          <span className="seat-movers">
+                            <button
+                              type="button"
+                              className="seat-move"
+                              disabled={busy === 'seats' || seat === 0}
+                              title="上移座位"
+                              aria-label={`把 ${player.name} 上移`}
+                              onClick={() => void moveSeat(player.userId, -1)}
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              className="seat-move"
+                              disabled={busy === 'seats' || seat === playerCount - 1}
+                              title="下移座位"
+                              aria-label={`把 ${player.name} 下移`}
+                              onClick={() => void moveSeat(player.userId, 1)}
+                            >
+                              ↓
+                            </button>
+                          </span>
+                        )}
                         {won && <span className="win-tag">胜</span>}
                         {badge && <span className="turn-tag">{badge}</span>}
                       </>
@@ -885,6 +1047,15 @@ export function MatchPage() {
           </section>
         </aside>}
       </div>
+
+      {feedbackOpen && (
+        <FeedbackDialog
+          gameId={view?.gameId ?? summary?.gameId ?? 'bgx'}
+          gameName={view?.gameName ?? summary?.gameName}
+          matchId={matchId}
+          onClose={() => setFeedbackOpen(false)}
+        />
+      )}
 
       {fullBleed && (!solo || (view?.visibility ?? summary?.visibility) === 'public') && (
         <>

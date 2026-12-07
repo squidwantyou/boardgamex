@@ -45,7 +45,7 @@ describe('Yatzy 1–4 人接入框架', () => {
     const hostView = buildView(publicMatch.id, host.id);
     expect(hostView.solo).toBe(false);
     expect(hostView.game).toBeNull();
-    expect(hostView.you).toEqual({ userId: host.id, seat: 0, spectator: false });
+    expect(hostView.you).toEqual({ userId: host.id, seat: 0, spectator: false, team: null });
 
     const spectator = createUser('围观群众');
     const spectatorView = buildView(publicMatch.id, spectator.id);
@@ -53,6 +53,7 @@ describe('Yatzy 1–4 人接入框架', () => {
       userId: spectator.id,
       seat: null,
       spectator: true,
+      team: null,
     });
 
     const privateMatch = createMatch('yatzy', host, 'private', {});

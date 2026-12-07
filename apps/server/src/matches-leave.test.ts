@@ -115,7 +115,7 @@ describe('abortMatch 在等待中即解散（反馈 #44：房主解散）', () =
     expect(view.aborted).toBe(true);
     expect(view.game).toBeNull();
     expect(view.startedAt).toBeNull();
-    expect(view.you).toEqual({ userId: b.id, seat: 1, spectator: false });
+    expect(view.you).toEqual({ userId: b.id, seat: 1, spectator: false, team: null });
   });
 
   it('非房主不能解散', () => {

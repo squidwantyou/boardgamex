@@ -105,6 +105,24 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ count }),
     }),
+  setBio: (bio: string | null) =>
+    request<{ user: Me }>('/me/bio', {
+      method: 'POST',
+      body: JSON.stringify({ bio }),
+    }),
+  reorderSeats: (id: string, order: string[]) =>
+    request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}/seats`, {
+      method: 'PUT',
+      body: JSON.stringify({ order }),
+    }),
+  setTeams: (
+    id: string,
+    teams: Array<{ name?: string; seats: number[] }> | null,
+  ) =>
+    request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}/teams`, {
+      method: 'PUT',
+      body: JSON.stringify({ teams }),
+    }),
   joinMatch: (id: string) =>
     request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}/join`, { method: 'POST' }),
   leaveMatch: (id: string) =>
@@ -136,7 +154,7 @@ export const api = {
     ),
 };
 
-export type Me = { id: string; name: string; username: string | null };
+export type Me = { id: string; name: string; username: string | null; bio: string | null };
 
 let meCache: Me | null = null;
 let mePromise: Promise<Me> | null = null;

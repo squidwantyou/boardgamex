@@ -10,6 +10,7 @@ import type {
   MatchView,
   MatchReplay,
   PlayerInfo,
+  TeamInfo,
   Visibility,
 } from '@bgx/protocol';
 import { db, tx, type UserRow } from './db.js';
@@ -18,6 +19,7 @@ import type { AnyGamePlugin } from './games/types.js';
 import { createRng } from './random.js';
 import { AppError } from './errors.js';
 import { hasReplayFrames, recordReplayFrame, replayFrame } from './replay.js';
+import { settleMatchRatings } from './ratings.js';
 
 export interface MatchRow {
   id: string;
@@ -28,6 +30,8 @@ export interface MatchRow {
   options: string;
   /** 本局设定人数（#134）；旧行为 NULL，读取时按 minPlayers */
   expected_players: number | null;
+  /** 分队结果 JSON（TeamInfo[]）；未分队为 NULL */
+  teams: string | null;
   seed: string;
   aborted: number;
   winner_seat: number | null;
@@ -119,6 +123,8 @@ const MAJOR_EVENTS = new Set([
   'match_aborted',
   'options_changed',
   'expected_changed',
+  'teams_changed',
+  'seats_reordered',
 ]);
 function withEventLevels(events: GameEvent[]): GameEvent[] {
   return events.map((event) => ({
@@ -177,7 +183,7 @@ function runBotTurn(matchId: string): void {
       try {
         applyAction(
           matchId,
-          { id: bot.user_id, name: bot.name, username: null },
+          { id: bot.user_id, name: bot.name, username: null, bio: null },
           action,
           `bot:${bot.user_id}:${fresh.seq}:${step}`,
         );
@@ -225,6 +231,7 @@ function toMatchRow(row: Record<string, unknown>): MatchRow {
     visibility: row.visibility as Visibility,
     options: String(row.options ?? '{}'),
     expected_players: row.expected_players == null ? null : Number(row.expected_players),
+    teams: row.teams == null ? null : String(row.teams),
     seed: String(row.seed ?? ''),
     aborted: Number(row.aborted ?? 0),
     winner_seat: row.winner_seat == null ? null : Number(row.winner_seat),
@@ -294,10 +301,57 @@ export function expectedPlayersOf(
   engine: AnyGamePlugin,
   row: Pick<MatchRow, 'expected_players'>,
 ): number {
-  const fallback = engine.meta.minPlayers;
+  // 支持组队的游戏人数由 teamSizes 决定（如 2v2 固定 4 人），不接受房主另设。
+  const teamTotal = teamTotalOf(engine);
+  const fallback = teamTotal ?? engine.meta.minPlayers;
   const raw = row.expected_players;
   if (raw == null || !Number.isFinite(raw)) return fallback;
+  if (teamTotal !== null) return teamTotal;
   return Math.min(engine.meta.maxPlayers, Math.max(engine.meta.minPlayers, Math.floor(raw)));
+}
+
+/** teamSizes 之和（夹在 min/max 内）；不支持组队时返回 null。 */
+function teamTotalOf(engine: AnyGamePlugin): number | null {
+  const sizes = engine.meta.teamSizes;
+  if (!sizes || sizes.length === 0) return null;
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  return Math.min(engine.meta.maxPlayers, Math.max(engine.meta.minPlayers, total));
+}
+
+/**
+ * 读取分队结果。格式非法/空队伍时视为未分队，避免一条坏 JSON 卡死房间。
+ * 队伍名做一次清洗，防止控制字符进入广播与页面。
+ */
+export function teamsOf(
+  engine: AnyGamePlugin,
+  row: Pick<MatchRow, 'teams'>,
+): TeamInfo[] | null {
+  if (!row.teams) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(row.teams);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || parsed.length === 0) return null;
+  const teams: TeamInfo[] = [];
+  for (const [index, raw] of parsed.entries()) {
+    const entry = (raw ?? {}) as Record<string, unknown>;
+    const seats = Array.isArray(entry.seats)
+      ? entry.seats
+          .map((seat) => Number(seat))
+          .filter((seat) => Number.isInteger(seat) && seat >= 0)
+          .sort((a, b) => a - b)
+      : [];
+    const name =
+      typeof entry.name === 'string' && entry.name.trim()
+        ? entry.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16)
+        : `队伍 ${index + 1}`;
+    teams.push({ id: index, name, seats });
+  }
+  if (teams.some((team) => team.seats.length === 0)) return null;
+  if (!engine.meta.teamSizes) return null;
+  return teams;
 }
 
 /** 读取库里已存的选项；旧对局没有该字段时回落到默认值。 */
@@ -336,7 +390,7 @@ export function createMatch(
       host.id,
       visibility,
       JSON.stringify(options),
-      engine.meta.minPlayers,
+      expectedPlayersOf(engine, { expected_players: null }),
       seed,
       state,
       now,
@@ -420,6 +474,13 @@ export function setExpectedPlayers(
       400,
     );
   }
+  if (teamTotalOf(engine) !== null) {
+    throw new AppError(
+      'expected_locked_by_teams',
+      '这个游戏按队伍人数开局，本局人数由组队设置决定',
+      409,
+    );
+  }
   if (count === expectedPlayersOf(engine, row)) return getSummary(matchId)!;
 
   const nextSeq = row.seq + 1;
@@ -447,6 +508,176 @@ export function setExpectedPlayers(
   return getSummary(matchId)!;
 }
 
+/**
+ * 房主调整座位顺序（2026-12-07 升级）。
+ *
+ * 只允许等待阶段；`order` 是完整的新座位表（userId 数组，下标即新座位号），
+ * 必须与当前玩家集合完全一致。已分好的队伍会按「玩家」重新映射到新座位，
+ * 不会因为换座而失效。AI 不参与等待页，因此这里不接受 bot。
+ */
+export function reorderSeats(
+  matchId: string,
+  user: UserRow,
+  rawOrder: unknown,
+): MatchSummary {
+  const row = getMatchRow(matchId);
+  if (!row) throw new AppError('match_not_found', '房间不存在', 404);
+  if (row.host_id !== user.id) {
+    throw new AppError('not_host', '只有房主可以调整座位顺序', 403);
+  }
+  if (row.status !== 'waiting') {
+    throw new AppError('seats_locked', '对局已经开始，座位顺序已锁定', 409);
+  }
+
+  const seats = listSeats(matchId);
+  if (!Array.isArray(rawOrder) || rawOrder.length !== seats.length) {
+    throw new AppError('invalid_seat_order', '座位顺序必须包含所有玩家', 400);
+  }
+  const order = rawOrder.map((id) => String(id));
+  const current = new Set(seats.map((seat) => seat.user_id));
+  const next = new Set(order);
+  if (next.size !== order.length || order.some((id) => !current.has(id))) {
+    throw new AppError('invalid_seat_order', '座位顺序里出现了不在房间里的玩家', 400);
+  }
+  if (order.every((id, index) => seats[index]?.user_id === id)) {
+    return getSummary(matchId)!;
+  }
+
+  const byUser = new Map(seats.map((seat) => [seat.user_id, seat]));
+  const oldSeatOf = new Map(seats.map((seat) => [seat.user_id, seat.seat]));
+  const newSeatOf = new Map(order.map((id, index) => [id, index]));
+
+  // 队伍按玩家重映射：seats 里的旧座位号换成这些玩家现在的新座位号。
+  const teams = teamsOf(getGame(row.game_id), row);
+  const nextTeams =
+    teams?.map((team) => ({
+      ...team,
+      seats: team.seats
+        .map((seat) => seats.find((entry) => entry.seat === seat)?.user_id)
+        .filter((id): id is string => Boolean(id))
+        .map((id) => newSeatOf.get(id)!)
+        .sort((a, b) => a - b),
+    })) ?? null;
+
+  const nextSeq = row.seq + 1;
+  const now = Date.now();
+  const event: GameEvent = { type: 'seats_reordered', order };
+
+  tx(() => {
+    db.prepare('DELETE FROM match_seats WHERE match_id = ?').run(matchId);
+    const insert = db.prepare(
+      'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at) VALUES (?, ?, ?, ?, ?)',
+    );
+    order.forEach((id, index) => {
+      const seat = byUser.get(id)!;
+      insert.run(matchId, index, seat.user_id, seat.name, seat.joined_at);
+    });
+    db.prepare(
+      `UPDATE matches
+          SET teams = ?, version = version + 1, seq = ?
+        WHERE id = ?`,
+    ).run(nextTeams ? JSON.stringify(nextTeams) : null, nextSeq, matchId);
+    db.prepare(
+      'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(matchId, nextSeq, 0, 'seats_reordered', JSON.stringify([event]), now);
+  });
+
+  const formatted = withEventLevels([event])[0];
+  bus.emit('update', { matchId, events: [formatted], seq: nextSeq });
+  return getSummary(matchId)!;
+}
+
+/**
+ * 房主在等待页分队（2026-12-07 升级，框架接口）。
+ *
+ * 只有 catalog 声明了 `teamSizes` 的游戏可调用；`teams` 必须完整覆盖当前
+ * 所有座位、每队人数与 teamSizes 一一对应。传 null 表示清除分队。
+ * 新玩家入座/玩家离席/改座位顺序时框架会维护队伍（入座即清除，离席即清除，
+ * 换座按玩家重映射），所以队伍不会指向错误的人。
+ */
+export function setTeams(
+  matchId: string,
+  user: UserRow,
+  rawTeams: unknown,
+): MatchSummary {
+  const row = getMatchRow(matchId);
+  if (!row) throw new AppError('match_not_found', '房间不存在', 404);
+  if (row.host_id !== user.id) {
+    throw new AppError('not_host', '只有房主可以分队', 403);
+  }
+  if (row.status !== 'waiting') {
+    throw new AppError('teams_locked', '对局已经开始，分队已锁定', 409);
+  }
+
+  const engine = getGame(row.game_id);
+  const sizes = engine.meta.teamSizes;
+  if (!sizes || sizes.length === 0) {
+    throw new AppError('teams_unsupported', '这个游戏不支持组队', 400);
+  }
+
+  const seats = listSeats(matchId);
+  let nextTeams: TeamInfo[] | null = null;
+
+  if (rawTeams !== null && rawTeams !== undefined) {
+    if (!Array.isArray(rawTeams) || rawTeams.length !== sizes.length) {
+      throw new AppError(
+        'invalid_teams',
+        `需要分成 ${sizes.length} 队（每队 ${sizes.join('/')} 人）`,
+        400,
+      );
+    }
+    const used = new Set<number>();
+    nextTeams = sizes.map((size, index) => {
+      const entry = (rawTeams[index] ?? {}) as Record<string, unknown>;
+      const teamSeats = Array.isArray(entry.seats)
+        ? entry.seats.map((seat) => Number(seat))
+        : [];
+      if (
+        teamSeats.length !== size ||
+        teamSeats.some(
+          (seat) =>
+            !Number.isInteger(seat) ||
+            seat < 0 ||
+            seat >= seats.length ||
+            used.has(seat),
+        )
+      ) {
+        throw new AppError(
+          'invalid_teams',
+          `队伍 ${index + 1} 需要 ${size} 个不同座位`,
+          400,
+        );
+      }
+      for (const seat of teamSeats) used.add(seat);
+      const name =
+        typeof entry.name === 'string' && entry.name.trim()
+          ? entry.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16)
+          : `队伍 ${index + 1}`;
+      return { id: index, name, seats: teamSeats.slice().sort((a, b) => a - b) };
+    });
+    if (used.size !== seats.length) {
+      throw new AppError('invalid_teams', '所有座位都必须分到某一队', 400);
+    }
+  }
+
+  const nextSeq = row.seq + 1;
+  const now = Date.now();
+  const event: GameEvent = { type: 'teams_changed', teams: nextTeams };
+
+  tx(() => {
+    db.prepare(
+      'UPDATE matches SET teams = ?, version = version + 1, seq = ? WHERE id = ?',
+    ).run(nextTeams ? JSON.stringify(nextTeams) : null, nextSeq, matchId);
+    db.prepare(
+      'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(matchId, nextSeq, 0, 'teams_changed', JSON.stringify([event]), now);
+  });
+
+  const formatted = withEventLevels([event])[0];
+  bus.emit('update', { matchId, events: [formatted], seq: nextSeq });
+  return getSummary(matchId)!;
+}
+
 export function joinMatch(matchId: string, user: UserRow): MatchSummary {
   const row = getMatchRow(matchId);
   if (!row) throw new AppError('match_not_found', '房间不存在', 404);
@@ -466,16 +697,29 @@ export function joinMatch(matchId: string, user: UserRow): MatchSummary {
   const now = Date.now();
   const seat = seats.length;
 
+  const clearsTeams = row.teams !== null;
+
   tx(() => {
     db.prepare(
       'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at) VALUES (?, ?, ?, ?, ?)',
     ).run(matchId, seat, user.id, user.name, now);
+    // 新玩家会让「所有座位必须分到某一队」不成立，直接清空，由房主重分。
+    if (clearsTeams) {
+      db.prepare(
+        'UPDATE matches SET teams = NULL, version = version + 1, seq = ? WHERE id = ?',
+      ).run(row.seq + 1, matchId);
+    }
   });
 
+  const joinEvent: GameEvent = { type: 'player_joined', seat };
+  const joinEvents = withEventLevels([
+    joinEvent,
+    ...(clearsTeams ? [{ type: 'teams_cleared' } satisfies GameEvent] : []),
+  ]);
   bus.emit('update', {
     matchId,
-    events: [{ type: 'player_joined', seat } satisfies GameEvent],
-    seq: row.seq,
+    events: joinEvents,
+    seq: clearsTeams ? row.seq + 1 : row.seq,
   });
   return getSummary(matchId)!;
 }
@@ -524,9 +768,35 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
     userId: `${BOT_USER_PREFIX}${matchId}:${seats.length + index}`,
     name: `AI 骰手 ${index + 1}`,
   }));
+
+  // 组队游戏：开局前必须分好队，且每队人数与 teamSizes 一致。
+  // 现在没有游戏支持「队伍 + AI」，先把拒绝路径写清楚，避免出现半成品状态。
+  const teams = teamsOf(engine, row);
+  const teamTotal = teamTotalOf(engine);
+  if (teamTotal !== null) {
+    if (!teams) {
+      throw new AppError('teams_required', '这个游戏需要先在等待页分队才能开始', 409);
+    }
+    if (botSeats.length > 0) {
+      throw new AppError('teams_with_bots_unsupported', '组队对局暂不支持 AI 补位', 409);
+    }
+    if (seats.length + botSeats.length !== teamTotal) {
+      throw new AppError(
+        'teams_incomplete',
+        `组队对局需要 ${teamTotal} 名玩家，当前 ${seats.length} 人`,
+        409,
+      );
+    }
+  }
+
   let initialState: unknown;
   try {
-    initialState = engine.setup(seats.length + botSeats.length, options, createRng(row.seed || row.id));
+    initialState = engine.setup(
+      seats.length + botSeats.length,
+      options,
+      createRng(row.seed || row.id),
+      teams ? { teams } : undefined,
+    );
   } catch (error) {
     // A card-pool validation failure is a user-fixable room setting, not an
     // internal server failure. Keep unknown setup errors as 500.
@@ -650,14 +920,17 @@ export function leaveMatch(matchId: string, user: UserRow): { dissolved: boolean
 
   const remaining = seats.filter((seat) => seat.user_id !== user.id);
   const newHostId = row.host_id === user.id ? remaining[0]!.user_id : row.host_id;
-  const event = withEventLevels([
+  // 有人离席后座位号会重排，原来的队伍划分必然失效。
+  const clearsTeams = row.teams !== null;
+  const events = withEventLevels([
     {
       type: 'player_left',
       seat: mine.seat,
       by: user.id,
       ...(row.host_id === user.id ? { hostId: newHostId } : {}),
     } satisfies GameEvent,
-  ])[0];
+    ...(clearsTeams ? [{ type: 'teams_cleared' } satisfies GameEvent] : []),
+  ]);
 
   tx(() => {
     db.prepare('DELETE FROM match_seats WHERE match_id = ?').run(matchId);
@@ -666,14 +939,14 @@ export function leaveMatch(matchId: string, user: UserRow): { dissolved: boolean
     );
     remaining.forEach((seat, index) => insert.run(matchId, index, seat.user_id, seat.name, seat.joined_at));
     db.prepare(
-      'UPDATE matches SET host_id = ?, version = version + 1, seq = ? WHERE id = ?',
+      'UPDATE matches SET host_id = ?, teams = NULL, version = version + 1, seq = ? WHERE id = ?',
     ).run(newHostId, nextSeq, matchId);
     db.prepare(
       'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    ).run(matchId, nextSeq, 0, 'player_left', JSON.stringify([event]), now);
+    ).run(matchId, nextSeq, 0, 'player_left', JSON.stringify(events), now);
   });
 
-  bus.emit('update', { matchId, events: [event], seq: nextSeq });
+  bus.emit('update', { matchId, events, seq: nextSeq });
   return { dissolved: false };
 }
 
@@ -760,6 +1033,14 @@ export function applyAction(
   });
 
   bus.emit('update', { matchId, events, seq: nextSeq, winner });
+  if (finished) {
+    // Elo 结算与对局写入分开：积分失败不能让已经结束的对局 500。
+    try {
+      settleMatchRatings(matchId);
+    } catch (error) {
+      console.error('[bgx] rating settle failed', { matchId, error });
+    }
+  }
   scheduleBots(matchId, 250);
   return { view: buildView(matchId, user.id), events };
 }
@@ -772,6 +1053,8 @@ interface MatchViewContext {
   active: boolean;
   started: boolean;
   players: Omit<PlayerInfo, 'isYou'>[];
+  teams: TeamInfo[] | null;
+  teamBySeat: Map<number, number>;
   options: GameOptionValues;
   winner: number | null;
   currentSeat: number | null;
@@ -795,6 +1078,11 @@ function loadViewContext(matchId: string): MatchViewContext {
   // 「已结束」不等于「开过局」：等待中的房间被房主解散时 state 还是空的，
   // 不能拿去喂 engine.view/winner，否则 buildView 抛错、广播被吞，旁观者永远停在旧状态。
   const started = active || (row.status === 'finished' && row.started_at !== null);
+  const teams = teamsOf(engine, row);
+  const teamBySeat = new Map<number, number>();
+  for (const team of teams ?? []) {
+    for (const seat of team.seats) teamBySeat.set(seat, team.id);
+  }
 
   return {
     row,
@@ -807,8 +1095,11 @@ function loadViewContext(matchId: string): MatchViewContext {
       seat: s.seat,
       userId: s.user_id,
       name: s.name,
+      team: teamBySeat.get(s.seat) ?? null,
       ...(isBotUserId(s.user_id) ? { bot: true } : {}),
     })),
+    teams,
+    teamBySeat,
     options: storedOptions(engine, row),
     winner: started ? engine.winner(state) : null,
     currentSeat: active ? engine.turn(state) : null,
@@ -852,7 +1143,14 @@ function viewFromContext(ctx: MatchViewContext, userId: string): MatchView {
     maxPlayers: engine.meta.maxPlayers,
     expectedPlayers: expectedPlayersOf(engine, row),
     solo: isSoloGame(engine.meta),
-    you: { userId, seat: viewerSeat, spectator: viewerSeat === null },
+    teamSizes: engine.meta.teamSizes ?? null,
+    teams: ctx.teams,
+    you: {
+      userId,
+      seat: viewerSeat,
+      spectator: viewerSeat === null,
+      team: viewerSeat === null ? null : (ctx.teamBySeat.get(viewerSeat) ?? null),
+    },
     currentSeat: ctx.currentSeat,
     winner: ctx.winner,
     aborted: row.aborted !== 0,
@@ -894,7 +1192,13 @@ export function buildReplay(matchId: string, userId: string, step: number, seat:
   const frame = replayFrame(row, engine, seats.length, step, seat);
   const view = buildView(matchId, userId);
   return { ...frame, view: { ...view, game: frame.game,
-    you: { userId, seat, spectator: false }, currentSeat: null, canResign: false,
+    you: {
+      userId,
+      seat,
+      spectator: false,
+      team: view.teams?.find((team) => team.seats.includes(seat))?.id ?? null,
+    },
+    currentSeat: null, canResign: false,
     players: view.players.map((player) => ({ ...player, isYou: player.seat === seat })) } };
 }
 
@@ -908,6 +1212,7 @@ interface SummaryRow {
   started_at: number | null;
   ended_at: number | null;
   expected_players: number | null;
+  teams: string | null;
 }
 
 function summaryOf(row: SummaryRow, seats: SeatRow[]): MatchSummary {
@@ -925,6 +1230,8 @@ function summaryOf(row: SummaryRow, seats: SeatRow[]): MatchSummary {
     maxPlayers: engine.meta.maxPlayers,
     expectedPlayers: expectedPlayersOf(engine, row),
     solo: isSoloGame(engine.meta),
+    teamSizes: engine.meta.teamSizes ?? null,
+    teams: teamsOf(engine, row),
     players: seats.map((s) => ({
       seat: s.seat,
       userId: s.user_id,
@@ -979,7 +1286,7 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
       ? db
           .prepare(
             `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at,
-                    expected_players
+                    expected_players, teams
                FROM matches
               WHERE visibility = 'public' AND status IN ('waiting', 'active')
               ORDER BY created_at DESC LIMIT 60`,
@@ -988,7 +1295,7 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
       : db
           .prepare(
             `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at,
-                    expected_players
+                    expected_players, teams
                FROM matches
               WHERE visibility = 'public' AND status = ?
               ORDER BY created_at DESC LIMIT 60`,
@@ -1054,14 +1361,17 @@ export function rematch(matchId: string, user: UserRow): string {
   tx(() => {
     db.prepare(
       `INSERT INTO matches
-         (id, game_id, host_id, status, visibility, options, seed, state, version, seq, created_at)
-       VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, 0, 0, ?)`,
+         (id, game_id, host_id, status, visibility, options, expected_players, teams,
+          seed, state, version, seq, created_at)
+       VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, ?, ?, 0, 0, ?)`,
     ).run(
       newId,
       row.game_id,
       newHostId,
       visibility,
       JSON.stringify(options),
+      expectedPlayersOf(engine, row),
+      row.teams,
       seed,
       'null',
       now,

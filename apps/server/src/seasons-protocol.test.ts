@@ -26,7 +26,7 @@ describe('seasons catalog / options', () => {
     expect(consoleMode.id).toBe('consoleMode');
     expect(consoleMode.type).toBe('multi');
     expect(consoleMode.default).toEqual([]);
-    expect(consoleMode.choices.map((c) => c.value)).toEqual(['enabled']);
+    expect(consoleMode.choices.map((c) => c.value)).toEqual(['enabled', 'noCrystalBadgeStack']);
   });
 
   it('默认选项通过校验，且与 catalog 默认值一致', () => {

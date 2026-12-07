@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS matches (
   visibility TEXT NOT NULL,
   options TEXT NOT NULL DEFAULT '{}',
   expected_players INTEGER,
+  teams TEXT,
   seed TEXT NOT NULL DEFAULT '',
   aborted INTEGER NOT NULL DEFAULT 0,
   winner_seat INTEGER,
@@ -117,6 +118,34 @@ CREATE TABLE IF NOT EXISTS feedback (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_feedback_game ON feedback(game_id, id);
+
+-- Elo：每个账号在每个游戏里一行，首次结算时从 1500 起算。
+-- wins/losses/draws 按该游戏已结算的多人对局累计；单人局与中止局不结算。
+CREATE TABLE IF NOT EXISTS player_ratings (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  game_id TEXT NOT NULL,
+  rating REAL NOT NULL,
+  games INTEGER NOT NULL DEFAULT 0,
+  wins INTEGER NOT NULL DEFAULT 0,
+  losses INTEGER NOT NULL DEFAULT 0,
+  draws INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, game_id)
+);
+CREATE INDEX IF NOT EXISTS idx_player_ratings_game ON player_ratings(game_id, rating DESC);
+
+-- 每一局每个玩家的 Elo 变动；也是「本局是否已结算」的幂等标记。
+CREATE TABLE IF NOT EXISTS match_rating_changes (
+  match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  game_id TEXT NOT NULL,
+  before REAL NOT NULL,
+  after REAL NOT NULL,
+  delta REAL NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (match_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_rating_changes_user ON match_rating_changes(user_id, match_id);
 `);
 
 // —— 迁移：为旧库补上账号字段（全部可重复执行） ——
@@ -124,6 +153,7 @@ const userColumns = db.prepare('PRAGMA table_info(users)').all() as Array<{ name
 const hasColumn = (name: string) => userColumns.some((column) => column.name === name);
 if (!hasColumn('username')) db.exec('ALTER TABLE users ADD COLUMN username TEXT');
 if (!hasColumn('password_hash')) db.exec('ALTER TABLE users ADD COLUMN password_hash TEXT');
+if (!hasColumn('bio')) db.exec('ALTER TABLE users ADD COLUMN bio TEXT');
 db.exec(
   'CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username COLLATE NOCASE) WHERE username IS NOT NULL',
 );
@@ -135,6 +165,9 @@ if (!matchColumns.some((column) => column.name === 'options')) {
 }
 if (!matchColumns.some((column) => column.name === 'expected_players')) {
   db.exec('ALTER TABLE matches ADD COLUMN expected_players INTEGER');
+}
+if (!matchColumns.some((column) => column.name === 'teams')) {
+  db.exec('ALTER TABLE matches ADD COLUMN teams TEXT');
 }
 if (!matchColumns.some((column) => column.name === 'seed')) {
   db.exec("ALTER TABLE matches ADD COLUMN seed TEXT NOT NULL DEFAULT ''");
@@ -158,6 +191,8 @@ export interface UserRow {
   name: string;
   /** 注册用户名；游客为 null */
   username: string | null;
+  /** 自我介绍；未填写为 null */
+  bio: string | null;
 }
 
 export interface AccountRow extends UserRow {
@@ -199,6 +234,7 @@ export function createUser(name?: string): UserRow {
     id: randomBytes(9).toString('base64url'),
     name: sanitizeName(name) ?? randomName(),
     username: null,
+    bio: null,
   };
   db.prepare('INSERT INTO users (id, name, created_at) VALUES (?, ?, ?)').run(
     user.id,
@@ -209,7 +245,7 @@ export function createUser(name?: string): UserRow {
 }
 
 export function getUser(id: string): UserRow | null {
-  const row = db.prepare('SELECT id, name, username FROM users WHERE id = ?').get(id) as
+  const row = db.prepare('SELECT id, name, username, bio FROM users WHERE id = ?').get(id) as
     | (UserRow & Record<string, unknown>)
     | undefined;
   return row ? toUserRow(row) : null;
@@ -227,6 +263,7 @@ function toUserRow(row: UserRow & Record<string, unknown>): UserRow {
     id: String(row.id),
     name: String(row.name),
     username: row.username == null ? null : String(row.username),
+    bio: row.bio == null ? null : String(row.bio),
   };
 }
 
@@ -247,7 +284,7 @@ export function usernameTaken(username: string): boolean {
 export function findAccountByUsername(username: string): AccountRow | null {
   const row = db
     .prepare(
-      'SELECT id, name, username, password_hash FROM users WHERE username = ? COLLATE NOCASE',
+      'SELECT id, name, username, bio, password_hash FROM users WHERE username = ? COLLATE NOCASE',
     )
     .get(username) as (AccountRow & Record<string, unknown>) | undefined;
   if (!row) return null;
@@ -255,6 +292,7 @@ export function findAccountByUsername(username: string): AccountRow | null {
     id: String(row.id),
     name: String(row.name),
     username: row.username == null ? null : String(row.username),
+    bio: row.bio == null ? null : String(row.bio),
     password_hash: String(row.password_hash),
   };
 }
@@ -297,6 +335,33 @@ export function sanitizeName(raw: unknown): string | null {
   return name.length > 0 ? name : null;
 }
 
+/** 自我介绍上限：100 个字符（按 Unicode 码点计，中文/emoji 都算 1 个）。 */
+export const BIO_MAX = 100;
+
+/**
+ * 清洗自我介绍：去掉控制字符、把连续空白压成一个空格、按码点截到 100。
+ * 返回 null 表示「清空」；非法类型返回 undefined，由调用方决定报错。
+ */
+export function sanitizeBio(raw: unknown): string | null | undefined {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw !== 'string') return undefined;
+  const text = raw
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return null;
+  const chars = Array.from(text);
+  return chars.length > BIO_MAX ? chars.slice(0, BIO_MAX).join('') : text;
+}
+
+/** 保存自我介绍；传 null/空串表示清空。 */
+export function setUserBio(id: string, raw: unknown): UserRow {
+  const bio = sanitizeBio(raw);
+  if (bio === undefined) throw new Error('invalid bio');
+  db.prepare('UPDATE users SET bio = ? WHERE id = ?').run(bio, id);
+  return getUser(id)!;
+}
+
 /* ----------------------------- sessions ---------------------------- */
 
 export function createSession(userId: string, ttlMs: number): string {
@@ -314,7 +379,7 @@ export function createSession(userId: string, ttlMs: number): string {
 export function sessionUser(sessionId: string): UserRow | null {
   const row = db
     .prepare(
-      `SELECT u.id AS id, u.name AS name, u.username AS username
+      `SELECT u.id AS id, u.name AS name, u.username AS username, u.bio AS bio
          FROM sessions s JOIN users u ON u.id = s.user_id
         WHERE s.id = ? AND s.expires_at > ?`,
     )

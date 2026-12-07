@@ -14,12 +14,14 @@ import * as matches from './matches.js';
 import { AppError } from './errors.js';
 import {
   addFeedback,
+  BIO_MAX,
   countFeedback,
   deleteSession,
   findAccountByUsername,
   normalizeUsername,
   renameUser,
   sanitizeName,
+  setUserBio,
   upgradeToAccount,
   usernameTaken,
   createSession,
@@ -57,6 +59,25 @@ const expectedPlayersBody = z.object({
 });
 
 const nameBody = z.object({ name: z.string().min(1).max(32) });
+
+// 自我介绍：100 字上限按码点算（中文/emoji 都算 1），这里只挡住明显超长的请求体。
+const bioBody = z.object({ bio: z.string().max(1000).nullable() });
+
+const seatOrderBody = z.object({
+  order: z.array(z.string().min(1).max(64)).min(1).max(16),
+});
+
+const teamsBody = z.object({
+  teams: z
+    .array(
+      z.object({
+        name: z.string().max(40).optional(),
+        seats: z.array(z.number().int().min(0).max(15)).min(1).max(8),
+      }),
+    )
+    .max(8)
+    .nullable(),
+});
 
 const authBody = z.object({
   username: z.string().min(1).max(64),
@@ -126,6 +147,16 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     return { user: renameUser(user.id, clean) };
   });
 
+  app.post('/api/me/bio', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const body = bioBody.parse(request.body ?? {});
+    if (body.bio !== null && Array.from(body.bio.trim()).length > BIO_MAX) {
+      throw new AppError('invalid_bio', `自我介绍最多 ${BIO_MAX} 个字`, 400);
+    }
+    const saved = setUserBio(user.id, body.bio);
+    return { user: saved };
+  });
+
 
   /* ------------------------------ 账号 ------------------------------ */
 
@@ -170,7 +201,9 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     if (oldSid) deleteSession(oldSid);
     const sid = createSession(account.id, config.sessionTtlMs);
     setSessionCookie(reply, sid);
-    return { user: { id: account.id, name: account.name, username: account.username } };
+    return {
+      user: { id: account.id, name: account.name, username: account.username, bio: account.bio },
+    };
   });
 
   app.post('/api/auth/logout', async (request, reply) => {
@@ -256,6 +289,22 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     const body = expectedPlayersBody.parse(request.body ?? {});
     return { match: matches.setExpectedPlayers(id, user, body.count) };
+  });
+
+  // 房主调整座位顺序：body.order 是 userId 的新排列，必须与当前座位一一对应。
+  app.put('/api/matches/:id/seats', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const { id } = request.params as { id: string };
+    const body = seatOrderBody.parse(request.body ?? {});
+    return { match: matches.reorderSeats(id, user, body.order) };
+  });
+
+  // 分队（组队玩法的框架接口）：teams=null 表示清除。
+  app.put('/api/matches/:id/teams', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const { id } = request.params as { id: string };
+    const body = teamsBody.parse(request.body ?? {});
+    return { match: matches.setTeams(id, user, body.teams) };
   });
 
   app.get('/api/matches/:id', async (request) => {

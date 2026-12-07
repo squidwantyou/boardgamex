@@ -48,7 +48,8 @@
 | `replay.ts` | 完成局的 gzip 快照、日志/回合索引、撤回剪帧、旧局校验重建（`/api/matches/:id/replay`） | 框架（谨慎） |
 | `db.ts` | SQLite 建表、迁移、所有 SQL（含 `feedback`、`chat_messages`、session） | 框架 |
 | `auth.ts` / `password.ts` | 游客建号、注册/登录/登出、scrypt 哈希、session 生命周期 | 框架 |
-| `profiles.ts` | 玩家主页统计（胜/负/和/进行中、私密局可见性） | 框架 |
+| `profiles.ts` | 玩家主页统计（胜/负/和/进行中、私密局可见性、bio、Elo 与每局 delta） | 框架 |
+| `ratings.ts` | Elo：`settleMatchRatings`（终局两两结算，K=40）、`listRatings`、`backfillRatings`；初始 1500，单人/AI/中止局不结算 | 框架（新能力，游戏插件不用实现） |
 | `config.ts` / `errors.ts` / `random.ts` | 环境变量、统一错误、可复现随机源 | 框架 |
 | `games/loader.ts` | 启动时扫描 `games/<id>/index.ts` 注册插件（顺序 = readdir 顺序） | 框架（谨慎） |
 | `games/registry.ts` | 插件注册表、`getGame`、`listGames`（`/api/games` 的数据源） | 框架（谨慎） |
@@ -63,10 +64,10 @@
 | --- | --- | --- |
 | `main.tsx` / `App.tsx` | 入口与路由（`/`、`/m/:id`、`/p/:id`） | 框架 |
 | `pages/Lobby.tsx` | 大厅：游戏卡、建房、房间号加入、公开房列表、框架反馈入口 | 框架 |
-| `pages/MatchPage.tsx` | 对局页：连接、快照/增量、动作发送、聊天、认输、再来一局、`fullBleed` 布局 | 框架（谨慎：所有游戏都跑它） |
-| `pages/ProfilePage.tsx` | 玩家主页 | 框架 |
+| `pages/MatchPage.tsx` | 对局页：连接、快照/增量、动作发送、聊天、认输、再来一局、`fullBleed` 布局；框架级入口都在这里：反馈弹窗（所有游戏自动有）、房主调座位、分队 | 框架（谨慎：所有游戏都跑它） |
+| `pages/ProfilePage.tsx` | 玩家主页：bio 展示/编辑、每个游戏 Elo、历史对局（含每局 Elo 变化，对手头像可点进主页） | 框架 |
 | `pages/lobby/useLobby.ts` | 大厅的数据与动作（games/matches 轮询、建房、房间号加入、选中棋种、toast）；旧大厅与 `/preview` 共用 | 框架（改动会同时影响两套大厅） |
-| `pages/Preview.tsx` | 新大厅（`/`，2026-12-03 起即主页；`/preview` 等价，旧大厅在 `/classic`），和纸书页风 | 框架 |
+| `pages/Preview.tsx` | 新大厅（`/`，2026-12-03 起即主页；`/preview` 等价，旧大厅在 `/classic`），和纸书页风；座位圆点即玩家头像，点进 `/p/:id` | 框架 |
 | `styles/theme.css` | **全站主题 token 层**：`:root` / `[data-theme='paper']`（纸墨）与 `[data-theme='ink']`（墨夜暖金）两套颜色、字体、圆角、阴影变量；所有页面样式都应引用这里的变量，不要再写死 hex | 框架 |
 | `lib/theme.tsx` | 主题读写与切换器：`useTheme()`、`ThemeSwitch`；写 `localStorage['bgx-theme']`，`index.html` 有首帧内联脚本防闪 | 框架 |
 | `styles/profile.css` | 个人主页（`/p/:id`）排版层：衬线名字、朱红小标、发丝线、统计栏、账页式历史行 | 框架 |
@@ -74,7 +75,7 @@
 | `styles/feedback.css` | 玩家反馈弹窗的「和纸」皮肤（`.fx-*` 类名自带作用域，不碰全局 `.btn`/`.dialog`，旧大厅与对局页共用同一个弹窗） | 框架 |
 | `styles/waiting-paper.css` | 等待房间页（`/m/:id` 未开局）的纸感细节（颜色已交给 `theme.css`）：在 `body.bgx-paper` 下改顶栏、面板、邀请框、聊天、玩家行；开局后由 `body.bgx-fullbleed` 接管，互不重叠 | 框架 |
 | `styles/chat-drawer.css` | 满屏对局（`fullBleed`，如四季牌桌）里的聊天抽屉：右下角 `chat-fab`（未读计数）+ 右侧/底部 `chat-drawer`，复用框架 `Chat` 组件；颜色走 `theme.css` token，纸/墨自动跟随 | 框架 |
-| `components/` | `Header`、`AuthDialog`、`Chat`、`Toast`、`GameOptions`、`FeedbackDialog`（框架反馈，`gameId='bgx'`） | 框架 |
+| `components/` | `Header`、`AuthDialog`、`Chat`、`Toast`、`GameOptions`、`FeedbackDialog`（反馈弹窗；框架入口 `gameId='bgx'`，对局内自动带当前 `gameId/gameName`） | 框架 |
 | `hooks/` | `useMe`、`useDialog`、`useToast`、`usePageMeta` | 框架 |
 | `lib/api.ts` / `lib/socket.ts` / `lib/format.ts` | fetch 封装、Socket.IO 客户端、格式化 | 框架 |
 | `public/progress/index.html` | 公开开发进度页的静态壳（`/bgx/progress/`）；运行时 `fetch` `/bgx/api/progress` 渲染，构建时原样进 `dist/progress/` | 框架 |
@@ -111,7 +112,7 @@
 | `bgx-worklog.md` | 工作日志：按日期追加，定期压缩成「决策/结果/提交」；完整历史在 git | 共用 |
 | `bgx-feedback.md` | 框架级玩家反馈（`gameId=bgx`，cron 自动导出） | 框架 |
 | `bgx-feedback-triage.md` | 框架反馈的处理台账（唯一状态源，每班开工先读） | 框架 |
-| `games/developing-games.md` | 新增游戏的完整指南 | 框架 |
+| `games/developing-games.md` | 新增游戏的完整指南；§3.10 组队、§5 框架自动能力（Elo/反馈/座位/主页）、§9 检查清单 | 框架 |
 | `games/seasons-migration.md` | 四季唯一事实来源（§0 状态 / §9 看板 / §12 日志） | 季节 |
 | `bgx_seasons/docs/games/seasons-feedback.md` / `-triage.md`（仓库根起算） | 四季玩家反馈与处理台账的唯一副本；禁止在宿主 docs/games 重建 | 季节 |
 | `games/seasons-frontend-plan.md` | 四季前端 F 系列计划 | 季节 |
