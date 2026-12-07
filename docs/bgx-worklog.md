@@ -79,3 +79,8 @@
 - 2026-12-07 06:06 · 截图验证 B18 等待页 · available ~949MB，用 systemd-run --scope -p MemoryMax=900M 跑单页 Playwright（未跑完整 shots.mjs，避免 600MB 峰值）· 房主视点桌面 1280 + 手机 390：默认 2 人、点「4 人」后 headline「等待玩家加入（2/4）」、status「还差 2 人（本局 4 人）」、开始按钮禁用、`.expected-picker` DOM 正确、errors=[] · 截图 `apps/web/shots/expected-20261207/`（gitignore）；临时脚本已删，测试房已解散
 - 2026-12-07 06:07 · 回写收尾：B18 标 [x]（`index-C7VDw0mv.js`、110 tests、5.990ms、线上 curl、截图）；TO_GPT §2 入口/基线 + 补 TO_DS §6 的 702bb3f 回执；§5 移除 T8.11、#129 标下一项；§6/§9 更新入口哈希
 - 2026-12-07 06:07 · 越界说明（已写复核点）：`bgx_seasons/docs/games/seasons-feedback-triage.md` #134 行状态「未处理」→「已修复」并附哈希 · 原因：该行明写「负责人：框架班」，不改则 `/bgx/progress/` 会一直把已修项算作未处理（提醒里的硬性要求）；只改这一行的状态/处理记录，不碰四季代码、规则、卡表；复核点：四季班下次开工确认该行与本轮哈希即可
+- 13:44 · 部署四季「对局设置 / 禁用晶化特权叠加」（`bgx_seasons` `a1e4919`）：`deploy-local.sh` 13:44:38 完成，
+  healthz OK，web 入口 `index-t9y0wZ_q.js`（旧 `index-C7VDw0mv.js`）。线上验证：`/api/games` seasons 正常；
+  私有测试房 2 人开局成功、DB options 落 `consoleMode:["noCrystalBadgeStack"]`；部署产物 `setup/view` 透出
+  `noCrystalBadgeStack`，第二次徽章 2 返回 `crystal_badge_once`；bundle 含「对局设置 / 禁用晶化特权叠加」。
+  测试房均 private 且已 abort。
