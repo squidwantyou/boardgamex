@@ -12,7 +12,7 @@
 - 部署：`apps/web/dist/` → `/var/www/bgx/`；服务端 → `/opt/bgx/app/`（`bgx.service`，127.0.0.1:8787，`PUBLIC_BASE_PATH=/bgx`）；DB `/var/lib/bgx/bgx.db`。`scripts/deploy-local.sh` 另把根包 `dist`/`docs/games`/`package.json` 复制进 `/opt/bgx/app/bgx_seasons` 并重建 `@bgx/game-kit`/`@bgx/protocol`/`zod`/`seasons` 链接，**运行时不依赖 `/home/squid`**。
 - 不要再找 `boardgamex/bgx_seasons`，不要跑 `sync-seasons-mirror.sh`（已删），别叫它「镜像/旧 clone」。
 
-## 2. 线上状态与游戏列表 `[校验 12-07 04:03]`
+## 2. 线上状态与游戏列表 `[校验 12-08 04:03]`
 
 - `https://thinktwice.top/bgx/`：Apache `bgx.conf`，`/bgx` 静态 + `/bgx/api` + `/bgx/socket.io` 反代。
 - 入口 **`index-BFjn4hMA.js`**（12-07 17:41 部署，框架大升级：Elo / 全游戏反馈 / 房主调座位 / 组队接口 / 玩家主页 Elo+历史 / 100 字 bio）。上一版 `index-C7VDw0mv.js`（12-07 06:05，B18/#134 等待房本局人数）。再上一版 `index-qxE6ZlvW.js`（12-07 04:03，#130）；`index-BXI1wxhd.js`（12-06 23:04，#123/#124/#133）；`index-BAGNTf2v.js`（12-06 14:18，perf 重构 `c7f211a`）。
@@ -24,10 +24,11 @@
 | `plane-bomb` | 炸飞机 | |
 | `reversi` | 黑白棋 | |
 
-- 基线：`@bgx/seasons` **1473 tests**、`@bgx/server` **122 tests**（新增 `ratings-teams.test.ts` 12 例）、线上 `e2e-smoke` 全过（12-07 17:41，入口 `index-BFjn4hMA.js`）。SSR 冒烟 **1938 次全过**（均 6.109ms / p95 17.501ms，`SSR_BUDGET_MS=8`）。
+- 基线：`@bgx/seasons` **1474 tests**（12-08 04:00 班 +1，#140）、`@bgx/server` **122 tests**（新增 `ratings-teams.test.ts` 12 例）、线上 `e2e-smoke` 全过（12-07 17:41，入口 `index-BFjn4hMA.js`）。SSR 冒烟 **1938 次全过**（均 6.109ms / p95 17.501ms，`SSR_BUDGET_MS=8`）。
 - **TO_DS §6 回执（`702bb3f` 控制台+公开日志）**：已接收；按外部 workspace 包正常整合，合并提交 `5eff6ed`（12-04 22:30），同日部署 `index-D0FQe0qG.js`（worklog 12-04 22:00 条目）。SSR 6ms 门槛实测未过（5.99–6.4ms），现按 `SSR_BUDGET_MS=8` 回执实数，不改门槛（见 §7）。
 - 2026-12-07 04:00 班未整合 Angel-develop：`702bb3f` 是 main `dfbb026` 的祖先（`merge-base --is-ancestor` 成功），无新交付；`TO_DS.md` 仍为 12-04 版，`bgx_seasons/TO_DS.md` 不存在。
 - 2026-12-07 23:00 四季班：远端 main `5e53cfe` = 本地 HEAD、Angel-develop `702bb3f` 仍是 main 祖先 → 无新交付；inbox 补 #135–#140；修 #137（`engine.ts` 重掷分支调 `markActivated`，1473 tests），23:04 部署，服务端 dist 更新、前端入口未变（`index-BFjn4hMA.js`）。#135 转框架 T8.12。
+- 2026-12-08 04:00 四季班：**已读 `TO_DS.md`（12-04 版，`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传）**；`ls-remote` main `a4d80d3` = 本地 HEAD、Angel-develop `702bb3f` 仍是 main 祖先 → **无新交付**；inbox 0 新增；修 #140（食肉铁青树回合末进手未登记 `singleDraws` → 斯毕德威不触发；`engine.ts` 补登记，1474 tests），04:03 部署，入口 `index-BFjn4hMA.js` 未变。台账 117 条（未处理 12→11），`/api/progress` 已同步。
 - 主机腾讯云 `152.136.253.223`，Ubuntu 24.04，3.7GB/4 核 + swap 2G；同机还跑 QQ bot、MariaDB、Apache、两条 DSH。`bgx.service` 设 `MemoryHigh=512M / MemoryMax=1G / MemorySwapMax=256M`；DB 每天 04:30 备份到 `/var/backups/bgx/`，留 14 天。
 - 页面：`/`（和纸新大厅，`/classic` 回退）、`/preview`、`/m/:id`、`/p/:id`、`/progress/`（读 `/api/progress`：两份台账 + 最近 7 天 inbox；`noindex`、不读库）。
 
@@ -77,7 +78,7 @@ curl -s localhost:8787/api/progress | head -c 300
 | #131 | 多选卡牌时加大间距/强化区分（四季班待做，与 #114 同区） |
 | 权限 | `export-seasons-feedback.mjs` 以 squid 跑读不到 `/var/lib/bgx/bgx.db`（目录 700），`docs/bgx-feedback.md` 停在 12-04；暂用 `sudo sqlite3` 直读 |
 
-**已完成，别再接手**：2026-12-07 框架大升级（Elo/全游戏反馈/调座位/组队接口/主页/bio，17:41，`index-BFjn4hMA.js`）；T8.11/#134 等待房本局人数（12-07 06:05）；#130（2026-12-07 04:03）；#123/#124/#133（2026-12-06 23:04）；T8.1/#21 局内聊天抽屉；T8.5/#77「官方卡组」→「基础卡组」；T8.7/#104 聊天半展开；T8.8 `seasons-ui-check.mjs` 大小写 import；T9.8/#94 多人局认输（3–4 人行动阶段可退出、其余继续）；T9.11/#99 晶化全选；#103（**离场清激活标记**，推翻 #72 的「离场不重置」；#102 台账仍待确认）。
+**已完成，别再接手**：T9.16/#140 食肉铁青树摸牌触发斯毕德威（2026-12-08 04:03，入口未变）；2026-12-07 框架大升级（Elo/全游戏反馈/调座位/组队接口/主页/bio，17:41，`index-BFjn4hMA.js`）；T8.11/#134 等待房本局人数（12-07 06:05）；#130（2026-12-07 04:03）；#123/#124/#133（2026-12-06 23:04）；T8.1/#21 局内聊天抽屉；T8.5/#77「官方卡组」→「基础卡组」；T8.7/#104 聊天半展开；T8.8 `seasons-ui-check.mjs` 大小写 import；T9.8/#94 多人局认输（3–4 人行动阶段可退出、其余继续）；T9.11/#99 晶化全选；#103（**离场清激活标记**，推翻 #72 的「离场不重置」；#102 台账仍待确认）。
 **待确认**：T8.2/#37 的 2 人认输入口已在 `apps/web/src/pages/MatchPage.tsx:704`，多人局由 #94 放开，但台账仍标「未处理」——先确认再关闭。
 **观察**：iOS < 16.4 Safari 白屏已修（`splitLogMessage` 去 lookbehind），待真机复核（台账 A4）。
 

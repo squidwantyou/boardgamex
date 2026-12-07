@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1442 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-07 23:04 修复 #137（捣蛋魔骰重掷未激活阿尔戈斯之心）并部署（入口 `index-BFjn4hMA.js`，1473 tests）。下一项：T9.16（#140 食肉铁青树摸牌触发斯毕德威）、T9.17（#136 双贤者公共区）、T9.18（#138/#139 魔藤/渡鸦标记与锁效应）；旧待办 T9.11（#99）、T9.8（#94）、T9.2（#80 未复现）、T9.12（#100 未排期）；新反馈 #135 需框架班 T8.12；#131/#110 仍待做 |
+| 当前任务 | 2026-12-08 04:03 修复 #140（食肉铁青树摸牌未触发斯毕德威）并部署（入口 `index-BFjn4hMA.js` 不变，1474 tests）。下一项：T9.17（#136 双贤者公共区）、T9.18（#138/#139 魔藤/渡鸦标记与锁效应）；旧待办 T9.2（#80 未复现）、T9.12（#100 未排期）、#131/#110 仍待做；#135 需框架班 T8.12 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-07 23:10 |
+| 最后更新 | 2026-12-08 04:05 |
 
 ## 1. 目标与边界
 
@@ -215,15 +215,15 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.5 反馈 #84/#85（2026-12-03 23:43 部署）：`index.tsx` 加 `isDicePicking()`，headline 输出两句，statusLine 输出「座位 N 选骰」，playerBadge 输出「选骰中」；因四季是 fullBleed（框架 headline 不渲染），`Panel.tsx` 的 `.ss-table-status` 横幅同步显示，本人高亮。冒烟加断言
 - [x] T9.6 反馈 #86（2026-12-03 23:31 部署）：引擎 `resolveMonthAdvance` 本就接受 `steps 1–3` 与两个方向，问题在 `ChoiceModal.tsx` 的 `month_advance` 分支——一组「1/2/3 格」选择器 + 一个「后退 {steps}」按钮，玩家只看到「后退 1」。改为两行六键（后退 1/2/3、前进 1/2/3，各带 `aria-label`），删掉不再需要的 `steps` state；`styles.css` 加 `.ss-month-move*`。新增引擎测试（月 6 → 后退 2 = 4 → 前进 3 = 7）与渲染冒烟断言（六个 aria-label 必须在）
 - [x] T9.7 反馈 #93/#95（并 #36）（2026-12-03 23:43 部署）：`PlayerIdentity` 新增 `seat`，头像右下角 `.ss-seat-no` 圆章（`aria-label="座位 N"`），名字 `title` 带座位号；冒烟断言每位玩家必须含 `ss-seat-no`
-- [ ] T9.8 反馈 #94：多人局允许一人认输、其余继续（引擎 + 入口；与 #37 相关）
+- [x] T9.8 反馈 #94（早前已实现，2026-12-08 04:00 班核对源码后补勾）：引擎 `SeasonsState.resignedSeats` 支持多座位认输，`isSeatResigned` 拦已认输座位操作，排名把认输者排后；入口在宿主对局页。与 #37 相关。
 - [x] T9.9 反馈 #71/#96（2026-12-04 04:02 部署，后端修复）：`engine.ts` 的 `scroll_of_ishtar` / `familiar_catcher` 首轮结果分支原为 keep + discard + stop 三项；按玩家裁定只留「保留」/「弃掉并继续寻找」两项，不再下发 stop。引擎仍接受旧 `stop` 动作，保证已完成的旧对局可逐步回放；新增「首轮分支恰为两项」与「旧 stop 动作仍可回放」两测试，1337 tests。入口 `index-CQSYw5kv.js` 不变（纯服务端）
 - [x] T9.10 反馈 #98（2026-12-04 23:06:32 部署，入口 `index-DO5-WWIm.js`）：宽屏场牌左侧空出约一个牌位。根因是 H03 的「战场限宽 1240px」同时带了 `margin: 0 auto`，视口 ≳1450px 时 `.ss-summon-slots` 被居中，1920 宽实测网格左边距 126.5px，第一张场牌距身份栏 127px（≈一个 117.7px 牌位）。改为 `margin: 0`（保留 `max-width:1240px`），线上 1920×1080 实测首格 x=215（场地 x=206 + 9px padding），1280 宽不变
-- [ ] T9.11 反馈 #99：晶化面板加「全选 / 全部晶化」快捷按钮（前端，需先定「可晶化」的边界：卡上封存元素与徽章加成是否一并提交）
+- [x] T9.11 反馈 #99（早前已实现，2026-12-08 04:00 班核对源码后补勾）：`src/web/Panel.tsx` 晶化面板已有「全选」（`setBatchPick(batchSources)`）与「全部晶化」（`submitBatch(batchSources)`）两个按钮。
 - [ ] T9.12 反馈 #100：新模式「天命所归」——跳过轮抽直接 9 张开局，可弃牌一次（引擎 + 房间选项；未获排期）
 - [ ] T9.13 反馈 #102/#103：已激活齿轮牌离场后是否重置激活标记（含元素标记）。**待确认**：#72 依 BGA 规格把激活标记记在卡牌行、只在回合推进清 0；这两条要求离场即清。需核对权威规则并请用户裁定，裁定前不改规则、不按反馈文字扫描卡表
 - [x] T9.14 反馈 #130（2026-12-07 04:03 部署，入口 `index-qxE6ZlvW.js`）：别人掷摸牌骰时自己手牌区抖动/移位。根因：`src/web/Panel.tsx` 手牌区的 `.ss-draw-candidates` 占 `grid-column: span 2`，但只按公开 `pendingChoice.key === 'die_draw'` 渲染，未判断是否本人在选；他人摸牌时插入空条把 9 列手牌整体挤偏。改为 `myDrawChoice = isMyPendingChoice && pendingChoice?.key === 'die_draw'`，同时门控标题与候选条；新增 `src/web/panel-hand.test.tsx` 两例（反证旧代码会失败）。1469 tests、SSR 1938 次（均 5.741ms / p95 17.432ms）。
 - [x] T9.15 反馈 #137（2026-12-07 23:04 部署，入口 `index-BFjn4hMA.js`）：使用「捣蛋魔骰」重掷时不触发「阿尔戈斯之心」。根因：重掷走 `die_of_malice` 的 `branch` 分支，只结算盗窃妖精、+水晶与骰面，没有经过 `activate` 动作的 `markActivated`，`heartChargedThisTurn` 从未置位。改为 `dieRerollOf` 额外返回可重掷卡 uid，重掷分支调用 `markActivated(next, seat, String(uid))`；同回合多张魔骰只封存 1 个土元素（`heartChargedThisTurn` 保证），选「不重掷」不封存。新增 3 条测试，1473 tests 通过。
-- [ ] T9.16 反馈 #140：食肉铁青树摸 1 张牌加入手牌时，场上对手的「叛逃者斯毕德威」应可选择夺取；核对 `src/server/cards/event-handlers.ts` 食肉树分支是否绕过摸牌触发。
+- [x] T9.16 反馈 #140（2026-12-08 04:03 部署，入口 `index-BFjn4hMA.js` 不变）：食肉铁青树回合末把堆顶加入手牌时未触发对手「叛逃者斯毕德威」。根因不在 `cards/event-handlers.ts`，而在 `src/server/engine.ts` 的 `pending.key === 'carnivora_strombosea'`「加入手牌」分支：它手工 `deck.slice(0, -1)` 后直接 `hand: [...player.hand, top]`，绕过 `rules/state.ts` 的 `drawToHand`，既不自增 `drawCount` 也不写 `singleDraws`，`reduceAction` 末尾的摸牌事件识别（`drawEvents`）收不到，斯毕德威不排队。「放回摸牌堆顶」分支不算摸牌，保持不触发。修法：该分支把 top 追加进 `singleDraws`（与 `drawToHand` 的 count===1 语义一致）。新增回归测试 `Speedwall can steal the card Carnivora Strombosea keeps at turn end (#140)`（rework.test.ts，修复前 `expected undefined to be 'speedwall'`），1474 tests、宿主 122 tests 通过。全仓核查：这是唯一「牌堆顶直接进手」路径。
 - [ ] T9.17 反馈 #136：两张「猫头鹰的贤者」公共区需各自独立，区域位置移到对应卡上方而非贴近手牌。
 - [ ] T9.18 反馈 #138/#139：魔藤/渡鸦标记需带来源卡 uid 区分；被魔藤锁住的渡鸦失去模仿效果，不随模仿牌离场牺牲。
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
@@ -433,12 +433,20 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 验证：`@bgx/seasons` 1473 tests；部署 2026-12-07 23:04:07，入口 `index-BFjn4hMA.js` / `index-CQykGACK.css`，healthz `{"ok":true}`。
 - 未改框架文件；#135（准备按钮/踢人）转 §9 T8.12。
 
-## 仍 open（截至 2026-12-07）
+## 2026-12-08 · 04:00 班（反馈 #140）
+- 开工核查：远端 main `a4d80d3` = 本地 HEAD、Angel-develop `702bb3f` 已是 main 祖先（`merge-base --is-ancestor` 通过）→ 无新交付，不整合；`TO_DS.md` 仅宿主根一份（`bgx_seasons/TO_DS.md` 不存在）→「同文/无回传」，读后结论：GPT 交付 702bb3f 已在 main，§3 基线 1442/91、建议 `SSR_BUDGET_MS=8`、§6 请回执 702bb3f（已回执于 `TO_GPT.md`）。
+- inbox：DB `feedback` 表 seasons 117 条，id 集合与台账一致（#135–#140 已由 23:00 班补入）→ 本轮清 0 条。
+- #140 修法见 §9 T9.16；顺手核对源码后把 §9 里已完成但未勾的 T9.8（#94 多人认输）、T9.11（#99 晶化全选/全部晶化）补勾。
+- 验证：`@bgx/seasons` 1474 tests（新增 1 条）、`@bgx/seasons build`、宿主 `@bgx/server` 122 tests；纯服务端改动，未跑截图与 web build（入口哈希与上轮一致即证）。
+- 部署 2026-12-08 04:03:02，healthz `{"ok":true}`，入口 `index-BFjn4hMA.js` / `index-CQykGACK.css` 均未变；`/api/progress` seasons 待处理由 12 降至 11，`inbox.total = 0`。
+- 未改框架文件。
+
+## 仍 open（截至 2026-12-08）
 - #80 背景图每操作一步放大一格（待确认；#92 自称无法复现，不据此关闭）。
 - #100「天命所归」跳过轮抽（未排期）；#102 远古药剂取回后再激活（待确认；#103 已按「离场清激活标记」修复）。
 - #87 暂离状态（未处理）；#110 手牌/场上分区标注（未处理）；#131 多选卡牌间距/区分（未处理）。
-- #136 双贤者公共区、#138 魔藤/渡鸦标记区分、#139 渡鸦锁效应、#140 食肉树摸牌触发斯毕德威（均未处理，见 T9.16–T9.18）。
+- #136 双贤者公共区、#138 魔藤/渡鸦标记区分、#139 渡鸦锁效应（均未处理，见 T9.17–T9.18）。
 - #129 聊天默认半展开、#134 等待房人数选择、#135 准备按钮/踢人：需框架班（T8.10/T8.11/T8.12）。
 - #37 认输入口：2 人按钮已在 `apps/web/src/pages/MatchPage.tsx:704`，多人局由 #94 放开，台账仍标「未处理」，确认后关闭。
-- 已完成、勿再接手：#94 多人认输、#99 晶化全选、#104 聊天半展开、#77 基础卡组文案、#103 离场清标记、#123/#124/#133、#130、#137 本轮。
+- 已完成、勿再接手：#94 多人认输、#99 晶化全选、#104 聊天半展开、#77 基础卡组文案、#103 离场清标记、#123/#124/#133、#130、#137、#140。
 - 可选重构 T5.3 效果处理器注册表；#70/#73 于 12-03 记未处理后无更新。
