@@ -84,3 +84,6 @@
   私有测试房 2 人开局成功、DB options 落 `consoleMode:["noCrystalBadgeStack"]`；部署产物 `setup/view` 透出
   `noCrystalBadgeStack`，第二次徽章 2 返回 `crystal_badge_once`；bundle 含「对局设置 / 禁用晶化特权叠加」。
   测试房均 private 且已 abort。
+- 15:25 · 部署四季卡名规范（`bgx_seasons` `7042110`）：9 个中文名按用户指定改名，英文撇号统一 ASCII；
+  `deploy-local.sh` 15:25:29 完成，healthz OK，入口 `index-BRRPGaeY.js`（旧 `index-t9y0wZ_q.js`）。
+  线上验证：bundle 中 9 个旧名均为 0 处、新名齐全；部署产物卡表无 U+2032/U+2019，引擎日志字符串同步。
