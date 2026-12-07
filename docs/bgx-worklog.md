@@ -114,3 +114,14 @@
 - 04:03:02 · 部署：`scripts/deploy-local.sh` 完成，healthz `{"ok":true}`；入口 `index-BFjn4hMA.js` / `index-CQykGACK.css` 均未变（符合预期）。`/api/progress`：seasons 待处理 12 → **11**，`inbox.total = 0`。
 - 台账回写：#140 标「已修复」并写入口哈希；header 统计 117 条（完成 41/已修复 57/部分 6/未处理 11/待确认 2）。§9 勾 T9.16，并核对源码后补勾已完成未勾的 T9.8（#94）、T9.11（#99）；§0/§12 同步。
 - 04:05 · 提交推送：`bgx_seasons` 提交（fix(engine): register Carnivora turn-end card as a single draw (#140)）→ `origin HEAD:refs/heads/main`；宿主 `boardgamex` 提交文档+子模块指针。
+
+### 2026-12-08 06:00 框架班（#129 聊天默认半展开）
+
+- 06:01 · 开工必读：`FILE-MAP` §0/§7、`TO_DS.md`（根目录一份，`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传，无需 cmp；仍为 2026-12-04 版，`702bb3f` 控制台交付与 §6 回执已由 12-04 夜班完成）、`bgx-framework-plan` §0/§1、worklog 末尾、`TO_GPT` §0.1/§2/§4/§5、`seasons-migration` §0/§9。结论：TO_DS 无框架新项；§6 回执已在 `TO_GPT` §2。
+- 06:01 · 分支核查：`git -C bgx_seasons ls-remote --heads origin main Angel-develop` → main `55acd1f`（=本地 HEAD）、Angel-develop `702bb3f`；`merge-base --is-ancestor 702bb3f main` 通过 → **无新 GPT 交付，本轮不整合**。
+- 06:01 · inbox 清空 **0 条**（`sudo sqlite3` 直读：bgx 共 12 条，最大 id 132，均已在 `docs/bgx-feedback-triage.md`；导出文件 `docs/bgx-feedback.md` 停在 12-06 22:30，权限问题未刷新，故以 DB 为准）。
+- 06:02 · 修 #129「聊天框默认半展开」：`apps/web/src/pages/MatchPage.tsx` 抽出 `chatAvailable`，新增 `chatAutoOpenedRef` + effect——满屏对局在桌面端（≥960px）且未终局时首次进入自动 `chatMode='half'`，只自动开一次、收起后不再弹；窄屏不自动开（half 会被强制升级为全屏、盖住牌桌），终局/回放不自动开（避免压结算按钮）；渲染条件同步复用 `chatAvailable`。为什么桌面默认半开：玩家反馈 #129，半展开是 #104 已做好的形态，之前只是默认关。
+- 06:02 · 验证：`@bgx/game-kit`/`@bgx/seasons`/`@bgx/server` build、`@bgx/server` **122 tests**、`@bgx/web` build、SSR 冒烟 **1938 次 / 均 6.069ms / p95 17.839ms**（`SSR_BUDGET_MS=8`）、线上 `e2e-smoke` ALL CHECKS PASSED。截图未跑：available ~840MB < 1200MB 规则（纯交互状态改动，无布局/CSS 变化）。
+- 06:02:45 · 部署：`deploy-local.sh` 完成、healthz `{"ok":true}`；入口 `index-DWVraO1Y.js` / `index-CQykGACK.css`（旧 `index-BFjn4hMA.js`）。`/api/progress` totals：done 118 / partial 9 / todo 11 / moved 4（#129 已出待处理）。
+- 06:03 · 排查顺手修：部署后手工 `sudo rsync -a b...ocs/` 把 `/opt/bgx/app/docs/*.md` 的 600 权限带了过去，`bgx.service` 以 bgx 用户跑读不到 `bgx-feedback-triage.md`，`/api/progress` 的 framework 源整体 `missing:true`（框架页签消失）。已 `chmod 644 docs/*.md` + `rsync --chmod=F644` 修好并复核 totals；教训写进 `TO_GPT.md` §7。
+- 06:03 · 台账：`bgx_seasons/docs/games/seasons-feedback-triage.md` #129 改「已修复」+ 入口哈希（越界说明：该行负责人=框架班、修的是框架文件，仅改状态列；四季班下次复核）。`docs/bgx-feedback-triage.md` 无新 bgx 反馈（inbox 0）。

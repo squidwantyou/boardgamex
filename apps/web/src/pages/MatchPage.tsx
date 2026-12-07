@@ -488,6 +488,20 @@ export function MatchPage() {
     return () => document.body.classList.remove('bgx-fullbleed');
   }, [fullBleed]);
 
+  const chatAvailable = Boolean(
+    fullBleed && (!solo || (view?.visibility ?? summary?.visibility) === 'public'),
+  );
+
+  // 反馈 #129：满屏对局在桌面端默认打开半展开聊天；只自动开一次，
+  // 玩家自己收起后不再弹出；窄屏没有半展开（会升级成全屏，盖住牌桌）所以不自动开。
+  const chatAutoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (!chatAvailable || finished || chatAutoOpenedRef.current) return;
+    if (!window.matchMedia('(min-width: 960px)').matches) return;
+    chatAutoOpenedRef.current = true;
+    setChatMode((mode) => (mode === 'closed' ? 'half' : mode));
+  }, [chatAvailable, finished]);
+
   // 抽屉收起时来了新消息 → 在按钮上记数；半展开/全展开可见即清零。
   // 反馈 #104：桌面端提供「半展开」，常驻右下角，同时看最新记录与最新发言。
   useEffect(() => {
@@ -1057,7 +1071,7 @@ export function MatchPage() {
         />
       )}
 
-      {fullBleed && (!solo || (view?.visibility ?? summary?.visibility) === 'public') && (
+      {chatAvailable && (
         <>
           <button
             type="button"
