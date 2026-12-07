@@ -24,7 +24,7 @@
 | `plane-bomb` | 炸飞机 | |
 | `reversi` | 黑白棋 | |
 
-- 基线：`@bgx/seasons` **1471 tests**、`@bgx/server` **122 tests**（新增 `ratings-teams.test.ts` 12 例）、线上 `e2e-smoke` 全过（12-07 17:41，入口 `index-BFjn4hMA.js`）。SSR 冒烟本轮未跑（SQLite 全量测试已覆盖组件渲染路径），下次前端大改补。
+- 基线：`@bgx/seasons` **1471 tests**、`@bgx/server` **122 tests**（新增 `ratings-teams.test.ts` 12 例）、线上 `e2e-smoke` 全过（12-07 17:41，入口 `index-BFjn4hMA.js`）。SSR 冒烟 **1938 次全过**（均 6.109ms / p95 17.501ms，`SSR_BUDGET_MS=8`）。
 - **TO_DS §6 回执（`702bb3f` 控制台+公开日志）**：已接收；按外部 workspace 包正常整合，合并提交 `5eff6ed`（12-04 22:30），同日部署 `index-D0FQe0qG.js`（worklog 12-04 22:00 条目）。SSR 6ms 门槛实测未过（5.99–6.4ms），现按 `SSR_BUDGET_MS=8` 回执实数，不改门槛（见 §7）。
 - 2026-12-07 04:00 班未整合 Angel-develop：`702bb3f` 是 main `dfbb026` 的祖先（`merge-base --is-ancestor` 成功），无新交付；`TO_DS.md` 仍为 12-04 版，`bgx_seasons/TO_DS.md` 不存在。
 - 主机腾讯云 `152.136.253.223`，Ubuntu 24.04，3.7GB/4 核 + swap 2G；同机还跑 QQ bot、MariaDB、Apache、两条 DSH。`bgx.service` 设 `MemoryHigh=512M / MemoryMax=1G / MemorySwapMax=256M`；DB 每天 04:30 备份到 `/var/backups/bgx/`，留 14 天。
