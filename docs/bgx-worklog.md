@@ -105,3 +105,7 @@
 - 17:44 · SSR 冒烟补跑：`SSR_BUDGET_MS=8 node apps/web/scripts/seasons-render-smoke.mjs` → **1938 次渲染全过**，平均 6.109ms / p95 17.501ms（预算按 8ms 放宽，仍回执实数）。
 - 17:45 · 提交推送：宿主 `d650fed`（feat(framework): Elo ratings, per-game feedback, seat reorder, teams API, profile bio/Elo）已推 `origin/main`；`bgx_seasons` `5781c8e`（fix(web): pass gameId/gameName to in-table feedback dialog）已推 `origin/main`。
 - 17:42 · 未做/遗留：组队目前只有框架与测试插件（无线上游戏声明 `teamSizes`）；Elo 组队局仍按个人名次结算（如需按队伍胜负需改 `ratings.ts`，属框架改动）；SSR 冒烟已补跑（1938 次 / 6.109ms）；`docs/bgx-ai-engine-research-2026-12-05.md` 仍是未跟踪文件，未纳入本次提交。
+- 23:00 · 四季班开工核查：读 TO_DS.md（宿主根一份，`bgx_seasons/TO_DS.md` 不存在 → 同文，无需 cmp/回传）；`ls-remote` main `5e53cfe` = 本地 HEAD、Angel-develop `702bb3f` 已是 main 祖先 → **无新交付，本轮不整合**。inbox 清空：DB seasons 117 条，新 id 135–140 已补 `seasons-feedback-triage.md`（#135 准备按钮/踢人转框架 T8.12；#136 双贤者公共区；#137 魔骰不激活阿尔戈斯之心；#138 魔藤/渡鸦标记；#139 渡鸦锁效应；#140 食肉树摸牌触发斯毕德威）。
+- 23:04 · 修 #137：`src/server/engine.ts` 的 `dieRerollOf` 返回 `uids`，`die_of_malice` 重掷分支补 `markActivated(next, seat, String(uid))`，让「捣蛋魔骰」重掷按齿轮激活给「阿尔戈斯之心」封存土元素；`heartChargedThisTurn` 保证每行动轮最多一次，选正常不封存。`engine.test.ts` 加 3 例。验证：`@bgx/seasons` 17 文件 **1473 tests** 全过。
+- 23:04:07 · 部署：`scripts/deploy-local.sh` 完成，healthz `{"ok":true}`；线上入口 `index-BFjn4hMA.js` / `index-CQykGACK.css`。截图未跑（available 806MB < 1200MB，且纯服务端改动无视觉差异）。
+- 台账回写：#137 已标「已修复」并写入入口哈希；header 统计 117 条（完成 41/已修复 56/部分 6/未处理 12/待确认 2）。§9 加 T9.15–T9.18、T8.12，§0/§12 同步。

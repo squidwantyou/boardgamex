@@ -24,9 +24,10 @@
 | `plane-bomb` | 炸飞机 | |
 | `reversi` | 黑白棋 | |
 
-- 基线：`@bgx/seasons` **1471 tests**、`@bgx/server` **122 tests**（新增 `ratings-teams.test.ts` 12 例）、线上 `e2e-smoke` 全过（12-07 17:41，入口 `index-BFjn4hMA.js`）。SSR 冒烟 **1938 次全过**（均 6.109ms / p95 17.501ms，`SSR_BUDGET_MS=8`）。
+- 基线：`@bgx/seasons` **1473 tests**、`@bgx/server` **122 tests**（新增 `ratings-teams.test.ts` 12 例）、线上 `e2e-smoke` 全过（12-07 17:41，入口 `index-BFjn4hMA.js`）。SSR 冒烟 **1938 次全过**（均 6.109ms / p95 17.501ms，`SSR_BUDGET_MS=8`）。
 - **TO_DS §6 回执（`702bb3f` 控制台+公开日志）**：已接收；按外部 workspace 包正常整合，合并提交 `5eff6ed`（12-04 22:30），同日部署 `index-D0FQe0qG.js`（worklog 12-04 22:00 条目）。SSR 6ms 门槛实测未过（5.99–6.4ms），现按 `SSR_BUDGET_MS=8` 回执实数，不改门槛（见 §7）。
 - 2026-12-07 04:00 班未整合 Angel-develop：`702bb3f` 是 main `dfbb026` 的祖先（`merge-base --is-ancestor` 成功），无新交付；`TO_DS.md` 仍为 12-04 版，`bgx_seasons/TO_DS.md` 不存在。
+- 2026-12-07 23:00 四季班：远端 main `5e53cfe` = 本地 HEAD、Angel-develop `702bb3f` 仍是 main 祖先 → 无新交付；inbox 补 #135–#140；修 #137（`engine.ts` 重掷分支调 `markActivated`，1473 tests），23:04 部署，服务端 dist 更新、前端入口未变（`index-BFjn4hMA.js`）。#135 转框架 T8.12。
 - 主机腾讯云 `152.136.253.223`，Ubuntu 24.04，3.7GB/4 核 + swap 2G；同机还跑 QQ bot、MariaDB、Apache、两条 DSH。`bgx.service` 设 `MemoryHigh=512M / MemoryMax=1G / MemorySwapMax=256M`；DB 每天 04:30 备份到 `/var/backups/bgx/`，留 14 天。
 - 页面：`/`（和纸新大厅，`/classic` 回退）、`/preview`、`/m/:id`、`/p/:id`、`/progress/`（读 `/api/progress`：两份台账 + 最近 7 天 inbox；`noindex`、不读库）。
 
@@ -94,7 +95,7 @@ curl -s localhost:8787/api/progress | head -c 300
 | 12-04 | 搜索卡首轮只留两选项；接入 `024c958`（回放 v2 `stepVersion`，#70/#73，1483 tests）；`/leave` + `abortMatch` 放开 waiting + 离席/旁观；全站 `theme.css`；#21 聊天抽屉；**重构为包 `@bgx/seasons` + `game-kit`**；合并 `702bb3f` 控制台模式 |
 | 12-05 | **拆 submodule/gitlink**，workspace 改 `../bgx_seasons`（15:22）；#99 晶化全选；#101 死房过滤（presence + 5min 宽限）；#112–#118 卡上元素可支付；23:07 部署 `index-C6Z8Q8fC.js` |
 | 12-06 | #94 多人认输（1460 tests，04:06）；14:18 审查+热点重构 `c7f211a` 部署 `index-BAGNTf2v.js`（广播 9.8×、gzip）；23:04 #123/#124/#133 → `index-BXI1wxhd.js` |
-| 12-07 | 04:03 #130 他人摸牌时手牌区抖动（`myDrawChoice` 门控 + 渲染回归测试，1469 tests）→ `index-qxE6ZlvW.js`；06:05 框架 B18/#134 等待房本局人数（`expected_players` + host 端点 + 开局门槛，110 tests）→ `index-C7VDw0mv.js`；17:41 **框架大升级**：Elo（每游戏 1500/K40/两两结算，`ratings.ts` + 两张表 + 启动补算）、每个游戏自动反馈入口、房主调座位（`PUT seats`）、组队接口（`teamSizes`/`TeamInfo`/`SetupContext`）、主页 Elo+每局 delta、100 字 bio → `index-BFjn4hMA.js`（122 tests） |
+| 12-07 | 04:03 #130 他人摸牌时手牌区抖动（`myDrawChoice` 门控 + 渲染回归测试，1469 tests）→ `index-qxE6ZlvW.js`；06:05 框架 B18/#134 等待房本局人数（`expected_players` + host 端点 + 开局门槛，110 tests）→ `index-C7VDw0mv.js`；17:41 **框架大升级**：Elo（每游戏 1500/K40/两两结算，`ratings.ts` + 两张表 + 启动补算）、每个游戏自动反馈入口、房主调座位（`PUT seats`）、组队接口（`teamSizes`/`TeamInfo`/`SetupContext`）、主页 Elo+每局 delta、100 字 bio → `index-BFjn4hMA.js`（122 tests）；23:04 四季 #137 魔骰重掷按齿轮激活给阿尔戈斯之心封存土元素（`engine.ts` 调 `markActivated`，1473 tests） |
 
 ## 7. 教训（仍有效）
 
