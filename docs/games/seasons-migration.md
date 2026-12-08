@@ -443,7 +443,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 
 ## 2026-12-08 · 23:00 班（反馈 #136）
 - 开工核查：远端 main `7f8cab2` = 本地 HEAD；Angel-develop `702bb3f` 已是 main 祖先（`merge-base --is-ancestor` 通过）→ 无新交付，不整合；`TO_DS.md` 仅宿主根一份（`bgx_seasons/TO_DS.md` 不存在）→「同文/无回传」。
-- inbox：DB `feedback` 表 seasons 117 条，id 集合与台账完全一致（含 secret_priority 的 #136/#139）→ 本轮清 0 条。
+- inbox：DB `feedback` 表 seasons 117 条，id 集合与台账完全一致 → 本轮清 0 条。
 - #136 修法见 §9 T9.17；UI 池按来源贤者分组渲染，旧存档走 uid 0 兼容。
 - 验证：`@bgx/seasons` 1486 tests、typecheck、build；`@bgx/web` build（入口 `index-DcEa9bhJ.js`）、SSR 冒烟 1938 次（均 5.828ms / p95 17.132ms）、宿主 `@bgx/server` 130 tests；截图 `/tmp/otus-shots/otus-pools-1440.png`、`otus-pools-390.png`（临时 harness，未入库）。
 - 部署 23:06:23，healthz OK，入口哈希已写入台账与 §9。
