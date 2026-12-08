@@ -1,0 +1,138 @@
+/*
+ * 聊天输入框的快速表情/颜文字面板（2026-12-09，反馈 #142）
+ *
+ * 只在框架共用的 Chat 组件里用；作用域全部挂在 .chat-emoji 下，
+ * 不改 .chat-input 既有布局。颜色只读 theme.css 的 token，纸/墨自动跟随。
+ */
+
+.chat-emoji {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.chat-emoji-toggle {
+  width: 34px;
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.chat-emoji-toggle:hover,
+.chat-emoji-toggle.is-open {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.chat-emoji-toggle:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+.chat-emoji-toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.chat-emoji-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 260;
+  width: min(340px, calc(100vw - 32px));
+  max-height: min(52vh, 360px);
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  scrollbar-width: thin;
+}
+
+.chat-emoji-label {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-family: var(--font);
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+}
+.chat-emoji-label + .chat-emoji-label,
+.chat-emoji-grid + .chat-emoji-label,
+.chat-emoji-list + .chat-emoji-label {
+  margin-top: 12px;
+}
+
+.chat-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 2px;
+}
+
+.chat-emoji-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.chat-emoji-item:hover {
+  background: var(--panel-2);
+  transform: translateY(-1px);
+}
+.chat-emoji-item:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.chat-emoji-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chat-emoji-kao {
+  height: auto;
+  padding: 4px 7px;
+  border: 1px solid var(--border-soft);
+  font-family: ui-monospace, 'SFMono-Regular', 'Noto Sans Mono CJK SC', monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 半展开/窄屏：面板贴着输入框上沿，避免超出视口左右。 */
+@media (max-width: 720px) {
+  .chat-emoji-pop {
+    left: -2px;
+    width: min(340px, calc(100vw - 40px));
+    max-height: 46vh;
+  }
+  .chat-emoji-grid {
+    grid-template-columns: repeat(8, 1fr);
+  }
+}
+
+/* 满屏抽屉：抽屉钉在视口右侧，弹层改为对齐输入行右缘，避免最右一列被裁。 */
+.chat-drawer .chat-input {
+  position: relative;
+}
+.chat-drawer .chat-emoji {
+  position: static;
+}
+.chat-drawer .chat-emoji-pop {
+  left: auto;
+  right: 0;
+}
