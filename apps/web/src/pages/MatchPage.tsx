@@ -882,6 +882,37 @@ export function MatchPage() {
               </p>
             )}
 
+            {finished && view?.ratingChanges && view.ratingChanges.length > 0 && (
+              <div className="elo-summary">
+                <div className="elo-summary-head">
+                  <span>Elo 变化</span>
+                  <span className="muted small">K=40 · 初始 1500</span>
+                </div>
+                <ul className="elo-summary-list">
+                  {view.ratingChanges.map((change) => {
+                    const player = view.players.find((entry) => entry.seat === change.seat);
+                    return (
+                      <li key={change.userId}>
+                        <span className="elo-summary-name">
+                          {player?.name ?? `座位 ${change.seat + 1}`}
+                        </span>
+                        <span className="elo-summary-score">
+                          {change.before} → {change.after}
+                        </span>
+                        <b className={change.delta >= 0 ? 'elo-up' : 'elo-down'}>
+                          {change.delta >= 0 ? '+' : ''}
+                          {change.delta}
+                        </b>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+            {finished && view && view.teams && !view.ratingChanges && (
+              <p className="elo-summary-note">组队局不结算 Elo。</p>
+            )}
+
             <div className="game-actions">
               {view && isPlayer && !solo && view.status === 'active' && (
                 <button
@@ -1006,6 +1037,17 @@ export function MatchPage() {
                             </span>
                           )}
                         </span>
+                        {!player.bot && (
+                          <span className="elo-tag" title={`${view?.gameName ?? '当前游戏'} Elo`}>
+                            {player.rating}
+                            {player.ratingDelta !== null && (
+                              <b className={player.ratingDelta >= 0 ? 'elo-up' : 'elo-down'}>
+                                {player.ratingDelta >= 0 ? '+' : ''}
+                                {player.ratingDelta}
+                              </b>
+                            )}
+                          </span>
+                        )}
                         {waiting && isHost && !player.bot && (
                           <span className="seat-movers">
                             <button

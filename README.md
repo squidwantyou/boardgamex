@@ -113,11 +113,15 @@ docs/
 
 ## Elo 积分
 
-每个账号在**每个游戏**里独立计分，初始 1500，K=40；只结算至少 2 名真人的完整对局（单人局、AI 局、中止局不计）。多人局按「赢过每一个排名更靠后的玩家」两两结算：4 人全 1500 开局时约为 +60 / +20 / -20 / -60。名次优先取 `rankings()`，没有就按 `winner` 推出；终局在服务端自动结算并写入 `player_ratings` / `match_rating_changes`，历史对局在启动时补算。
+每个账号在**每个游戏**里独立计分，初始 1500，K=40；只结算至少 2 名真人的完整对局（单人局、AI 局、中止局、组队局不计）。对局结束由服务端下发 `MatchView.ratingChanges`，等待页/对局中的玩家列表直接显示该游戏 Elo。多人局按「赢过每一个排名更靠后的玩家」两两结算：4 人全 1500 开局时约为 +60 / +20 / -20 / -60。名次优先取 `rankings()`，没有就按 `winner` 推出；终局在服务端自动结算并写入 `player_ratings` / `match_rating_changes`，历史对局在启动时补算。
 
 ## 组队（框架接口）
 
-`GameCatalog.teamSizes` 声明每队人数（例如 `[2, 2]`）后：本局人数锁定为 4、等待页自动出现分队区（按座位/随机/清除）、未分队不能开局、`setup(..., { teams })` 收到队伍、`MatchView` 带 `teams` 与 `you.team`。当前线上游戏都是个人赛，接口已就绪，供后续新游戏使用。详见 `docs/games/developing-games.md` §3.10。
+`GameCatalog.teamSizes` 声明每队人数（例如 `[2, 2]`）后：本局人数锁定为 4、等待页自动出现分队区（按座位/随机/清除）、未分队不能开局、`setup(..., { teams })` 收到队伍、`MatchView` 带 `teams` 与 `you.team`。**组队局整局不结算 Elo**。当前线上游戏都是个人赛，接口已就绪，供后续新游戏使用。详见 `docs/games/developing-games.md` §3.10。
+
+## 开发进度页
+
+<https://thinktwice.top/bgx/progress/> 自动列出「BGX 框架 + 每个已注册游戏」的台账与最近 30 天反馈，可直接按游戏提交问题。页面代码在仓库内：静态壳 `apps/web/public/progress/index.html`，数据由 `apps/server/src/progress.ts` 的 `GET /api/progress` 提供；新游戏注册后自动出现，可选台账放在 `docs/games/<game-id>-feedback-triage.md`。
 
 ## AI 对手
 

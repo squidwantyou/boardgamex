@@ -253,3 +253,48 @@ describe('初始化检查', () => {
     expect(getGame('test-elo').meta.teamSizes).toBeUndefined();
   });
 });
+
+describe('对局里的 Elo 展示', () => {
+  it('等待页玩家列表带当前游戏 Elo，终局后带本局变化', () => {
+    const a = createUser('分甲');
+    const b = createUser('分乙');
+    const first = quickMatch('test-elo', [a, b]);
+    settleOrder(first, a, [0, 1]);
+
+    const finishedView = buildView(first, a.id);
+    expect(finishedView.ratingChanges!.map((change) => change.delta)).toEqual([20, -20]);
+    expect(finishedView.ratingChanges![0]!.after).toBe(1520);
+    expect(finishedView.players.map((player) => player.rating)).toEqual([1520, 1480]);
+    expect(finishedView.players.map((player) => player.ratingDelta)).toEqual([20, -20]);
+
+    const second = createMatch('test-elo', a, 'public', {}).id;
+    joinMatch(second, b);
+    const waiting = buildView(second, a.id);
+    expect(waiting.ratingChanges).toBeNull();
+    expect(waiting.players.map((player) => player.rating)).toEqual([1520, 1480]);
+    expect(waiting.players.map((player) => player.ratingDelta)).toEqual([null, null]);
+  });
+
+  it('组队局结束后不结算 Elo，view 里也没有变化', () => {
+    const players = ['团甲', '团乙', '团丙', '团丁'].map((name) => createUser(name));
+    const summary = createMatch('test-team', players[0]!, 'public', {});
+    for (const player of players.slice(1)) joinMatch(summary.id, player);
+    setTeams(summary.id, players[0]!, [{ seats: [0, 1] }, { seats: [2, 3] }]);
+    startMatch(summary.id, players[0]!);
+    settleOrder(summary.id, players[0]!, [0, 2, 1, 3]);
+
+    const view = buildView(summary.id, players[0]!.id);
+    expect(view.status).toBe('finished');
+    expect(view.ratingChanges).toBeNull();
+    expect(view.players.map((player) => player.ratingDelta)).toEqual([null, null, null, null]);
+    expect(settleMatchRatings(summary.id)).toEqual([]);
+
+    for (const player of players) {
+      const rating = getPlayerProfile(player.id, player.id).ratings.find(
+        (entry) => entry.gameId === 'test-team',
+      )!;
+      expect(rating.rating).toBe(BASE_RATING);
+      expect(rating.games).toBe(0);
+    }
+  });
+});

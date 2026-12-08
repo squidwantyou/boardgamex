@@ -37,17 +37,29 @@ const SEASONS_MD = `# 四季物语反馈台账
 | H02 | 完成 | |
 `;
 
+const YATZY_MD = `# 快艇骰子反馈台账
+
+| # | 时间 | 分类 | 摘要 | 状态 | 当前处理 |
+| --- | --- | --- | --- | --- | --- |
+| 7 | 12-06 10:00 | 有问题 | 骰子点数看不清 | 完成 | 已加大字号 |
+| 8 | 12-06 11:00 | 建议 | 加音效 | 待处理 | |
+`;
+
 describe('buildProgress', () => {
   let dir: string;
   let oldFramework: string | undefined;
   let oldSeasons: string | undefined;
+  let oldYatzy: string | undefined;
 
   beforeEach(() => {
     dir = mkdtempSync(path.join(tmpdir(), 'bgx-progress-'));
     writeFileSync(path.join(dir, 'framework.md'), FRAMEWORK_MD);
     writeFileSync(path.join(dir, 'seasons.md'), SEASONS_MD);
+    writeFileSync(path.join(dir, 'yatzy.md'), YATZY_MD);
     oldFramework = process.env.PROGRESS_FRAMEWORK_TRIAGE;
     oldSeasons = process.env.PROGRESS_SEASONS_TRIAGE;
+    oldYatzy = process.env.PROGRESS_YATZY_TRIAGE;
+    process.env.PROGRESS_YATZY_TRIAGE = path.join(dir, 'yatzy.md');
     process.env.PROGRESS_FRAMEWORK_TRIAGE = path.join(dir, 'framework.md');
     process.env.PROGRESS_SEASONS_TRIAGE = path.join(dir, 'seasons.md');
   });
@@ -57,6 +69,8 @@ describe('buildProgress', () => {
     else process.env.PROGRESS_FRAMEWORK_TRIAGE = oldFramework;
     if (oldSeasons === undefined) delete process.env.PROGRESS_SEASONS_TRIAGE;
     else process.env.PROGRESS_SEASONS_TRIAGE = oldSeasons;
+    if (oldYatzy === undefined) delete process.env.PROGRESS_YATZY_TRIAGE;
+    else process.env.PROGRESS_YATZY_TRIAGE = oldYatzy;
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -126,5 +140,39 @@ describe('buildProgress', () => {
       message: '完全不同的一条反馈 ' + index,
     }));
     expect(attachInbox(data, items, 2).inbox.seasons).toHaveLength(2);
+  });
+
+  it('每个已注册游戏都有卡片：有台账的解析，没有台账的也能显示 0 条', () => {
+    const data = buildProgress([
+      { id: 'seasons', name: '四季物语', tagline: '四季' },
+      { id: 'yatzy', name: '快艇骰子', tagline: '骰子' },
+      { id: 'reversi', name: '黑白棋', tagline: '翻转' },
+    ]);
+    const ids = data.sources.map((source) => source.id);
+    expect(ids).toEqual(['framework', 'seasons', 'yatzy', 'reversi']);
+
+    const yatzy = data.sources.find((source) => source.id === 'yatzy')!;
+    expect(yatzy.gameId).toBe('yatzy');
+    expect(yatzy.missing).toBe(false);
+    expect(yatzy.groups[0]!.rows.map((row) => row.id)).toEqual(['8', '7']);
+    expect(yatzy.groups[0]!.rows[1]!.status.key).toBe('done');
+
+    const reversi = data.sources.find((source) => source.id === 'reversi')!;
+    expect(reversi.missing).toBe(true);
+    expect(reversi.total).toBe(0);
+    expect(reversi.counts.todo).toBe(0);
+  });
+
+  it('新收到的反馈按游戏挂到对应卡片上（不只框架和四季）', () => {
+    const data = buildProgress([{ id: 'yatzy', name: '快艇骰子', tagline: '骰子' }]);
+    const withInbox = attachInbox(data, [
+      { id: 201, gameId: 'yatzy', time: '2026-12-08T02:00:00.000Z', category: '建议', message: '想要一键重掷' },
+      { id: 202, gameId: 'reversi', time: '2026-12-08T02:01:00.000Z', category: '有问题', message: '未注册的游戏也不该报错' },
+    ]);
+    expect(withInbox.inbox.total).toBe(1);
+    expect(withInbox.inbox.byGame.yatzy!.map((item) => item.id)).toEqual([201]);
+    const yatzy = withInbox.sources.find((source) => source.id === 'yatzy')!;
+    expect(yatzy.inbox!.map((item) => item.message)).toEqual(['想要一键重掷']);
+    expect(withInbox.inbox.byGame.reversi).toBeUndefined();
   });
 });

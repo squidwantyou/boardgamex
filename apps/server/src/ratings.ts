@@ -8,6 +8,8 @@
  * - 多人局按「赢过每一个排名更靠后的玩家」分别结算：对每一对玩家算一次
  *   期望胜率与实际得分（胜 1 / 平 0.5 / 负 0），两两累加。
  *   4 人局全 1500 开局时，第一名约 +60、最后一名约 -60。
+ * - 组队局（`matches.teams` 非空，或游戏声明了 `teamSizes`）**整局不结算**：
+ *   队伍名次不等于个人名次，简化为一律不计分。
  * - 名次来源：`match_rankings` 优先；老局回落到 `engine.rankings(state)`；
  *   再回落到 `winner_seat`（赢家第 1，其余并列第 2；平局全员并列第 1）。
  * - 结算写入 `match_rating_changes`，它同时是幂等标记：同一局只结算一次。
@@ -37,6 +39,7 @@ export interface RatingChange {
 interface RatingMatchRow {
   id: string;
   game_id: string;
+  teams: string | null;
   status: string;
   aborted: number;
   state: string;
@@ -196,10 +199,17 @@ export function settleMatchRatings(matchId: string): RatingChange[] {
   if (row.status !== 'finished' || Number(row.aborted) !== 0) return [];
   if (row.started_at === null) return [];
 
+  // 组队局不结算 Elo：队伍内个人名次没有意义，整局不计分（需求 2026-12-08）。
+  if (row.teams != null && String(row.teams).trim() !== '') return [];
+
   const already = db
     .prepare('SELECT 1 AS hit FROM match_rating_changes WHERE match_id = ? LIMIT 1')
     .get(matchId);
   if (already) return [];
+
+  const engine = getGame(String(row.game_id));
+  // 声明了 teamSizes 的游戏即使这一局还没分队，也按组队规则处理，避免等待页外的老房间误结算。
+  if (engine.meta.teamSizes?.length) return [];
 
   const seats = db
     .prepare('SELECT seat, user_id FROM match_seats WHERE match_id = ? ORDER BY seat ASC')
@@ -208,7 +218,6 @@ export function settleMatchRatings(matchId: string): RatingChange[] {
   // 单人/人机局不结算：Elo 只在真人之间有意义。
   if (humans.length < 2) return [];
 
-  const engine = getGame(String(row.game_id));
   let state: unknown = null;
   try {
     state = JSON.parse(String(row.state));
@@ -337,4 +346,53 @@ export function backfillRatings(): number {
     }
   }
   return settled;
+}
+
+/**
+ * 一次查出多名玩家在某个游戏里的 Elo（缺省 1500）。
+ * 等待页/对局中的玩家列表用；AI 座位不查库，由调用方给 null。
+ */
+export function ratingsForGame(
+  gameId: string,
+  userIds: readonly string[],
+): Map<string, number> {
+  const humans = [...new Set(userIds.filter((id) => id && !isBot(id)))];
+  const map = new Map<string, number>(humans.map((id) => [id, BASE_RATING]));
+  if (!humans.length) return map;
+
+  const placeholders = humans.map(() => '?').join(',');
+  const rows = db
+    .prepare(
+      `SELECT user_id, rating FROM player_ratings
+        WHERE game_id = ? AND user_id IN (${placeholders})`,
+    )
+    .all(gameId, ...humans) as Array<{ user_id: string; rating: number }>;
+  for (const row of rows) map.set(String(row.user_id), Math.round(Number(row.rating)));
+  return map;
+}
+
+/** 一局已经结算出的 Elo 变化（按座位排序）；未结算/组队局返回空数组。 */
+export function ratingChangesForMatch(matchId: string): RatingChange[] {
+  const rows = db
+    .prepare(
+      `SELECT c.user_id, c.before, c.after, c.delta, COALESCE(s.seat, 0) AS seat
+         FROM match_rating_changes c
+         LEFT JOIN match_seats s ON s.match_id = c.match_id AND s.user_id = c.user_id
+        WHERE c.match_id = ?
+        ORDER BY seat ASC`,
+    )
+    .all(matchId) as Array<{
+    user_id: string;
+    before: number;
+    after: number;
+    delta: number;
+    seat: number;
+  }>;
+  return rows.map((row) => ({
+    userId: String(row.user_id),
+    seat: Number(row.seat),
+    before: Number(row.before),
+    after: Number(row.after),
+    delta: Number(row.delta),
+  }));
 }

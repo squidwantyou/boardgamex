@@ -6,7 +6,7 @@
 
 ## §0 开班必读
 
-> 最后更新：2026-12-08 06:02 · **B20 聊天默认半展开**（#129，部署 `index-DWVraO1Y.js`；MatchPage 桌面端满屏对局首次进入自动开半展开、只一次）完成；上一条：2026-12-07 17:41 · **B19 框架大升级**完成并部署（`index-BFjn4hMA.js`：Elo/全游戏反馈/调座位/组队接口/主页 Elo+bio；server 122 tests、seasons 1471 tests）；上一条：2026-12-07 06:05 · B18 完成并部署（`index-C7VDw0mv.js`，等待房本局人数，反馈 #134/T8.11）；上一条：2026-12-06 06:04 · 新增 B17（T8.8 `seasons-ui-check.mjs` 大小写 import，脚本通，未部署；B3 仍空）；上一条：2026-12-05 06:0x · 新增 B15（大厅死房过滤 / 反馈 #101，已部署 `index-BAcr0OK1.js`）；上一条：2026-12-04 15:25 · B13（满屏对局聊天抽屉 / 反馈 #21）与 B12（接入 GPT 交付 024c958）/B10/B11；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-BGUOFx2q.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
+> 最后更新：2026-12-08 12:07 · **B22 全游戏进度页 / 对局 Elo / 组队不结算**（用户 m00702，部署 `index-Cgmczf2u.js`；server 126 tests）；上一条：2026-12-08 06:02 · **B20 聊天默认半展开**（#129，部署 `index-DWVraO1Y.js`；MatchPage 桌面端满屏对局首次进入自动开半展开、只一次）完成；上一条：2026-12-07 17:41 · **B19 框架大升级**完成并部署（`index-BFjn4hMA.js`：Elo/全游戏反馈/调座位/组队接口/主页 Elo+bio；server 122 tests、seasons 1471 tests）；上一条：2026-12-07 06:05 · B18 完成并部署（`index-C7VDw0mv.js`，等待房本局人数，反馈 #134/T8.11）；上一条：2026-12-06 06:04 · 新增 B17（T8.8 `seasons-ui-check.mjs` 大小写 import，脚本通，未部署；B3 仍空）；上一条：2026-12-05 06:0x · 新增 B15（大厅死房过滤 / 反馈 #101，已部署 `index-BAcr0OK1.js`）；上一条：2026-12-04 15:25 · B13（满屏对局聊天抽屉 / 反馈 #21）与 B12（接入 GPT 交付 024c958）/B10/B11；上一条：2026-12-03 13:05 · 新增 B9（新大厅皮肤 `/bgx/preview`）；上一条：2026-12-03 12:20 · 补「`TO_DS.md` 无条件必读」；上一条：2026-12-03 06:05 · B6 已完成并部署（`index-BGUOFx2q.js`），下一个框架项是 B7（房间退出/解散；注意 `abortMatch` 目前不接受 waiting 状态）。
 > **边界已写死**：改哪个文件、哪些属于四季班，见 `docs/architecture/FILE-MAP.md` §0/§7。
 
 0. `docs/architecture/FILE-MAP.md` §0/§7：文件归属与越界规则（**先读这个**）。
@@ -85,6 +85,12 @@
       · 实现：`apps/web/src/pages/MatchPage.tsx` 抽出 `chatAvailable`（fullBleed 且有聊天入口），新增 `chatAutoOpenedRef` + effect——满屏对局在桌面端（≥960px）且未终局时首次进入自动 `setChatMode('half')`；只自动开一次，玩家收起后不再弹出；窄屏不自动开（窄屏 half 会被强制升级为 full，整屏盖住牌桌）；终局/回放入口不自动开，避免压住结算按钮。
       · 验证：`@bgx/seasons` build、`@bgx/server` **122 tests**、`@bgx/web` build、SSR 冒烟 **1938 次 / 均 6.069ms / p95 17.839ms**（`SSR_BUDGET_MS=8`）、线上 `e2e-smoke` ALL CHECKS PASSED；截图为内存不足（available ~840MB < 1200MB 规则）未跑，改动是纯交互状态、无布局/CSS 变化。
       · 台账：`bgx_seasons/docs/games/seasons-feedback-triage.md` #129 改「已修复」并写入口哈希。越界说明（FILE-MAP §7.3）：该行负责人写的是框架班，修的是框架文件，只改状态列与统计，不碰四季规则/插件源码；四季班下次开工复核。
+- [x] **B22 全游戏反馈进度页 / 对局内 Elo / 组队不结算**（2026-12-08 12:07 完成，部署 `index-Cgmczf2u.js`）—— 用户四点：① `/progress/` 成为所有游戏的反馈页并留在仓库内；② 入席后玩家列表显示当前游戏 Elo；③ 终局由 server 下发 Elo 变化（四季单独渲染暂不管）；④ 组队局不按个人结算，简化为一律不结算。
+      · 进度页：`progress.ts` 改为 registry 驱动（`buildProgress(games?)` = framework + seasons + 其它已注册游戏），无台账的游戏也出卡片，挂 `feedback` 表最近 30 天（`inbox.byGame`）；通用台账解析按表头猜列，路径 `docs/games/<id>-feedback-triage.md`（`PROGRESS_<ID>_TRIAGE` 可覆盖）；`progress/index.html` 报告弹窗加游戏下拉、卡片按 `gameId` 显示、区分「未整理台账」与「没收到反馈」。页面本来就在 `apps/web/public/progress/`，随 Vite 进 dist。
+      · 对局 Elo：`PlayerInfo.rating/ratingDelta`、`MatchView.ratingChanges`（before/after/delta）；`ratingsForGame` + `ratingChangesForMatch`；MatchPage 玩家行 `.elo-tag`、终局 `.elo-summary`。
+      · 顺序修复：`applyAction` 先 `settleMatchRatings` 再 `bus.emit('update')`，否则终局广播的 view 没有变化，接口等于没有。
+      · 组队：`settleMatchRatings` 跳过 `matches.teams` 非空或声明 `teamSizes` 的局（队伍名次 ≠ 个人名次，等真实组队游戏再设计队伍口径）。
+      · 验证：server **126 tests**（progress 6、ratings-teams 14）；本地 8799 临时库验证全游戏 sources 与 yatzy inbox；部署 12:07:21、healthz OK、`index-Cgmczf2u.js`；线上 `/api/progress` 五来源、`inbox.byGame` 有 plane-bomb 真实反馈；线上已结算局 `BpGYZcpn` 的 `buildView` 复核 ratingChanges [-11,+11]、players rating 1322/1511；`pnpm smoke` 全过。未截图（available ~1.4GB，交互改动小）。
 - [ ] **B21 #132 个人主页历史按游戏分组**（下一项，来自 `docs/bgx-feedback-triage.md` 待处理）：玩家要求「历史对局按游戏分类，中止/解散等非正常结束与正常结束分开」。待办：`apps/server/src/profiles.ts` 的 `getPlayerProfile` 返回每局 `gameId/aborted/status`（如需），`apps/web/src/pages/ProfilePage.tsx` 按游戏分组、组内正常/非正常结束分区，保持年份与 Elo delta 展示；先读 `/p/:id` 现状再定分组粒度。
 - [x] **B4 快照同步脚本**（2026-12-02 10:52 完成）：`scripts/sync-seasons-mirror.sh`，主仓 → `bgx_seasons` 单向同步；`--check` 默认只报告（退出码 1），`--write --prune` 写入并重建 `MANIFEST.md`。只同步插件/脚本/文档清单，不认识的路径不动；旧副本（根目录与 `docs/` 下的同名文档）已清理。
 

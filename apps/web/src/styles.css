@@ -2648,3 +2648,74 @@ input {
   font-size: 10.5px;
   font-weight: 700;
 }
+
+/* ---- 等待页/终局的 Elo 展示（框架统一提供，游戏插件不用实现） ---- */
+.elo-tag {
+  flex: none;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.elo-tag b {
+  margin-left: 4px;
+  font-weight: 700;
+}
+.elo-up {
+  color: #2f7d4f;
+}
+.elo-down {
+  color: #b0453a;
+}
+.elo-summary {
+  margin: 14px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--paper) 88%, transparent);
+}
+.elo-summary-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.elo-summary-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.elo-summary-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 13px;
+}
+.elo-summary-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.elo-summary-score {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.elo-summary-list b {
+  min-width: 42px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.elo-summary-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}

@@ -13,6 +13,10 @@ protocol 类型/校验  +  服务端纯函数引擎  +  前端 UI 插件
 > **2026-12-07 起框架自动提供**（新游戏什么都不用写）：Elo 积分（每游戏独立、初始 1500、K=40、
 > 多人两两结算）、每个游戏的对局内反馈入口、房主等待页调座位顺序、玩家主页（bio + Elo + 历史）、
 > 组队接口（`meta.teamSizes`，当前无游戏启用）。细节见 §3.10 与 §5。
+>
+> **2026-12-08 补充**：等待页/对局中的玩家列表直接显示该游戏 Elo；终局由服务端下发
+> `MatchView.ratingChanges`（每人的 before/after/delta），游戏 UI 可直接读取；
+> **组队局整局不结算 Elo**；反馈进度页 `/progress/` 自动覆盖所有已注册游戏。
 
 ---
 
@@ -474,9 +478,10 @@ setup(playerCount, options, rng, ctx) {
    组队局暂不支持 AI 补位（`teams_with_bots_unsupported`）。
 4. `MatchView` 增加 `teamSizes`、`teams`，`PlayerInfo` 增加 `team`，`you.team` 是当前
    查看者的队伍序号；引擎/前端都从 view 读，不要自己再算一遍。
-5. 名次与 Elo：组队局目前仍按**个人名次**结算 Elo（`rankings()` 返回每个人名次）。
-   如果将来要按队伍胜负结算，需要先在 `ratings.ts` 加队伍口径——这是框架改动，
-   不是插件改动。
+5. 名次与 Elo：**组队局整局不结算 Elo**（`matches.teams` 非空或游戏声明了 `teamSizes`
+   时 `settleMatchRatings` 直接跳过）。队伍名次不等于个人名次，与其算错不如不算；
+   如果将来要按队伍胜负结算，先在 `ratings.ts` 里设计队伍口径——这是框架改动，不是插件改动。
+   组队局的 `MatchView.ratingChanges` 为 null，玩家主页该游戏局数也不会增加。
 6. 当前所有线上游戏（黑白棋、炸飞机、骰戏、四季物语）都是个人赛，不声明 `teamSizes`；
    新游戏要组队时按上面的方式接入即可。
 
@@ -615,10 +620,17 @@ interface GameUiPlugin<V> {
 - **组队**：`meta.teamSizes` 声明后，人数锁定、分队 UI、开局校验、`setup(..., { teams })`
   全部由框架完成（§3.10）
 - **Elo 积分**：终局自动结算，每个账号每个游戏独立、初始 1500、K=40、多人局两两结算；
-  单人局/AI 局/中止局不结算。游戏插件**不需要写任何积分代码**，只要正确实现
+  单人局/AI 局/中止局/**组队局**不结算。游戏插件**不需要写任何积分代码**，只要正确实现
   `finished` / `winner` / `rankings`（推荐）
+- **对局内 Elo 展示**：`PlayerInfo.rating` 是该玩家在当前游戏的当前分数（等待页就能显示），
+  `PlayerInfo.ratingDelta` 只在已结算的终局非 null；`MatchView.ratingChanges` 是整局的
+  `{ userId, seat, before, after, delta }[]`，框架的 MatchPage 直接拿来渲染「Elo 变化」，
+  自定义棋盘 UI 也可以读它，不需要自己查数据库或算分
 - **玩家反馈**：每个游戏的对局页都有框架提供的「反馈」入口，自动带上 `gameId/gameName/matchId`；
   新游戏不需要自己接 `FeedbackDialog`（四季保留了自己的牌桌内入口，是额外文案，不是必需）
+- **公开反馈进度页**：`/progress/` 读取 `GET /api/progress`，自动列出「框架 + 每个已注册游戏」，
+  包括还没有台账文件的新游戏（先显示 0 条与新收到的反馈）。要给它补历史台账，就在
+  `docs/games/<game-id>-feedback-triage.md` 放一张带「编号 / 摘要 / 状态」列的 markdown 表即可
 - **玩家主页**：`/p/:userId` 展示 bio（≤100 字，本人可编辑）、每个游戏 Elo、历史对局与
   每局 Elo 变化；大厅座位、房间玩家行、历史对手头像都可点进主页
 - 对局种子与可复现随机源（`setup(playerCount, options, rng, ctx?)`）
@@ -780,7 +792,7 @@ bash scripts/deploy.sh
 - [ ] 1–4 人同时行动：标签页可切换只读查看，实况事件带 seat 且不重复
 - [ ] AI 对手：`botCount` 补座、`botAction` 合法、自动完成一轮、重启恢复、AI 标签正确
 - [ ] 组队游戏：catalog 声明 `teamSizes`，有人数锁定、分队 UI、未分队不能开局、`setup` 收到 `teams`
-- [ ] 组队游戏：确认 Elo 仍按个人名次结算（或另立框架改动，不要在插件里算分）
+- [ ] 组队游戏：确认组队局不结算 Elo（框架已跳过；不要自己在插件里算分）
 - [ ] 不写任何积分/反馈/主页代码：Elo、反馈入口、bio、座位调整都由框架提供
 - [ ] 线上检查大厅、对局、观战、rematch、页面 meta，以及主页的 Elo/历史
 

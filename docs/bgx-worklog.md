@@ -125,3 +125,18 @@
 - 06:02:45 · 部署：`deploy-local.sh` 完成、healthz `{"ok":true}`；入口 `index-DWVraO1Y.js` / `index-CQykGACK.css`（旧 `index-BFjn4hMA.js`）。`/api/progress` totals：done 118 / partial 9 / todo 11 / moved 4（#129 已出待处理）。
 - 06:03 · 排查顺手修：部署后手工 `sudo rsync -a b...ocs/` 把 `/opt/bgx/app/docs/*.md` 的 600 权限带了过去，`bgx.service` 以 bgx 用户跑读不到 `bgx-feedback-triage.md`，`/api/progress` 的 framework 源整体 `missing:true`（框架页签消失）。已 `chmod 644 docs/*.md` + `rsync --chmod=F644` 修好并复核 totals；教训写进 `TO_GPT.md` §7。
 - 06:03 · 台账：`bgx_seasons/docs/games/seasons-feedback-triage.md` #129 改「已修复」+ 入口哈希（越界说明：该行负责人=框架班、修的是框架文件，仅改状态列；四季班下次复核）。`docs/bgx-feedback-triage.md` 无新 bgx 反馈（inbox 0）。
+
+### 2026-12-08 12:00 框架班（B22：全游戏进度页 / 对局 Elo / 组队不结算）
+
+用户需求（m00702，四点）：1) `/bgx/progress/` 应成为所有游戏的进度/反馈页并整合进仓库；2) 玩家入席后房间列表显示其当前游戏 Elo；3) 终局反馈 Elo 变化（四季单独渲染暂不管，但 server 要提供游戏 UI 可读的接口）；4) 组队局不按个人结算 Elo，简化为不结算。
+
+- 全游戏进度页：`progress.ts` 从「框架 + 四季两份台账」改为「框架 + 每个已注册游戏」。`buildProgress(games?)` 静态 `import { listGames }`，新游戏注册后自动出卡片；无台账时 `missing:true` 但仍显示，并挂 `feedback` 表最近 30 天（`readRecentFeedback` 上限 200、`inbox.byGame`）。通用台账解析按表头猜列（编号/时间/类别/摘要/状态/备注），约定路径 `docs/games/<id>-feedback-triage.md`（可 `PROGRESS_<ID>_TRIAGE` 覆盖）。页面 `apps/web/public/progress/index.html` 增加游戏下拉（报告可指定游戏）、按 `gameId` 显示卡片与「报告<游戏>问题」，没有记录时区分「台账未整理」与「还没收到反馈」。为什么：页面本来就在仓库里（`public/` 随 Vite 进 dist），缺的是数据源只读两份台账；改成 registry 驱动后不用为每个新游戏改页面。
+- 对局内 Elo：`PlayerInfo.rating/ratingDelta`、`MatchView.ratingChanges`（`{userId,seat,before,after,delta}`）。`loadViewContext` 一次 `ratingsForGame` + `ratingChangesForMatch`，等待页就能显示 Elo；MatchPage 玩家行加 `.elo-tag`，终局在动作区上方渲染「Elo 变化」。
+- 终局接口与顺序：`applyAction` 把 `settleMatchRatings` 移到 `bus.emit('update')` **之前**。原来先广播后结算，socket 收到的终局 view 里没有变化，等于接口形同虚设；现在任何游戏 UI 读 `view.ratingChanges` 即可。
+- 组队不结算：`settleMatchRatings` 在幂等检查前跳过 `matches.teams` 非空或 `engine.meta.teamSizes` 已声明的对局。队伍名次不等于个人名次，按个人算会给出错误分数；先不做，等有真实组队游戏再设计队伍口径。主页 Elo 文案注明「组队局不计分」。
+- 测试：`progress.test.ts` 加 2 例（多游戏 sources 顺序/yatzy 行倒序/reversi 空卡片；yatzy inbox 归属、未注册 gameId 忽略）共 6 例；`ratings-teams.test.ts` 加 2 例（等待页 rating、终局 ratingChanges、第二局 delta null；组队局四人 1500/0 局、`settleMatchRatings` 返回 []）共 14 例；server 全量 **17 文件 126 tests** 通过。
+- 本地联调：临时库 PORT=8799 启动，`/api/progress` 返回 framework 15 / seasons 130 / yatzy、plane-bomb、reversi 0（missing）；POST 一条 yatzy 反馈后出现在 yatzy 卡片与 `inbox.byGame.yatzy`。进程已杀、临时库已删。
+- 文档：`docs/games/developing-games.md` 顶部 12-08 补充、§3.10 第 5 条（组队整局不结算）、§5 增加「对局内 Elo 展示」「公开反馈进度页」、§9 检查项；`docs/architecture/README.md` API 表加 `GET /api/progress`、`ratings.ts` 新函数与顺序、Elo 规则、进度页机制；`FILE-MAP` 加 `progress.ts` 与静态页说明；`README.md` 加「开发进度页」并补组队不计分。
+- 12:07:21 · 部署：`deploy-local.sh` 完成、healthz `{"ok":true}`；入口 `index-Cgmczf2u.js` / CSS `index-BYoF-lT6.css`（旧 `index-DWVraO1Y.js` / `index-CQykGACK.css`）；`dist/progress/index.html` 27KB 随部署更新。
+- 12:08 · 线上验证：`/api/progress` sources = framework(15)/seasons(130)/yatzy(0,missing)/plane-bomb(0,missing)/reversi(0,missing)，`inbox.byGame` 含 plane-bomb 的真实新反馈（说明非四季游戏已走通）；`pnpm smoke` **ALL CHECKS PASSED**；从线上 DB 复制一份到 `/tmp` 后用 `buildView` 复核最近已结算局 `BpGYZcpn`（黑白棋）：`ratingChanges` 为 [-11,+11]，players 的 `rating` 为 1322/1511、`ratingDelta` 为 ±11、`team:null`。未截图：交互/样式改动小，且内存规则 <1200MB 不跑 chromium。
+- 12:10 · 清理：临时 DB 副本与脚本已删，测试 server 已停；worklog/TO_GPT 回写本次入口与 126 tests 基线。

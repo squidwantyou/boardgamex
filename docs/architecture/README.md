@@ -77,6 +77,7 @@ SQLite  /var/lib/bgx/bgx.db（WAL）
 | POST | `/api/auth/login` | 登录；成功后换发新 session |
 | POST | `/api/auth/logout` | 退出；删除旧 session，生成新游客 |
 | GET | `/api/games` | 已注册游戏列表（registry 驱动） |
+| GET | `/api/progress` | 公开进度页数据：框架 + 全部已注册游戏的台账与最近反馈 |
 | GET | `/api/feedback/count?gameId=` | 反馈条数（入口角标） |
 | POST | `/api/feedback` | 提交反馈 `{ gameId, category, message, contact?, matchId? }` |
 | GET\|POST | `/api/debug/session` | 调试：查看/切换当前 session（开发用） |
@@ -138,9 +139,12 @@ Cookie 为 `bgx_sid`：HttpOnly、`Path=/bgx`、SameSite=Lax，线上加 `Secure
   - 私密房间只对本人或参与者可见
   - 返回 `bio`、每个游戏的 Elo（`ratings`）、每局 Elo 变化（`ratingDelta`）
 - `ratings.ts`
-  - Elo 的唯一实现：`settleMatchRatings(matchId)` 在终局后由 `applyAction` 调用
+  - Elo 的唯一实现：`settleMatchRatings(matchId)` 在终局后、**广播终局 view 之前**由 `applyAction` 调用
   - `listRatings` 对每个已注册游戏返回一行，没下过的游戏显示初始 1500
+  - `ratingsForGame(gameId, userIds)` 供对局 view 显示玩家当前 Elo；
+    `ratingChangesForMatch(matchId)` 供终局 `MatchView.ratingChanges` 使用
   - `backfillRatings()` 启动时补算历史终局；`match_rating_changes` 兼作幂等标记
+  - **组队局不结算**：`matches.teams` 非空或游戏声明 `teamSizes` 时直接跳过，避免按个人名次误算
   - 规则见 §4「Elo 积分」
 - `auth.ts` / `password.ts`
   - 游客自动建号；注册升级当前游客
@@ -211,17 +215,26 @@ match_rating_changes(match_id, user_id, game_id, before, after, delta, created_a
 `feedback.game_id` 为 `bgx` 表示框架级反馈（大厅入口），其余为具体游戏（如 `seasons`）。
 每个游戏的对局页都有框架提供的「反馈」入口，`game_id` 自动取当前对局，新游戏不需要接。
 
+公开进度页 `/progress/`（`apps/web/public/progress/index.html` + `apps/server/src/progress.ts`）
+读取 `GET /api/progress`，自动列出「框架 + 每个已注册游戏」：有台账文件的解析台账
+（框架 `docs/bgx-feedback-triage.md`、四季在插件仓、其它游戏 `docs/games/<id>-feedback-triage.md`），
+没有台账的游戏也会显示卡片与 `feedback` 表里最近 30 天的新反馈。新增游戏注册进 registry 即自动出现，
+不用改页面。
+
 ### Elo 积分
 
 产品口径（2026-12-07）：每个账号在**每个游戏**里独立计分，初始 1500，K=40。
 
-- 只结算 `finished`、未中止、至少 2 名真人的对局；AI 座位、单人局不参与
+- 只结算 `finished`、未中止、至少 2 名真人的对局；AI 座位、单人局、**组队局**不参与
 - 名次优先 `match_rankings`，老局回落 `engine.rankings(state)`，再回落 `winner_seat`
 - 多人局按「赢过每一个排名更靠后的玩家」两两结算：每对玩家算一次期望胜率
   `1 / (1 + 10^((Rb-Ra)/400))` 与实际得分（胜 1 / 平 0.5 / 负 0），双方各累加
   `K * (score - expected)`；4 人全 1500 开局时约为 `+60 / +20 / -20 / -60`
 - 结算使用「本局开始前」的分数，同一局只结算一次（`match_rating_changes` 幂等）
-- 终局在 `applyAction` 内触发；结算失败只记日志，不影响对局结果
+- 终局在 `applyAction` 内触发（先结算再广播，保证 socket 收到的终局 view 带 `ratingChanges`）；
+  结算失败只记日志，不影响对局结果
+- 对局 view 里：`PlayerInfo.rating` 是玩家当前游戏 Elo（等待页就显示）、
+  `PlayerInfo.ratingDelta` 与 `MatchView.ratingChanges` 只在已结算终局出现
 - 历史对局在服务启动时由 `backfillRatings()` 按结束时间顺序补算
 
 关键点：

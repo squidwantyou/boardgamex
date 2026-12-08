@@ -49,7 +49,8 @@
 | `db.ts` | SQLite 建表、迁移、所有 SQL（含 `feedback`、`chat_messages`、session） | 框架 |
 | `auth.ts` / `password.ts` | 游客建号、注册/登录/登出、scrypt 哈希、session 生命周期 | 框架 |
 | `profiles.ts` | 玩家主页统计（胜/负/和/进行中、私密局可见性、bio、Elo 与每局 delta） | 框架 |
-| `ratings.ts` | Elo：`settleMatchRatings`（终局两两结算，K=40）、`listRatings`、`backfillRatings`；初始 1500，单人/AI/中止局不结算 | 框架（新能力，游戏插件不用实现） |
+| `ratings.ts` | Elo：`settleMatchRatings`（终局两两结算，K=40）、`listRatings`、`ratingsForGame`（对局 view 显示玩家 Elo）、`ratingChangesForMatch`（终局变化）、`backfillRatings`；初始 1500，单人/AI/中止/**组队**局不结算 | 框架（新能力，游戏插件不用实现） |
+| `progress.ts` | 公开进度页数据：解析框架/四季/各游戏台账 + `feedback` 表最近 30 天，按 registry 自动覆盖所有游戏（`GET /api/progress`） | 框架 |
 | `config.ts` / `errors.ts` / `random.ts` | 环境变量、统一错误、可复现随机源 | 框架 |
 | `games/loader.ts` | 启动时扫描 `games/<id>/index.ts` 注册插件（顺序 = readdir 顺序） | 框架（谨慎） |
 | `games/registry.ts` | 插件注册表、`getGame`、`listGames`（`/api/games` 的数据源） | 框架（谨慎） |
@@ -78,7 +79,7 @@
 | `components/` | `Header`、`AuthDialog`、`Chat`、`Toast`、`GameOptions`、`FeedbackDialog`（反馈弹窗；框架入口 `gameId='bgx'`，对局内自动带当前 `gameId/gameName`） | 框架 |
 | `hooks/` | `useMe`、`useDialog`、`useToast`、`usePageMeta` | 框架 |
 | `lib/api.ts` / `lib/socket.ts` / `lib/format.ts` | fetch 封装、Socket.IO 客户端、格式化 | 框架 |
-| `public/progress/index.html` | 公开开发进度页的静态壳（`/bgx/progress/`）；运行时 `fetch` `/bgx/api/progress` 渲染，构建时原样进 `dist/progress/` | 框架 |
+| `public/progress/index.html` | 公开开发进度页的静态壳（`/bgx/progress/`）；运行时 `fetch` `/bgx/api/progress` 渲染，构建时原样进 `dist/progress/`。自动展示框架 + 每个已注册游戏，可直接按游戏提交反馈 | 框架 |
 | `styles.css` | 全局样式与响应式断点（640px 等） | 框架 |
 | `games/types.ts` | `GameUiPlugin` / `GameUiMeta` / `GamePanelProps` 前端插件契约 | 框架（契约） |
 | `games/index.ts` | 自动发现 `games/<id>/index.tsx` | 框架 |

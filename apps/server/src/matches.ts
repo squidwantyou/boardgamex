@@ -19,7 +19,11 @@ import type { AnyGamePlugin } from './games/types.js';
 import { createRng } from './random.js';
 import { AppError } from './errors.js';
 import { hasReplayFrames, recordReplayFrame, replayFrame } from './replay.js';
-import { settleMatchRatings } from './ratings.js';
+import {
+  ratingChangesForMatch,
+  ratingsForGame,
+  settleMatchRatings,
+} from './ratings.js';
 
 export interface MatchRow {
   id: string;
@@ -1032,15 +1036,16 @@ export function applyAction(
     }
   });
 
-  bus.emit('update', { matchId, events, seq: nextSeq, winner });
   if (finished) {
-    // Elo 结算与对局写入分开：积分失败不能让已经结束的对局 500。
+    // 先结算再广播：终局的 update 里就要带上 ratingChanges，否则所有 socket 看到的是没有 Elo 的终局。
+    // 结算与对局写入分开：积分失败不能让已经结束的对局 500。
     try {
       settleMatchRatings(matchId);
     } catch (error) {
       console.error('[bgx] rating settle failed', { matchId, error });
     }
   }
+  bus.emit('update', { matchId, events, seq: nextSeq, winner });
   scheduleBots(matchId, 250);
   return { view: buildView(matchId, user.id), events };
 }
@@ -1055,6 +1060,8 @@ interface MatchViewContext {
   players: Omit<PlayerInfo, 'isYou'>[];
   teams: TeamInfo[] | null;
   teamBySeat: Map<number, number>;
+  /** 本局结束后的 Elo 变化；未结束/组队局为 null */
+  ratingChanges: MatchView['ratingChanges'];
   options: GameOptionValues;
   winner: number | null;
   currentSeat: number | null;
@@ -1084,6 +1091,16 @@ function loadViewContext(matchId: string): MatchViewContext {
     for (const seat of team.seats) teamBySeat.set(seat, team.id);
   }
 
+  // 玩家列表里显示「当前游戏的 Elo」；AI 座位没有账号，给 null。
+  const humanIds = seats
+    .map((seat) => seat.user_id)
+    .filter((userId) => !isBotUserId(userId));
+  const ratings = ratingsForGame(row.game_id, humanIds);
+  const changes = row.status === 'finished' && row.started_at !== null
+    ? ratingChangesForMatch(row.id)
+    : [];
+  const deltaBySeat = new Map(changes.map((change) => [change.seat, change.delta]));
+
   return {
     row,
     engine,
@@ -1096,10 +1113,21 @@ function loadViewContext(matchId: string): MatchViewContext {
       userId: s.user_id,
       name: s.name,
       team: teamBySeat.get(s.seat) ?? null,
+      rating: isBotUserId(s.user_id) ? 1500 : (ratings.get(s.user_id) ?? 1500),
+      ratingDelta: isBotUserId(s.user_id) ? null : (deltaBySeat.get(s.seat) ?? null),
       ...(isBotUserId(s.user_id) ? { bot: true } : {}),
     })),
     teams,
     teamBySeat,
+    ratingChanges: changes.length
+      ? changes.map((change) => ({
+          userId: change.userId,
+          seat: change.seat,
+          before: change.before,
+          after: change.after,
+          delta: change.delta,
+        }))
+      : null,
     options: storedOptions(engine, row),
     winner: started ? engine.winner(state) : null,
     currentSeat: active ? engine.turn(state) : null,
@@ -1145,6 +1173,7 @@ function viewFromContext(ctx: MatchViewContext, userId: string): MatchView {
     solo: isSoloGame(engine.meta),
     teamSizes: engine.meta.teamSizes ?? null,
     teams: ctx.teams,
+    ratingChanges: ctx.ratingChanges,
     you: {
       userId,
       seat: viewerSeat,

@@ -322,7 +322,9 @@ export function ProfilePage() {
       <section className="panel profile-elo">
         <div className="panel-head">
           <h2>Elo 积分</h2>
-          <span className="muted small">每个游戏独立计分 · 初始 1500 · K=40 · 按名次两两结算</span>
+          <span className="muted small">
+            每个游戏独立计分 · 初始 1500 · K=40 · 按名次两两结算 · 组队局不计分
+          </span>
         </div>
         <ul className="elo-list">
           {profile.ratings.map((rating) => (
@@ -334,7 +336,7 @@ export function ProfilePage() {
               <span className="elo-record muted small">
                 {rating.games > 0
                   ? `${rating.games} 局 · ${rating.wins} 胜 ${rating.losses} 负 ${rating.draws} 和`
-                  : '还没结算过对局'}
+                  : '还没结算过对局（组队局不计分）'}
               </span>
             </li>
           ))}

@@ -199,8 +199,8 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
   <div class="band" aria-hidden="true"></div>
   <p class="eyebrow">Development Progress</p>
   <h1>开发进度</h1>
-  <p class="lead" id="lead">正在从后端读取两份 bug 台账…</p>
-  <nav class="nav" id="nav" aria-label="台账切换"></nav>
+  <p class="lead" id="lead">正在从后端读取反馈台账…</p>
+  <nav class="nav" id="nav" aria-label="按游戏/框架切换"></nav>
   <div class="kinds" id="kinds" aria-label="按类别筛选"></div>
   <div class="tools">
     <input id="q" type="search" placeholder="搜索编号、摘要、类别…" autocomplete="off">
@@ -216,7 +216,10 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
   <dialog id="report" class="report">
     <form id="report-form" class="report-form" novalidate>
       <h3 id="report-title">报告问题</h3>
-      <p class="hint">直接提交给开发者，会出现在对应台账里。游戏规则问题也可以在这里选「四季物语」。</p>
+      <p class="hint">直接提交给开发者，会出现在对应游戏的台账里。选好游戏再写问题；框架问题选「BGX 框架」。</p>
+      <label>游戏
+        <select name="game" id="report-game"></select>
+      </label>
       <label>类型
         <select name="category">
           <option value="bug">有问题 / 坏掉了</option>
@@ -309,16 +312,18 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
     var bars = ORDER.filter(function (key) { return s.counts[key] > 0; }).map(function (key) {
       return '<span class="stat s-' + key + '"><b>' + s.counts[key] + '</b>' + LABEL[key] + '</span>';
     }).join('');
-    var game = s.id === 'framework' ? 'bgx' : 'seasons';
-    var label = game === 'bgx' ? '报告 BGX 问题' : '报告四季问题';
-    var groups = s.missing
-      ? '<p class="loading">台账文件暂时读不到（' + esc(s.id) + '）。</p>'
-      : s.groups.map(group).join('');
+    var game = s.gameId || (s.id === 'framework' ? 'bgx' : s.id);
+    var hasInbox = s.inbox && s.inbox.length;
+    var groups = s.groups.length
+      ? s.groups.map(group).join('')
+      : '<p class="loading">' + (hasInbox
+          ? '这个游戏还没有整理台账，先看下面的新反馈。'
+          : '还没有收到反馈。') + '</p>';
     return '<section class="card" id="src-' + esc(s.id) + '" data-source="' + esc(s.id) + '">' +
       '<header class="card-head"><div><h2>' + esc(s.title) + '</h2><p class="sub">' + esc(s.subtitle) + '</p></div>' +
       '<div class="head-right"><div class="stats">' + bars +
       '<span class="stat total"><b>' + s.total + '</b>合计</span></div>' +
-      '<button type="button" class="report-btn" data-game="' + game + '">' + label + '</button></div></header>' +
+      '<button type="button" class="report-btn" data-game="' + esc(game) + '">报告「' + esc(s.title) + '」问题</button></div></header>' +
       groups + inboxBlock(s.inbox) + '</section>';
   }
 
@@ -354,9 +359,15 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
   function render(data) {
     var t = data.totals;
     document.getElementById('lead').innerHTML =
-      '这是两份 bug 台账的公开视图，数据由 BGX 后端实时解析：<b>' + data.total + '</b> 条记录，完成 ' + t.done +
+      '这是 BGX 框架与全部游戏的反馈公开视图，数据由 BGX 后端实时解析：<b>' + data.sources.length + '</b> 个来源、<b>' + data.total + '</b> 条记录，完成 ' + t.done +
       ' · 部分 ' + t.partial + ' · 未处理 ' + t.todo + (t.rejected ? ' · 已拒/搁置 ' + t.rejected : '') +
       (data.inbox && data.inbox.total ? ' · <b>' + data.inbox.total + '</b> 条新反馈待整理' : '') + '。';
+    titles = {};
+    var options = data.sources.map(function (s) {
+      titles[s.gameId] = s.title;
+      return '<option value="' + esc(s.gameId) + '">' + esc(s.title) + '</option>';
+    }).join('');
+    document.getElementById('report-game').innerHTML = options;
     document.getElementById('nav').innerHTML =
       '<button data-s="all" class="on">全部台账<b>' + data.total + '</b></button>' +
       data.sources.map(function (s) {
@@ -423,10 +434,13 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
   var statusEl = document.getElementById('report-status');
   var sendBtn = document.getElementById('report-send');
   var currentGame = 'bgx';
+  var titles = {};
 
   function openReport(game) {
     currentGame = game || 'bgx';
-    document.getElementById('report-title').textContent = '报告「' + (currentGame === 'bgx' ? 'BGX 框架' : '四季物语') + '」问题';
+    var select = form.elements.game;
+    if (select) select.value = currentGame;
+    document.getElementById('report-title').textContent = '报告「' + (titles[currentGame] || '这个游戏') + '」问题';
     statusEl.textContent = '';
     statusEl.className = 'report-status';
     form.reset();
@@ -434,6 +448,13 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
   }
   function closeReport() {
     if (dialog.close) dialog.close(); else dialog.removeAttribute('open');
+  }
+
+  if (form.elements.game) {
+    form.elements.game.addEventListener('change', function () {
+      currentGame = form.elements.game.value;
+      document.getElementById('report-title').textContent = '报告「' + (titles[currentGame] || '这个游戏') + '」问题';
+    });
   }
 
   document.getElementById('sources').addEventListener('click', function (event) {
@@ -450,7 +471,8 @@ dialog.report::backdrop{background:rgba(24,22,20,.42)}
     if (!message) { statusEl.textContent = '请先写一下发生了什么。'; statusEl.className = 'report-status err'; return; }
     sendBtn.disabled = true;
     statusEl.textContent = '提交中…'; statusEl.className = 'report-status info';
-    var body = { gameId: currentGame, category: form.elements.category.value, message: message };
+    var picked = form.elements.game ? form.elements.game.value : currentGame;
+    var body = { gameId: picked || currentGame, category: form.elements.category.value, message: message };
     var contact = form.elements.contact.value.trim();
     if (contact) body.contact = contact;
     fetch(base + 'api/feedback', {

@@ -45,6 +45,19 @@ export interface TeamInfo {
 }
 
 /**
+ * 一局结束后的 Elo 变化。
+ *
+ * 组队局不结算 Elo（队伍名次不等于个人名次），此时整局没有变化记录。
+ */
+export interface RatingChangeView {
+  userId: string;
+  seat: number;
+  before: number;
+  after: number;
+  delta: number;
+}
+
+/**
  * 单人游戏：一个房间只有房主一个座位。
  *
  * 以人数元信息为唯一事实来源，避免游戏作者还要额外声明一次 solo。
@@ -107,6 +120,10 @@ export interface PlayerInfo {
   bot?: boolean;
   /** 所属队伍下标；未分队/不支持组队时为 null（AI 座位不分队） */
   team: number | null;
+  /** 这个玩家在当前游戏的 Elo（等待页/对局中实时显示）；AI 与未结算账号也显示 1500 */
+  rating: number;
+  /** 本局结算后这个玩家的 Elo 变化；未结束/组队局（不结算）/AI 为 null */
+  ratingDelta: number | null;
 }
 
 /**
@@ -156,6 +173,11 @@ export interface MatchView<V = GameView> {
    * 引擎在 `setup(..., ctx.teams)` 里拿到同一份数据。
    */
   teams: TeamInfo[] | null;
+  /**
+   * 本局结束后的 Elo 变化（含每人的 before/after/delta）。
+   * 供所有游戏的 UI 直接读取；未结束、中止、单人/人机局、组队局为 null。
+   */
+  ratingChanges: RatingChangeView[] | null;
   you: { userId: string; seat: number | null; spectator: boolean; team: number | null };
   /** 当前该谁行动（seat 下标）；无先后手/等待中为 null */
   currentSeat: number | null;

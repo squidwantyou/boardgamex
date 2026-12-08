@@ -1,7 +1,11 @@
-// 公开开发进度：把两份 bug 台账（markdown）解析成前端可直接渲染的 JSON。
-// 由 GET /api/progress 实时调用；不读数据库、不联网。
+// 公开开发进度：把每个游戏（含框架）的 bug 台账解析成前端可直接渲染的 JSON。
+//
+// 页面本身是 `apps/web/public/progress/index.html`，数据由 GET /api/progress 实时给出。
+// 来源是「框架台账 + 每个已注册游戏一份」：游戏即使还没有台账文件，也会出现一张卡片，
+// 用来展示 feedback 表里新收到的反馈；新增游戏不需要改这里，注册进 registry 就会自动出现。
 import fs from 'node:fs';
 import path from 'node:path';
+import { listGames } from './games/registry.js';
 
 export type ProgressStatusKey = 'done' | 'partial' | 'todo' | 'rejected' | 'moved' | 'other';
 
@@ -35,7 +39,10 @@ export interface ProgressCounts {
 }
 
 export interface ProgressSource {
-  id: 'framework' | 'seasons';
+  /** 页面内部标识：框架固定为 'framework'，游戏用 game id */
+  id: string;
+  /** 提交反馈时用的 gameId（框架是 'bgx'） */
+  gameId: string;
   title: string;
   subtitle: string;
   groups: ProgressGroup[];
@@ -57,13 +64,16 @@ export interface ProgressPayload {
 /** 玩家刚提交、还没并进台账的反馈（直接读 feedback 表）。 */
 export interface ProgressInboxItem {
   id: number;
-  gameId: 'bgx' | 'seasons';
+  gameId: string;
   time: string;
   category: string;
   message: string;
 }
 
 export interface ProgressInbox {
+  /** 按来源 id 分组（'framework' / game id） */
+  byGame: Record<string, ProgressInboxItem[]>;
+  /** 兼容旧字段：页面与测试仍可直接取框架/四季两组 */
   framework: ProgressInboxItem[];
   seasons: ProgressInboxItem[];
   total: number;
@@ -214,6 +224,7 @@ const emptyCounts = (): ProgressCounts => ({
 
 function loadSource(
   id: 'framework' | 'seasons',
+  gameId: string,
   title: string,
   subtitle: string,
   file: string,
@@ -277,9 +288,118 @@ function loadSource(
 
   return {
     id,
+    gameId,
     title,
     subtitle,
     groups: kept,
+    counts,
+    total,
+    updatedAt: parsed ? parsed.updatedAt : null,
+    missing: !parsed,
+  };
+}
+
+
+/** 进度页里额外出现的游戏（注册表里除了四季以外的所有游戏）。 */
+export interface ProgressGame {
+  id: string;
+  name: string;
+  tagline?: string;
+}
+
+/** 默认从注册表取「除四季以外」的游戏；注册进 registry 的新游戏会自动出现。 */
+function registeredGames(): ProgressGame[] {
+  try {
+    return listGames()
+      .filter((game) => game.id !== 'seasons')
+      .map((game) => ({ id: game.id, name: game.name, tagline: game.tagline }));
+  } catch {
+    return [];
+  }
+}
+
+/** 每个游戏可选的台账文件：docs/games/<id>-feedback-triage.md 或 docs/<id>-feedback-triage.md。 */
+function gameTriagePath(gameId: string): string {
+  const envKey = `PROGRESS_${gameId.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_TRIAGE`;
+  const override = process.env[envKey];
+  if (override) return override;
+  const root = process.cwd();
+  const candidates = [
+    path.join(root, 'docs/games', `${gameId}-feedback-triage.md`),
+    path.join(root, 'docs', `${gameId}-feedback-triage.md`),
+  ];
+  return candidates.find((file) => fs.existsSync(file)) ?? candidates[0]!;
+}
+
+const HEADER_COLUMNS: { key: 'id' | 'time' | 'kind' | 'summary' | 'status' | 'note'; words: string[] }[] = [
+  { key: 'id', words: ['#', '编号', 'id'] },
+  { key: 'time', words: ['时间', '日期'] },
+  { key: 'kind', words: ['类别', '分类', '类型'] },
+  { key: 'summary', words: ['摘要', '问题', '描述', '内容'] },
+  { key: 'status', words: ['状态'] },
+  { key: 'note', words: ['处理记录', '当前处理', '备注', '说明'] },
+];
+
+function columnIndex(header: string[], words: string[]): number {
+  return header.findIndex((cell) =>
+    words.some((word) => cell.toLowerCase().includes(word.toLowerCase())),
+  );
+}
+
+/**
+ * 通用台账解析：按表头猜列，任何游戏只要有一张「编号/摘要/状态」的 markdown 表就能进进度页。
+ * 四季与框架继续走上面的专用解析（列顺序与分组标题是历史约定），新游戏默认走这里。
+ */
+function loadGenericSource(game: ProgressGame, file: string): ProgressSource {
+  const parsed = parseMarkdown(file);
+  const groups: ProgressGroup[] = [];
+
+  if (parsed) {
+    for (const table of parsed.tables) {
+      const cols = Object.fromEntries(
+        HEADER_COLUMNS.map((column) => [column.key, columnIndex(table.header, column.words)]),
+      ) as Record<'id' | 'time' | 'kind' | 'summary' | 'status' | 'note', number>;
+      if (cols.status < 0 || cols.id < 0 || cols.summary < 0) continue;
+
+      const rows: ProgressRow[] = table.rows
+        .filter((cells) => cells.some((cell) => cell && cell !== '—'))
+        .map((cells) => {
+          const get = (index: number): string => (index < 0 ? '' : (cells[index] ?? ''));
+          const status = classify(get(cols.status));
+          const note = [get(cols.note), status.detail].filter(Boolean).join(' · ');
+          return {
+            id: get(cols.id),
+            time: get(cols.time),
+            kind: get(cols.kind),
+            summary: get(cols.summary) || note,
+            status,
+            note,
+          };
+        })
+        .filter((row) => row.id && row.summary);
+      if (!rows.length) continue;
+
+      const section = table.section.replace(/[（(].*?[）)]\s*$/, '').trim() || '反馈记录';
+      const sorted = rows.every((row) => /^#?\d+$/.test(row.id))
+        ? [...rows].sort(
+            (a, b) =>
+              Number.parseInt(b.id.replace(/^#/, ''), 10) -
+              Number.parseInt(a.id.replace(/^#/, ''), 10),
+          )
+        : rows;
+      groups.push({ section, rows: sorted });
+    }
+  }
+
+  const counts = emptyCounts();
+  for (const group of groups) for (const row of group.rows) counts[row.status.key] += 1;
+  const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  return {
+    id: game.id,
+    gameId: game.id,
+    title: game.name,
+    subtitle: game.tagline || '玩家反馈与处理记录',
+    groups,
     counts,
     total,
     updatedAt: parsed ? parsed.updatedAt : null,
@@ -320,7 +440,7 @@ function similarity(a: string, b: string): number {
 }
 
 /**
- * 把 feedback 表里最近的原始反馈挂到台账后面，过滤掉已经被台账收编的那些。
+ * 把 feedback 表里最近的原始反馈挂到各自来源后面，过滤掉已经被台账收编的那些。
  * 只做展示，不改台账；相似度只是启发式，误判时最多让一条反馈在「新收到」里多留一会儿。
  */
 export function attachInbox(
@@ -328,62 +448,73 @@ export function attachInbox(
   items: ProgressInboxItem[],
   limitPerSource = 12,
 ): ProgressWithInbox {
-  const inbox: ProgressInbox = { framework: [], seasons: [], total: 0 };
-
-  // 台账条目的编号与 feedback.id 同源（导出时按 id 排序），能对上号就不必比文本。
-  const known = payload.sources.map((source) => ({
-    id: source.id,
-    ids: new Set(
-      source.groups.flatMap((group) =>
-        group.rows.map((row) => Number.parseInt(String(row.id).replace(/^#/, ''), 10)),
-      ),
-    ),
-    texts: source.groups.flatMap((group) =>
-      group.rows.map((row) => normalizeForMatch(`${row.summary} ${row.kind} ${row.note}`)),
-    ),
-  }));
+  const byGame: Record<string, ProgressInboxItem[]> = {};
+  const sourceIdByGame = new Map(payload.sources.map((source) => [source.gameId, source.id]));
+  const known = new Map(
+    payload.sources.map((source) => [
+      source.id,
+      {
+        ids: new Set(
+          source.groups.flatMap((group) =>
+            group.rows.map((row) => Number.parseInt(String(row.id).replace(/^#/, ''), 10)),
+          ),
+        ),
+        texts: source.groups.flatMap((group) =>
+          group.rows.map((row) => normalizeForMatch(`${row.summary} ${row.kind} ${row.note}`)),
+        ),
+      },
+    ]),
+  );
 
   for (const item of items) {
     const message = item.message.trim();
     if (!message) continue;
-    const sourceId = item.gameId === 'bgx' ? 'framework' : 'seasons';
-    if (inbox[sourceId].length >= limitPerSource) continue;
+    const sourceId = sourceIdByGame.get(item.gameId);
+    if (!sourceId) continue;
+    const list = byGame[sourceId] ?? (byGame[sourceId] = []);
+    if (list.length >= limitPerSource) continue;
 
-    const entries = known.filter((entry) => entry.id === sourceId);
-    if (entries.some((entry) => entry.ids.has(item.id))) continue;
+    const entry = known.get(sourceId);
+    if (entry?.ids.has(item.id)) continue;
 
     // 编号对不上时退化成文本相似度（老条目、手工补录的都有）。
     const normalized = normalizeForMatch(message);
-    const covered = entries.some((entry) =>
-      entry.texts.some((text) => similarity(normalized, text) >= 0.42),
+    const covered = Boolean(
+      entry?.texts.some((text) => similarity(normalized, text) >= 0.42),
     );
     if (covered) continue;
 
-    inbox[sourceId].push({ ...item, message });
+    list.push({ ...item, message });
   }
 
-  inbox.total = inbox.framework.length + inbox.seasons.length;
+  const total = Object.values(byGame).reduce((sum, list) => sum + list.length, 0);
+  const inbox: ProgressInbox = {
+    byGame,
+    framework: byGame.framework ?? [],
+    seasons: byGame.seasons ?? [],
+    total,
+  };
   const sources = payload.sources.map((source) => ({
     ...source,
-    inbox: source.id === 'framework' ? inbox.framework : inbox.seasons,
+    inbox: byGame[source.id] ?? [],
   }));
   return { ...payload, sources, inbox };
 }
 
-/** 读 feedback 表里最近 7 天的原始反馈（读不到就返回空，不让进度页报错）。 */
-export async function readRecentFeedback(now = Date.now(), days = 7): Promise<ProgressInboxItem[]> {
+/** 读 feedback 表里最近的原始反馈（读不到就返回空，不让进度页报错）。 */
+export async function readRecentFeedback(now = Date.now(), days = 30): Promise<ProgressInboxItem[]> {
   try {
     // 延迟加载：单元测试与只读场景不一定需要数据库，也避免启动时就打开 SQLite。
     const { db } = await import('./db.js');
     const cutoff = now - days * 24 * 60 * 60 * 1000;
     const rows = db
       .prepare(
-        'SELECT id, game_id, category, message, created_at FROM feedback WHERE created_at >= ? ORDER BY id DESC LIMIT 80',
+        'SELECT id, game_id, category, message, created_at FROM feedback WHERE created_at >= ? ORDER BY id DESC LIMIT 200',
       )
       .all(cutoff) as { id: number; game_id: string; category: string; message: string; created_at: number }[];
     return rows.map((row) => ({
       id: row.id,
-      gameId: row.game_id === 'bgx' ? 'bgx' : 'seasons',
+      gameId: String(row.game_id || 'bgx'),
       time: new Date(row.created_at).toISOString(),
       category: CATEGORY_LABEL[row.category] ?? '其他',
       message: String(row.message ?? ''),
@@ -393,13 +524,21 @@ export async function readRecentFeedback(now = Date.now(), days = 7): Promise<Pr
   }
 }
 
-/** 解析两份台账并汇总，供 GET /api/progress 使用。 */
-export function buildProgress(): ProgressPayload {
+/**
+ * 解析「框架 + 四季 + 其它已注册游戏」的台账并汇总，供 GET /api/progress 使用。
+ * `games` 只给测试用；线上默认取 registry，新游戏注册后自动出现。
+ */
+export function buildProgress(games?: readonly ProgressGame[]): ProgressPayload {
   const files = sourcePaths();
   const sources: ProgressSource[] = [
-    loadSource('framework', 'BGX 框架', '大厅、房间、账号、反馈入口等框架级问题', files.framework),
-    loadSource('seasons', '四季物语', '规则、卡牌、对局界面与日志', files.seasons),
+    loadSource('framework', 'bgx', 'BGX 框架', '大厅、房间、账号、反馈入口等框架级问题', files.framework),
+    loadSource('seasons', 'seasons', '四季物语', '规则、卡牌、对局界面与日志', files.seasons),
   ];
+
+  for (const game of games ?? registeredGames()) {
+    if (game.id === 'seasons') continue;
+    sources.push(loadGenericSource(game, gameTriagePath(game.id)));
+  }
 
   const totals = emptyCounts();
   for (const source of sources) {
