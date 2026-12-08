@@ -12,8 +12,8 @@
 | 项目 | 内容 |
 | --- | --- |
 | 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署（2026-12-04 23:06 含 #98 修复，入口 `index-DO5-WWIm.js`）；新牌桌 UI（`ss-table`/`TableCard`/`ReserveBank`/`table.css`）在线上，F1–F10 自研 UI 仍以交付版本为准 |
-| 当前任务 | 反馈 #98 宽屏场牌左侧空一格已修（`table.css` 的 `.ss-summon-slots` 去掉居中）；下一班优先 #99 晶化全选，其余按试玩反馈与 `TO_DS.md` 剩余 |
-| 最后更新 | 2026-12-04 23:10 |
+| 当前任务 | 反馈 #136 双贤者公共区已按来源卡分开（`otusPools` + 池渲染在对应 `.ss-player-field` 召唤位上方，2026-12-08 23:06 部署，入口 `index-DcEa9bhJ.js`）；下一步按 `seasons-migration.md` §9 取 T9.18（#138/#139） |
+| 最后更新 | 2026-12-08 23:08 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -186,6 +186,7 @@
 | F10.2 | 手牌排序 | ✅ | 行动阶段手牌标题旁加「排序：默认/费用/类型」，按元素总费用→水晶或按类型稳定排序；只影响展示顺序，选中/召唤仍按 uid；smoke 断言排序入口 |
 | F10.1 | 骰面图例与骰子说明 | ✅ | 术语浮层新增「骰面符号」：星星/元素/数字/卡牌/外圈/小点各一条，配真实骰图示例；骰池每颗骰新增 title「季节 N 号骰 · 点数 · 奖励」；smoke 增加「号骰」与图例渲染断言 |
 | F9.2 | 观战跟随 | ✅ | 顶栏「跟随中 · 座位 N」胶囊：行动者/选骰者变化时平滑滚动到该玩家区块（`prefers-reduced-motion` 时瞬移）；手动滚动（wheel/touchmove）自动暂停，点胶囊恢复；smoke 增加 `ss-follow-chip`/`跟随中` 断言 |
+| F10.3 | 反馈 #136 双贤者公共区 | ✅ | `game.otusPools` 按 `sourceUid` 分组；每个池渲染在开池贤者的 `.ss-player-field`、召唤位上方，标题「「卡名」中央候选」，`usedBy` 含本人时禁用；来源已离场的池回落到顶部 `.ss-otus-orphan`。引擎按池判重（旧存档回落 uid 0）。1486 tests、桌面 1440/手机 390 截图核对无横向溢出 |
 
 ---
 
@@ -497,3 +498,10 @@
 - 回归：新增 `bgx_seasons/src/web/panel-hand.test.tsx`，用真实 `seasons.setup(2)` + 注入 `pendingChoice(choosingSeat)` 渲染 `SeasonsPanel`，断言「别人选 → 无 `ss-draw-candidates`」「自己选 → 有」；已反证旧代码会失败。
 - 验证：1469 tests、seasons 与 web build、SSR 1938 次（均 5.741ms / p95 17.432ms）；入口 `index-qxE6ZlvW.js`（2026-12-07 04:03:53）。未截图：内存 < 1200MB 且需双客户端对比。
 - 教训：凡是会改变 grid 占位的条件渲染，判断条件要跟「谁在看」绑定，不能只看公开状态字段。
+
+### 2026-12-08 23:08 · 反馈 #136 双贤者公共区
+
+- 引擎给 `otusPool` 每张候选加 `sourceUid`，新增 `otusUsedBySource: Record<string, number[]>` 按池记录已召唤座位；`view()` 下发 `otusPools`（`{sourceUid, cards, usedBy}`），旧字段保留兼容旧存档/回放。
+- `Panel.tsx` 删掉手牌区 `.ss-otus-pool`，在每个玩家的 `.ss-player-field` 内、`.ss-summon-slots` 之前渲染其场上贤者对应的池；无来源池（旧存档）落到玩家区之前，标题仍可读；`table.css` 加 `.ss-otus-pool-title/.ss-otus-pool-cards/.ss-otus-orphan`。
+- 验证：1486 tests、typecheck/build、web build `index-DcEa9bhJ.js`、SSR 1938 次（5.828ms / p95 17.132ms）；临时 harness 截图确认池在两个玩家的贤者卡上方，手机换行但无溢出。部署 23:06:23。
+- 下次：T9.18（#138 标记来源 uid、#139 被锁渡鸦失效果）。

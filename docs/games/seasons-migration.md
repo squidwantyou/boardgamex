@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1442 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-08 04:03 修复 #140（食肉铁青树摸牌未触发斯毕德威）并部署（入口 `index-BFjn4hMA.js` 不变，1474 tests）。下一项：T9.17（#136 双贤者公共区）、T9.18（#138/#139 魔藤/渡鸦标记与锁效应）；旧待办 T9.2（#80 未复现）、T9.12（#100 未排期）、#131/#110 仍待做；#135 需框架班 T8.12 |
+| 当前任务 | 2026-12-08 23:06 修复 #136 双贤者公共区并部署（入口 `index-DcEa9bhJ.js`，1486 tests）。下一项：T9.18（#138/#139 魔藤/渡鸦标记与锁效应）；旧待办 T9.2（#80 未复现）、T9.12（#100 未排期）、#131/#110 仍待做；#135 需框架班 T8.12 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-08 04:05 |
+| 最后更新 | 2026-12-08 23:08 |
 
 ## 1. 目标与边界
 
@@ -224,7 +224,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.14 反馈 #130（2026-12-07 04:03 部署，入口 `index-qxE6ZlvW.js`）：别人掷摸牌骰时自己手牌区抖动/移位。根因：`src/web/Panel.tsx` 手牌区的 `.ss-draw-candidates` 占 `grid-column: span 2`，但只按公开 `pendingChoice.key === 'die_draw'` 渲染，未判断是否本人在选；他人摸牌时插入空条把 9 列手牌整体挤偏。改为 `myDrawChoice = isMyPendingChoice && pendingChoice?.key === 'die_draw'`，同时门控标题与候选条；新增 `src/web/panel-hand.test.tsx` 两例（反证旧代码会失败）。1469 tests、SSR 1938 次（均 5.741ms / p95 17.432ms）。
 - [x] T9.15 反馈 #137（2026-12-07 23:04 部署，入口 `index-BFjn4hMA.js`）：使用「捣蛋魔骰」重掷时不触发「阿尔戈斯之心」。根因：重掷走 `die_of_malice` 的 `branch` 分支，只结算盗窃妖精、+水晶与骰面，没有经过 `activate` 动作的 `markActivated`，`heartChargedThisTurn` 从未置位。改为 `dieRerollOf` 额外返回可重掷卡 uid，重掷分支调用 `markActivated(next, seat, String(uid))`；同回合多张魔骰只封存 1 个土元素（`heartChargedThisTurn` 保证），选「不重掷」不封存。新增 3 条测试，1473 tests 通过。
 - [x] T9.16 反馈 #140（2026-12-08 04:03 部署，入口 `index-BFjn4hMA.js` 不变）：食肉铁青树回合末把堆顶加入手牌时未触发对手「叛逃者斯毕德威」。根因不在 `cards/event-handlers.ts`，而在 `src/server/engine.ts` 的 `pending.key === 'carnivora_strombosea'`「加入手牌」分支：它手工 `deck.slice(0, -1)` 后直接 `hand: [...player.hand, top]`，绕过 `rules/state.ts` 的 `drawToHand`，既不自增 `drawCount` 也不写 `singleDraws`，`reduceAction` 末尾的摸牌事件识别（`drawEvents`）收不到，斯毕德威不排队。「放回摸牌堆顶」分支不算摸牌，保持不触发。修法：该分支把 top 追加进 `singleDraws`（与 `drawToHand` 的 count===1 语义一致）。新增回归测试 `Speedwall can steal the card Carnivora Strombosea keeps at turn end (#140)`（rework.test.ts，修复前 `expected undefined to be 'speedwall'`），1474 tests、宿主 122 tests 通过。全仓核查：这是唯一「牌堆顶直接进手」路径。
-- [ ] T9.17 反馈 #136：两张「猫头鹰的贤者」公共区需各自独立，区域位置移到对应卡上方而非贴近手牌。
+- [x] T9.17 反馈 #136（2026-12-08 23:06 部署，入口 `index-DcEa9bhJ.js`）：两张「猫头鹰的贤者」公共区各自独立、移到对应卡上方。引擎 `otusPool` 候选带 `sourceUid`，新增 `otusUsedBySource` 按池记录已召唤座位，`view()` 增 `otusPools`（sourceUid/cards/usedBy）且保留旧 `otusPool`/`otusUsedThisRound` 兼容旧存档；`summon()` 按池判重（`otus_already_used`），同轮可各池各召唤一张。前端在来源贤者的 `.ss-player-field`、召唤位上方渲染池，标题「「猫头鹰的神谕」中央候选」，按池禁用；来源离场后回落到顶部 `.ss-otus-orphan`。新增双贤者独立池 + 旧存档回退两条测试，1486 tests、宿主 130 tests；截图核对桌面/手机均在对应卡上方、无横向溢出。
 - [ ] T9.18 反馈 #138/#139：魔藤/渡鸦标记需带来源卡 uid 区分；被魔藤锁住的渡鸦失去模仿效果，不随模仿牌离场牺牲。
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.7 **需框架班**：反馈 #104 聊天框增加「半展开」常驻模式（右下角，同时能看最新 log 与最新发言）。现状只有收起/全展开两态，代码在 `apps/web/src/pages/MatchPage.tsx` + `apps/web/src/styles/chat-drawer.css`
@@ -441,12 +441,19 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 部署 2026-12-08 04:03:02，healthz `{"ok":true}`，入口 `index-BFjn4hMA.js` / `index-CQykGACK.css` 均未变；`/api/progress` seasons 待处理由 12 降至 11，`inbox.total = 0`。
 - 未改框架文件。
 
+## 2026-12-08 · 23:00 班（反馈 #136）
+- 开工核查：远端 main `7f8cab2` = 本地 HEAD；Angel-develop `702bb3f` 已是 main 祖先（`merge-base --is-ancestor` 通过）→ 无新交付，不整合；`TO_DS.md` 仅宿主根一份（`bgx_seasons/TO_DS.md` 不存在）→「同文/无回传」。
+- inbox：DB `feedback` 表 seasons 117 条，id 集合与台账完全一致（含 secret_priority 的 #136/#139）→ 本轮清 0 条。
+- #136 修法见 §9 T9.17；UI 池按来源贤者分组渲染，旧存档走 uid 0 兼容。
+- 验证：`@bgx/seasons` 1486 tests、typecheck、build；`@bgx/web` build（入口 `index-DcEa9bhJ.js`）、SSR 冒烟 1938 次（均 5.828ms / p95 17.132ms）、宿主 `@bgx/server` 130 tests；截图 `/tmp/otus-shots/otus-pools-1440.png`、`otus-pools-390.png`（临时 harness，未入库）。
+- 部署 23:06:23，healthz OK，入口哈希已写入台账与 §9。
+
 ## 仍 open（截至 2026-12-08）
 - #80 背景图每操作一步放大一格（待确认；#92 自称无法复现，不据此关闭）。
 - #100「天命所归」跳过轮抽（未排期）；#102 远古药剂取回后再激活（待确认；#103 已按「离场清激活标记」修复）。
 - #87 暂离状态（未处理）；#110 手牌/场上分区标注（未处理）；#131 多选卡牌间距/区分（未处理）。
-- #136 双贤者公共区、#138 魔藤/渡鸦标记区分、#139 渡鸦锁效应（均未处理，见 T9.17–T9.18）。
+- #138 魔藤/渡鸦标记区分、#139 渡鸦锁效应（均未处理，见 T9.18）。
 - #129 聊天默认半展开、#134 等待房人数选择、#135 准备按钮/踢人：需框架班（T8.10/T8.11/T8.12）。
 - #37 认输入口：2 人按钮已在 `apps/web/src/pages/MatchPage.tsx:704`，多人局由 #94 放开，台账仍标「未处理」，确认后关闭。
-- 已完成、勿再接手：#94 多人认输、#99 晶化全选、#104 聊天半展开、#77 基础卡组文案、#103 离场清标记、#123/#124/#133、#130、#137、#140。
+- 已完成、勿再接手：#94 多人认输、#99 晶化全选、#104 聊天半展开、#77 基础卡组文案、#103 离场清标记、#123/#124/#133、#130、#136、#137、#140。
 - 可选重构 T5.3 效果处理器注册表；#70/#73 于 12-03 记未处理后无更新。
