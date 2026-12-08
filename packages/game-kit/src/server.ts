@@ -45,6 +45,14 @@ export interface GameEngine<
    */
   setup(playerCount: number, options: O, rng: RandomSource, ctx?: SetupContext): S;
   /**
+   * 可选：按本局选项动态决定队伍人数（如「个人赛 / 2v2」二选一的游戏）。
+   *
+   * 返回各队人数时，本局按组队赛处理：人数锁定为各队之和、等待页显示分队、
+   * 开局前必须分队，setup 会收到 ctx.teams。返回 null 表示本局是个人赛。
+   * 该钩子优先于静态的 meta.teamSizes；静态声明适合「永远是组队」的游戏。
+   */
+  teamSizes?(options: O): number[] | null;
+  /**
    * 由服务端在事务中调用；seat 从 0 开始。
    * ctx.rng 由框架按「房间种子 + 本次动作 seq」派生，保证重放时同一动作得到同一随机序列。
    * 仍建议优先在 setup 中消费随机数并把结果写进状态；reduce 中的随机只适合无状态随机判定。

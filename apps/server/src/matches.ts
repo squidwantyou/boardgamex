@@ -303,10 +303,10 @@ export function validateOptions(engine: AnyGamePlugin, raw: unknown): GameOption
  */
 export function expectedPlayersOf(
   engine: AnyGamePlugin,
-  row: Pick<MatchRow, 'expected_players'>,
+  row: Pick<MatchRow, 'expected_players' | 'options'>,
 ): number {
   // 支持组队的游戏人数由 teamSizes 决定（如 2v2 固定 4 人），不接受房主另设。
-  const teamTotal = teamTotalOf(engine);
+  const teamTotal = teamTotalOf(engine, storedOptions(engine, row));
   const fallback = teamTotal ?? engine.meta.minPlayers;
   const raw = row.expected_players;
   if (raw == null || !Number.isFinite(raw)) return fallback;
@@ -314,10 +314,20 @@ export function expectedPlayersOf(
   return Math.min(engine.meta.maxPlayers, Math.max(engine.meta.minPlayers, Math.floor(raw)));
 }
 
-/** teamSizes 之和（夹在 min/max 内）；不支持组队时返回 null。 */
-function teamTotalOf(engine: AnyGamePlugin): number | null {
-  const sizes = engine.meta.teamSizes;
+/**
+ * 本局队伍人数：优先使用引擎按 options 动态给出的 teamSizes（如「个人赛 / 2v2」
+ * 二选一的游戏），否则回落到 catalog 的静态声明。返回 null 表示个人赛。
+ */
+function teamSizesOf(engine: AnyGamePlugin, options: GameOptionValues): number[] | null {
+  const sizes = engine.teamSizes?.(options) ?? engine.meta.teamSizes;
   if (!sizes || sizes.length === 0) return null;
+  return sizes;
+}
+
+/** teamSizes 之和（夹在 min/max 内）；不支持组队时返回 null。 */
+function teamTotalOf(engine: AnyGamePlugin, options: GameOptionValues): number | null {
+  const sizes = teamSizesOf(engine, options);
+  if (!sizes) return null;
   const total = sizes.reduce((sum, size) => sum + size, 0);
   return Math.min(engine.meta.maxPlayers, Math.max(engine.meta.minPlayers, total));
 }
@@ -328,7 +338,7 @@ function teamTotalOf(engine: AnyGamePlugin): number | null {
  */
 export function teamsOf(
   engine: AnyGamePlugin,
-  row: Pick<MatchRow, 'teams'>,
+  row: Pick<MatchRow, 'teams' | 'options'>,
 ): TeamInfo[] | null {
   if (!row.teams) return null;
   let parsed: unknown;
@@ -354,12 +364,15 @@ export function teamsOf(
     teams.push({ id: index, name, seats });
   }
   if (teams.some((team) => team.seats.length === 0)) return null;
-  if (!engine.meta.teamSizes) return null;
+  if (!teamSizesOf(engine, storedOptions(engine, row))) return null;
   return teams;
 }
 
 /** 读取库里已存的选项；旧对局没有该字段时回落到默认值。 */
-export function storedOptions(engine: AnyGamePlugin, row: MatchRow): GameOptionValues {
+export function storedOptions(
+  engine: AnyGamePlugin,
+  row: Pick<MatchRow, 'options'>,
+): GameOptionValues {
   try {
     return validateOptions(engine, JSON.parse(row.options));
   } catch {
@@ -394,7 +407,7 @@ export function createMatch(
       host.id,
       visibility,
       JSON.stringify(options),
-      expectedPlayersOf(engine, { expected_players: null }),
+      expectedPlayersOf(engine, { expected_players: null, options: JSON.stringify(options) }),
       seed,
       state,
       now,
@@ -423,27 +436,28 @@ export function updateMatchOptions(
   const engine = getGame(row.game_id);
   const current = storedOptions(engine, row);
   const options = validateOptions(engine, { ...current, ...optionInput(rawOptions) });
+  // 选项可能改变本局的队伍结构（如「个人赛 → 2v2」）：旧的座位分队不再成立，
+  // 必须清空并要求房主重新分队，否则开局会按错误的队伍启动。
+  const previousSizes = teamSizesOf(engine, current);
+  const nextSizes = teamSizesOf(engine, options);
+  const clearsTeams = row.teams !== null &&
+    JSON.stringify(previousSizes) !== JSON.stringify(nextSizes);
   const nextSeq = row.seq + 1;
   const now = Date.now();
+  const events: GameEvent[] = [{ type: 'options_changed', options }];
+  if (clearsTeams) events.push({ type: 'teams_cleared' });
 
   tx(() => {
     db.prepare(
-      'UPDATE matches SET options = ?, version = version + 1, seq = ? WHERE id = ?',
-    ).run(JSON.stringify(options), nextSeq, matchId);
+      'UPDATE matches SET options = ?, teams = ?, version = version + 1, seq = ? WHERE id = ?',
+    ).run(JSON.stringify(options), clearsTeams ? null : row.teams, nextSeq, matchId);
     db.prepare(
       'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    ).run(
-      matchId,
-      nextSeq,
-      0,
-      'options_changed',
-      JSON.stringify([{ type: 'options_changed', options }]),
-      now,
-    );
+    ).run(matchId, nextSeq, 0, 'options_changed', JSON.stringify(events), now);
   });
 
-  const event = withEventLevels([{ type: 'options_changed', options } satisfies GameEvent])[0];
-  bus.emit('update', { matchId, events: [event], seq: nextSeq });
+  const formatted = withEventLevels(events);
+  bus.emit('update', { matchId, events: formatted, seq: nextSeq });
   return getSummary(matchId)!;
 }
 
@@ -478,7 +492,7 @@ export function setExpectedPlayers(
       400,
     );
   }
-  if (teamTotalOf(engine) !== null) {
+  if (teamTotalOf(engine, storedOptions(engine, row)) !== null) {
     throw new AppError(
       'expected_locked_by_teams',
       '这个游戏按队伍人数开局，本局人数由组队设置决定',
@@ -614,8 +628,8 @@ export function setTeams(
   }
 
   const engine = getGame(row.game_id);
-  const sizes = engine.meta.teamSizes;
-  if (!sizes || sizes.length === 0) {
+  const sizes = teamSizesOf(engine, storedOptions(engine, row));
+  if (!sizes) {
     throw new AppError('teams_unsupported', '这个游戏不支持组队', 400);
   }
 
@@ -776,7 +790,7 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
   // 组队游戏：开局前必须分好队，且每队人数与 teamSizes 一致。
   // 现在没有游戏支持「队伍 + AI」，先把拒绝路径写清楚，避免出现半成品状态。
   const teams = teamsOf(engine, row);
-  const teamTotal = teamTotalOf(engine);
+  const teamTotal = teamTotalOf(engine, options);
   if (teamTotal !== null) {
     if (!teams) {
       throw new AppError('teams_required', '这个游戏需要先在等待页分队才能开始', 409);
@@ -1171,7 +1185,7 @@ function viewFromContext(ctx: MatchViewContext, userId: string): MatchView {
     maxPlayers: engine.meta.maxPlayers,
     expectedPlayers: expectedPlayersOf(engine, row),
     solo: isSoloGame(engine.meta),
-    teamSizes: engine.meta.teamSizes ?? null,
+    teamSizes: teamSizesOf(engine, ctx.options),
     teams: ctx.teams,
     ratingChanges: ctx.ratingChanges,
     you: {
@@ -1241,6 +1255,7 @@ interface SummaryRow {
   started_at: number | null;
   ended_at: number | null;
   expected_players: number | null;
+  options: string;
   teams: string | null;
 }
 
@@ -1259,7 +1274,7 @@ function summaryOf(row: SummaryRow, seats: SeatRow[]): MatchSummary {
     maxPlayers: engine.meta.maxPlayers,
     expectedPlayers: expectedPlayersOf(engine, row),
     solo: isSoloGame(engine.meta),
-    teamSizes: engine.meta.teamSizes ?? null,
+    teamSizes: teamSizesOf(engine, storedOptions(engine, row)),
     teams: teamsOf(engine, row),
     players: seats.map((s) => ({
       seat: s.seat,
@@ -1315,7 +1330,7 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
       ? db
           .prepare(
             `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at,
-                    expected_players, teams
+                    expected_players, options, teams
                FROM matches
               WHERE visibility = 'public' AND status IN ('waiting', 'active')
               ORDER BY created_at DESC LIMIT 60`,
@@ -1324,7 +1339,7 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
       : db
           .prepare(
             `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at,
-                    expected_players, teams
+                    expected_players, options, teams
                FROM matches
               WHERE visibility = 'public' AND status = ?
               ORDER BY created_at DESC LIMIT 60`,

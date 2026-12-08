@@ -12,7 +12,7 @@ protocol 类型/校验  +  服务端纯函数引擎  +  前端 UI 插件
 >
 > **2026-12-07 起框架自动提供**（新游戏什么都不用写）：Elo 积分（每游戏独立、初始 1500、K=40、
 > 多人两两结算）、每个游戏的对局内反馈入口、房主等待页调座位顺序、玩家主页（bio + Elo + 历史）、
-> 组队接口（`meta.teamSizes`，当前无游戏启用）。细节见 §3.10 与 §5。
+> 组队接口（`meta.teamSizes` 静态声明，或引擎的 `teamSizes(options)` 按本局选项动态返回；四季物语的 2v2 是首个使用者）。细节见 §3.10 与 §5。
 >
 > **2026-12-08 补充**：等待页/对局中的玩家列表直接显示该游戏 Elo；终局由服务端下发
 > `MatchView.ratingChanges`（每人的 before/after/delta），游戏 UI 可直接读取；
@@ -438,10 +438,13 @@ interface GameEngine<S, V, A, O> {
 
 参考实现：`apps/server/src/games/yatzy/ai.ts`、`apps/server/src/matches.ts`（`scheduleBots` / `resumeBotMatches`）、`apps/web/src/pages/MatchPage.tsx`（bot 标签）。
 
-### 3.10 组队玩法（框架接口已就绪，暂无游戏启用）
+### 3.10 组队玩法（静态声明 / 按选项动态）
 
 有些游戏适合 4 人 2v2。框架已经把「分队」做成通用能力，游戏只需要声明每队人数，
 剩下的人数锁定、等待页分队 UI、开局校验、视图下发都由框架负责。
+
+「永远是组队」的游戏在 catalog 里静态声明 `teamSizes`；同一游戏既有个人赛又有组队赛时，
+在引擎上实现 `teamSizes(options)`，由本局选项决定。后者优先于静态声明。
 
 ```ts
 // packages/protocol/src/games/<id>.ts —— catalog 里声明
@@ -453,6 +456,20 @@ export const yourCatalog: GameCatalog = {
   teamSizes: [2, 2], // 两队、每队 2 人；和必须等于本局人数
 };
 ```
+
+如果组队只是本局选项之一（例如四季物语的 `mode: 'solo' | 'team'`），不要静态声明，
+否则所有房间都会被锁成组队。改为在引擎实现可选钩子：
+
+```ts
+// 引擎对象上
+teamSizes(options) {
+  return options.mode === 'team' ? [2, 2] : null; // null = 本局个人赛
+}
+```
+
+框架每次读取房间时会用**当前选项**调用它；等待页改选项导致队伍结构变化时，框架会清空
+已保存的分队并广播 `teams_cleared`，房主需要重新分队。`meta.teamSizes` 仍适用于
+「所有房间都组队」的游戏。
 
 引擎的 `setup` 会收到已经分好的队伍：
 
@@ -469,7 +486,7 @@ setup(playerCount, options, rng, ctx) {
 
 约定与边界：
 
-1. `teamSizes` 一旦声明，`expectedPlayers` 就固定为各队人数之和，房主不能改人数；
+1. 本局判定为组队时，`expectedPlayers` 就固定为各队人数之和，房主不能改人数；
    `POST /api/matches/:id/expected` 返回 `expected_locked_by_teams`。
 2. 等待页由 `MatchPage` 自动渲染分队区（按座位分队 / 随机分队 / 清除），房主通过
    `PUT /api/matches/:id/teams` 提交；新玩家入座、有人离席、房主调座位顺序都会清空或
@@ -482,11 +499,12 @@ setup(playerCount, options, rng, ctx) {
    时 `settleMatchRatings` 直接跳过）。队伍名次不等于个人名次，与其算错不如不算；
    如果将来要按队伍胜负结算，先在 `ratings.ts` 里设计队伍口径——这是框架改动，不是插件改动。
    组队局的 `MatchView.ratingChanges` 为 null，玩家主页该游戏局数也不会增加。
-6. 当前所有线上游戏（黑白棋、炸飞机、骰戏、四季物语）都是个人赛，不声明 `teamSizes`；
-   新游戏要组队时按上面的方式接入即可。
+6. 当前四季物语通过 `teamSizes(options)` 支持 2v2（`mode: 'team'`）；其他线上游戏仍是
+   个人赛。新游戏要组队时按上面的方式接入即可。
 
-测试参考：`apps/server/src/ratings-teams.test.ts` 里的 `test-team` 插件（`teamSizes:[2,2]`），
-覆盖未分队不能开局、分队后 `view.teams`/`player.team` 正确、离席清空队伍。
+测试参考：`apps/server/src/ratings-teams.test.ts` 的静态 `test-team` 插件，以及
+`apps/server/src/matches-teams-mode.test.ts` 的动态 `test-team-mode` 插件；覆盖人数锁定、
+未分队不能开局、分队后 `view.teams`/`player.team` 正确、切换模式清空队伍。
 
 ---
 
@@ -617,7 +635,7 @@ interface GameUiPlugin<V> {
 - 本局人数（`expectedPlayers`）：房主在等待页设定，开局门槛自动生效
 - **房主调整座位顺序**：等待页点玩家行的 ↑/↓，走 `PUT /api/matches/:id/seats`；
   服务端重排座位、按玩家重映射队伍、广播 `seats_reordered`。游戏插件不用接
-- **组队**：`meta.teamSizes` 声明后，人数锁定、分队 UI、开局校验、`setup(..., { teams })`
+- **组队**：`meta.teamSizes` 静态声明或引擎 `teamSizes(options)` 动态返回后，人数锁定、分队 UI、开局校验、`setup(..., { teams })`
   全部由框架完成（§3.10）
 - **Elo 积分**：终局自动结算，每个账号每个游戏独立、初始 1500、K=40、多人局两两结算；
   单人局/AI 局/中止局/**组队局**不结算。游戏插件**不需要写任何积分代码**，只要正确实现
@@ -687,7 +705,7 @@ socket.emit('action', {
 
 - `expected_not_reached`：开局人数没到房主设定
 - `expected_locked`：开局后不能改人数
-- `expected_locked_by_teams`：组队游戏的人数由 `teamSizes` 决定
+- `expected_locked_by_teams`：组队局的人数由 `teamSizes` 决定
 - `invalid_seat_order` / `seats_locked`：调座位顺序的参数不对 / 已开局
 - `teams_unsupported` / `invalid_teams` / `teams_required` / `teams_with_bots_unsupported` / `teams_incomplete` / `teams_locked`
 - `invalid_bio`：自我介绍超过 100 字
@@ -791,7 +809,7 @@ bash scripts/deploy.sh
 - [ ] 1–4 人同时行动：每人独立骰子/计分表，先填者等待，所有人填完才进下一轮，重置不丢分
 - [ ] 1–4 人同时行动：标签页可切换只读查看，实况事件带 seat 且不重复
 - [ ] AI 对手：`botCount` 补座、`botAction` 合法、自动完成一轮、重启恢复、AI 标签正确
-- [ ] 组队游戏：catalog 声明 `teamSizes`，有人数锁定、分队 UI、未分队不能开局、`setup` 收到 `teams`
+- [ ] 组队游戏：catalog 声明 `teamSizes` 或实现 `teamSizes(options)`，有人数锁定、分队 UI、未分队不能开局、`setup` 收到 `teams`
 - [ ] 组队游戏：确认组队局不结算 Elo（框架已跳过；不要自己在插件里算分）
 - [ ] 不写任何积分/反馈/主页代码：Elo、反馈入口、bio、座位调整都由框架提供
 - [ ] 线上检查大厅、对局、观战、rematch、页面 meta，以及主页的 Elo/历史
