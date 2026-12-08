@@ -140,3 +140,4 @@
 - 12:07:21 · 部署：`deploy-local.sh` 完成、healthz `{"ok":true}`；入口 `index-Cgmczf2u.js` / CSS `index-BYoF-lT6.css`（旧 `index-DWVraO1Y.js` / `index-CQykGACK.css`）；`dist/progress/index.html` 27KB 随部署更新。
 - 12:08 · 线上验证：`/api/progress` sources = framework(15)/seasons(130)/yatzy(0,missing)/plane-bomb(0,missing)/reversi(0,missing)，`inbox.byGame` 含 plane-bomb 的真实新反馈（说明非四季游戏已走通）；`pnpm smoke` **ALL CHECKS PASSED**；从线上 DB 复制一份到 `/tmp` 后用 `buildView` 复核最近已结算局 `BpGYZcpn`（黑白棋）：`ratingChanges` 为 [-11,+11]，players 的 `rating` 为 1322/1511、`ratingDelta` 为 ±11、`team:null`。未截图：交互/样式改动小，且内存规则 <1200MB 不跑 chromium。
 - 12:10 · 清理：临时 DB 副本与脚本已删，测试 server 已停；worklog/TO_GPT 回写本次入口与 126 tests 基线。
+- 12:12 · 提交推送：宿主 `b1aa2cd`（feat(framework): all-game progress page, in-match Elo, team games skip Elo）已推 `origin/main`；`bgx_seasons` 本轮无改动（未提交）。
