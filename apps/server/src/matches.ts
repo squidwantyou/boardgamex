@@ -319,7 +319,8 @@ export function expectedPlayersOf(
  * 二选一的游戏），否则回落到 catalog 的静态声明。返回 null 表示个人赛。
  */
 function teamSizesOf(engine: AnyGamePlugin, options: GameOptionValues): number[] | null {
-  const sizes = engine.teamSizes?.(options) ?? engine.meta.teamSizes;
+  // 实现动态钩子时以它的返回值为准：null 明确表示本局个人赛，不能回落到静态声明。
+  const sizes = engine.teamSizes ? engine.teamSizes(options) : engine.meta.teamSizes;
   if (!sizes || sizes.length === 0) return null;
   return sizes;
 }
