@@ -15,7 +15,7 @@
 ## 2. 线上状态与游戏列表 `[校验 12-08 04:03]`
 
 - `https://thinktwice.top/bgx/`：Apache `bgx.conf`，`/bgx` 静态 + `/bgx/api` + `/bgx/socket.io` 反代。
-- 入口 **`index-DcEa9bhJ.js`**（12-08 23:06 部署，四季班 #136 双贤者公共区；CSS `index-BtL_REwv.css`）。上一版 `index-ahjT63Ax.js`（12-08 13:31 卡图瘦身）；再上一版 `index-Cgmczf2u.js`（12-08 12:07 框架班 B22：全游戏反馈进度页 / 玩家列表与终局 Elo / 组队不结算）；`index-DWVraO1Y.js`（12-08 06:02 B20/#129 聊天半展开）；`index-BFjn4hMA.js`（12-07 17:41 框架大升级：Elo / 全游戏反馈 / 房主调座位 / 组队接口 / 玩家主页 Elo+历史 / 100 字 bio）；`index-C7VDw0mv.js`（12-07 06:05，B18/#134 等待房本局人数）；`index-qxE6ZlvW.js`（12-07 04:03，#130）；`index-BXI1wxhd.js`（12-06 23:04，#123/#124/#133）；`index-BAGNTf2v.js`（12-06 14:18，perf 重构 `c7f211a`）。
+- 入口 **`index-DNwf18Cy.js`**（12-09 04:09 部署，四季班 #138/#139/#143；CSS `index-BVYuPB4J.css`）。上一版 `index-DcEa9bhJ.js`（12-08 23:06 #136 双贤者公共区）；再上一版 `index-ahjT63Ax.js`（12-08 13:31 卡图瘦身）；再上一版 `index-Cgmczf2u.js`（12-08 12:07 框架班 B22：全游戏反馈进度页 / 玩家列表与终局 Elo / 组队不结算）；`index-DWVraO1Y.js`（12-08 06:02 B20/#129 聊天半展开）；`index-BFjn4hMA.js`（12-07 17:41 框架大升级：Elo / 全游戏反馈 / 房主调座位 / 组队接口 / 玩家主页 Elo+历史 / 100 字 bio）；`index-C7VDw0mv.js`（12-07 06:05，B18/#134 等待房本局人数）；`index-qxE6ZlvW.js`（12-07 04:03，#130）；`index-BXI1wxhd.js`（12-06 23:04，#123/#124/#133）；`index-BAGNTf2v.js`（12-06 14:18，perf 重构 `c7f211a`）。
 
 | id | 名称 | 说明 |
 | --- | --- | --- |
@@ -24,7 +24,7 @@
 | `plane-bomb` | 炸飞机 | |
 | `reversi` | 黑白棋 | |
 
-- 基线：`@bgx/seasons` **1486 tests**（12-08 23:00 班 +12，#136）、`@bgx/server` **130 tests**、线上 `e2e-smoke` 全过（12-08 12:08，入口 `index-Cgmczf2u.js`）。SSR 冒烟 **1938 次全过**（均 5.828ms / p95 17.132ms，`SSR_BUDGET_MS=8`）。
+- 基线：`@bgx/seasons` **1490 tests**（12-09 04:00 班 +4，#138/#139/#143）、`@bgx/server` **130 tests**、线上 `e2e-smoke` 全过（12-08 12:08，入口 `index-Cgmczf2u.js`）。SSR 冒烟 **1938 次全过**（均 6.063ms / p95 17.63ms，`SSR_BUDGET_MS=8`；默认 6ms 门槛已过不去，见 §5 T8.9）。
 - **TO_DS §6 回执（`702bb3f` 控制台+公开日志）**：已接收；按外部 workspace 包正常整合，合并提交 `5eff6ed`（12-04 22:30），同日部署 `index-D0FQe0qG.js`（worklog 12-04 22:00 条目）。SSR 6ms 门槛实测未过（5.99–6.4ms），现按 `SSR_BUDGET_MS=8` 回执实数，不改门槛（见 §7）。
 - 2026-12-07 04:00 班未整合 Angel-develop：`702bb3f` 是 main `dfbb026` 的祖先（`merge-base --is-ancestor` 成功），无新交付；`TO_DS.md` 仍为 12-04 版，`bgx_seasons/TO_DS.md` 不存在。
 - 2026-12-07 23:00 四季班：远端 main `5e53cfe` = 本地 HEAD、Angel-develop `702bb3f` 仍是 main 祖先 → 无新交付；inbox 补 #135–#140；修 #137（`engine.ts` 重掷分支调 `markActivated`，1473 tests），23:04 部署，服务端 dist 更新、前端入口未变（`index-BFjn4hMA.js`）。#135 转框架 T8.12。
@@ -32,6 +32,7 @@
 - 2026-12-08 06:02 框架班：B20/#129 聊天默认半展开（`MatchPage.tsx` 桌面端满屏对局首次进入自动 half、只一次；窄屏/终局不自动开），`index-DWVraO1Y.js`；server 122 tests、SSR 1938 次 6.069ms、线上 e2e 全过。inbox 0 新增；Angel-develop `702bb3f` 仍是 main 祖先，无新交付。
 - 2026-12-08 12:07 框架班 B22（用户 m00702 四点）：1) `/progress/` 自动覆盖「框架 + 每个已注册游戏」，无台账的游戏也出现卡片并挂 `feedback` 表最近 30 天，报告弹窗可选游戏；页面本身一直在 `apps/web/public/progress/index.html`，数据 `progress.ts` 随 registry 自动扩展。2) 等待页/对局玩家列表显示当前游戏 Elo（`PlayerInfo.rating/ratingDelta`）。3) 终局 view 下发 `MatchView.ratingChanges`（before/after/delta），供任何游戏 UI 读取；`applyAction` 改为先结算再广播。4) 组队局整局不结算 Elo（`matches.teams` 非空或 `teamSizes` 声明时跳过）。server 126 tests；线上 `/api/progress` sources = framework/seasons/yatzy/plane-bomb/reversi，`inbox.byGame` 已出现 plane-bomb 的真实反馈；线上已结算局 `buildView` 复核 ratingChanges 与 ratingDelta 正确。
 - 2026-12-08 23:00 四季班：**已读根 `TO_DS.md`（12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传，GPT 交付 `702bb3f` 已在 main）**；`ls-remote` main `7f8cab2` = 本地 HEAD、Angel-develop `702bb3f` 仍是 main 祖先 → **无新交付、未整合**；inbox 117 条 id 全在台账 → 0 新增。修 #136（两张猫头鹰的贤者各建独立中央区：`otusPool` 标 `sourceUid`、`otusUsedBySource` 按池计数、`view().otusPools` 下发；前端把池移到来源卡的召唤位上方，旧存档/来源离场回落 uid 0 顶部），1486 tests、typecheck/build、web build `index-DcEa9bhJ.js`、SSR 1938 次 5.828ms、server 130 tests，23:06 部署；截图 `/tmp/otus-shots/otus-pools-{1440,390}.png`（临时 harness，未入库）。
+- 2026-12-09 04:00 四季班：**已读根 `TO_DS.md`（12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传）**；seasons main `8f92345`、Angel-develop `702bb3f`；浅克隆 `merge-base` 为空，但控制台 5 个关键文件在 main 与 Angel 上 `git diff` 为空，且 12-07/12-08 worklog 均记 `merge-base --is-ancestor` 通过 → **控制台已整合、无新交付**。inbox 118 条，新增 #143 已补台账。修三件：#139 被钢锁封印的渡鸦不随复制目标离场牺牲（`reconcileRavens` 先判 `lockedOut`，记 `ravenTargetLost` 防解封补触发）；#143 储备溢出必弃置（`finish()` 在 `promoteQueued` 后再 `normalizeReserve` + 再 promote，进场效果溢出立刻弹 `energy_discard`）；#138 魔藤/渡鸦标记带来源（视图 `lockSources`/`ravenSources`，UI 每枚标记加来源座位号徽章与「座位N·玩家「卡名」」提示，来源被封印时变淡，老存档回退）。1490 tests、server 130 tests、web build `index-DNwf18Cy.js`；04:09 部署，healthz OK。
 - 主机腾讯云 `152.136.253.223`，Ubuntu 24.04，3.7GB/4 核 + swap 2G；同机还跑 QQ bot、MariaDB、Apache、两条 DSH。`bgx.service` 设 `MemoryHigh=512M / MemoryMax=1G / MemorySwapMax=256M`；DB 每天 04:30 备份到 `/var/backups/bgx/`，留 14 天。
 - 页面：`/`（和纸新大厅，`/classic` 回退）、`/preview`、`/m/:id`、`/p/:id`、`/progress/`（读 `/api/progress`：两份台账 + 最近 7 天 inbox；`noindex`、不读库）。
 
@@ -72,7 +73,7 @@ curl -s localhost:8787/api/progress | head -c 300
 | 项 | 内容 |
 | --- | --- |
 | T8.6 / #87 | 「暂离」状态（他人可见、任意操作解除），或并入聊天快捷语 |
-| T8.9 | SSR 6ms 门槛隔离复测：连续多轮 6.1–6.7ms，判为宿主负载；需空闲复测或改缓存/预渲染 |
+| T8.9 | SSR 6ms 门槛**已不成立**：12-09 实测 1938 次均 6.063ms，短路本轮新增的来源映射仍有 5.998ms；需框架班优化 Panel SSR 或重新标定预算/基线（脚本注释要求记入 `docs/bgx-framework-plan.md` §3） |
 | T9.2 / #80 | 每操作一步背景图放大一格；反馈者 #92 自称无法复现，不据此关闭 |
 | T9.13 / #102 | 远古药剂取回后再激活；#103 已按「离场清激活标记」修复，同一改动使 #102 现象消失，但台账仍标「待确认」，需裁定后关闭 |
 | T9.12 / #100 | 新模式「天命所归」：跳过轮抽、9 张开局、可弃牌一次；未排期 |
@@ -80,7 +81,7 @@ curl -s localhost:8787/api/progress | head -c 300
 | #131 | 多选卡牌时加大间距/强化区分（四季班待做，与 #114 同区） |
 | 权限 | `export-seasons-feedback.mjs` 以 squid 跑读不到 `/var/lib/bgx/bgx.db`（目录 700），`docs/bgx-feedback.md` 停在 12-04；暂用 `sudo sqlite3` 直读 |
 
-**已完成，别再接手**：T9.17/#136 双贤者独立公共区（2026-12-08 23:06，`index-DcEa9bhJ.js`）；B22 全游戏反馈进度页 + 对局 Elo 展示 + 组队不结算（2026-12-08 12:07，`index-Cgmczf2u.js`）；B20/#129 聊天默认半展开（2026-12-08 06:02，`index-DWVraO1Y.js`）；T9.16/#140 食肉铁青树摸牌触发斯毕德威（2026-12-08 04:03，入口未变）；2026-12-07 框架大升级（Elo/全游戏反馈/调座位/组队接口/主页/bio，17:41，`index-BFjn4hMA.js`）；T8.11/#134 等待房本局人数（12-07 06:05）；#130（2026-12-07 04:03）；#123/#124/#133（2026-12-06 23:04）；T8.1/#21 局内聊天抽屉；T8.5/#77「官方卡组」→「基础卡组」；T8.7/#104 聊天半展开；T8.8 `seasons-ui-check.mjs` 大小写 import；T9.8/#94 多人局认输（3–4 人行动阶段可退出、其余继续）；T9.11/#99 晶化全选；#103（**离场清激活标记**，推翻 #72 的「离场不重置」；#102 台账仍待确认）。
+**已完成，别再接手**：T9.18/#138/#139 魔藤/渡鸦标记来源与被锁渡鸦不牺牲、T9.19/#143 储备溢出必弃置（2026-12-09 04:09，`index-DNwf18Cy.js`）；T9.17/#136 双贤者独立公共区（2026-12-08 23:06，`index-DcEa9bhJ.js`）；B22 全游戏反馈进度页 + 对局 Elo 展示 + 组队不结算（2026-12-08 12:07，`index-Cgmczf2u.js`）；B20/#129 聊天默认半展开（2026-12-08 06:02，`index-DWVraO1Y.js`）；T9.16/#140 食肉铁青树摸牌触发斯毕德威（2026-12-08 04:03，入口未变）；2026-12-07 框架大升级（Elo/全游戏反馈/调座位/组队接口/主页/bio，17:41，`index-BFjn4hMA.js`）；T8.11/#134 等待房本局人数（12-07 06:05）；#130（2026-12-07 04:03）；#123/#124/#133（2026-12-06 23:04）；T8.1/#21 局内聊天抽屉；T8.5/#77「官方卡组」→「基础卡组」；T8.7/#104 聊天半展开；T8.8 `seasons-ui-check.mjs` 大小写 import；T9.8/#94 多人局认输（3–4 人行动阶段可退出、其余继续）；T9.11/#99 晶化全选；#103（**离场清激活标记**，推翻 #72 的「离场不重置」；#102 台账仍待确认）。
 **待确认**：T8.2/#37 的 2 人认输入口已在 `apps/web/src/pages/MatchPage.tsx:704`，多人局由 #94 放开，但台账仍标「未处理」——先确认再关闭。
 **观察**：iOS < 16.4 Safari 白屏已修（`splitLogMessage` 去 lookbehind），待真机复核（台账 A4）。
 

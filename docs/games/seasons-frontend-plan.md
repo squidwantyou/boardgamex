@@ -12,8 +12,8 @@
 | 项目 | 内容 |
 | --- | --- |
 | 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署（2026-12-04 23:06 含 #98 修复，入口 `index-DO5-WWIm.js`）；新牌桌 UI（`ss-table`/`TableCard`/`ReserveBank`/`table.css`）在线上，F1–F10 自研 UI 仍以交付版本为准 |
-| 当前任务 | 反馈 #136 双贤者公共区已按来源卡分开（`otusPools` + 池渲染在对应 `.ss-player-field` 召唤位上方，2026-12-08 23:06 部署，入口 `index-DcEa9bhJ.js`）；下一步按 `seasons-migration.md` §9 取 T9.18（#138/#139） |
-| 最后更新 | 2026-12-08 23:08 |
+| 当前任务 | 反馈 #138 魔藤/渡鸦标记已带来源（2026-12-09 04:09 部署，入口 `index-DNwf18Cy.js`）；下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 #110/#131 |
+| 最后更新 | 2026-12-09 04:14 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -186,6 +186,7 @@
 | F10.2 | 手牌排序 | ✅ | 行动阶段手牌标题旁加「排序：默认/费用/类型」，按元素总费用→水晶或按类型稳定排序；只影响展示顺序，选中/召唤仍按 uid；smoke 断言排序入口 |
 | F10.1 | 骰面图例与骰子说明 | ✅ | 术语浮层新增「骰面符号」：星星/元素/数字/卡牌/外圈/小点各一条，配真实骰图示例；骰池每颗骰新增 title「季节 N 号骰 · 点数 · 奖励」；smoke 增加「号骰」与图例渲染断言 |
 | F9.2 | 观战跟随 | ✅ | 顶栏「跟随中 · 座位 N」胶囊：行动者/选骰者变化时平滑滚动到该玩家区块（`prefers-reduced-motion` 时瞬移）；手动滚动（wheel/touchmove）自动暂停，点胶囊恢复；smoke 增加 `ss-follow-chip`/`跟随中` 断言 |
+| F10.4 | 反馈 #138 魔藤/渡鸦标记来源 | ✅ | `SeasonsCardView.lockSources/ravenSources` 逐枚下发来源 uid；`CardMarkerSources` context + `TableCard` 每枚标记加来源座位号徽章，整卡 title/aria-label 写「钢锁：座位N·玩家「卡名」」，来源被封印时变淡；老存档回退 `lockedBy`/`ravenTokens`。1490 tests，`TableCard.test.tsx` 断言徽章与提示 |
 | F10.3 | 反馈 #136 双贤者公共区 | ✅ | `game.otusPools` 按 `sourceUid` 分组；每个池渲染在开池贤者的 `.ss-player-field`、召唤位上方，标题「「卡名」中央候选」，`usedBy` 含本人时禁用；来源已离场的池回落到顶部 `.ss-otus-orphan`。引擎按池判重（旧存档回落 uid 0）。1486 tests、桌面 1440/手机 390 截图核对无横向溢出 |
 
 ---
@@ -505,3 +506,10 @@
 - `Panel.tsx` 删掉手牌区 `.ss-otus-pool`，在每个玩家的 `.ss-player-field` 内、`.ss-summon-slots` 之前渲染其场上贤者对应的池；无来源池（旧存档）落到玩家区之前，标题仍可读；`table.css` 加 `.ss-otus-pool-title/.ss-otus-pool-cards/.ss-otus-orphan`。
 - 验证：1486 tests、typecheck/build、web build `index-DcEa9bhJ.js`、SSR 1938 次（5.828ms / p95 17.132ms）；临时 harness 截图确认池在两个玩家的贤者卡上方，手机换行但无溢出。部署 23:06:23。
 - 下次：T9.18（#138 标记来源 uid、#139 被锁渡鸦失效果）。
+
+### 2026-12-09 04:09 · 反馈 #138 魔藤/渡鸦标记来源
+
+- 视图：`SeasonsCardView` 新增 `lockSources?: number[]`、`ravenSources?: number[]`；`view()` 从各玩家 `cardMarks` 反查钢锁来源（保留被封印的链）与乌鸦来源（要求乌鸦牌仍在场），`lockedBy`/`ravenTokens` 保留兼容。
+- UI：`Panel` 按 `printedId ?? i` 为 68/87 建 uid→`{badge: 座位号, title: 座位N·玩家「卡名」, sealed}` 映射，经 `CardMarkerSources` 传给 `TableCard`；每枚钢锁/乌鸦图标右下角显示来源座位号，来源牌本身被封印时加 `.ss-card-marker-sealed`（0.55 透明度）并在提示里注明「来源已封印，暂不生效」。整卡 `title`/`aria-label` 汇总所有标记来源；无新字段的老存档回退单枚 `lockedBy` + `ravenTokens` 个无徽章图标。
+- 样式：`score-controls.css` 加 `.ss-card-marker`/`.ss-card-marker-seat`（15px 圆章、白描边）。
+- 验证：1490 tests（`TableCard.test.tsx` 2 条 + `rework.test.ts` 视图断言）；web build `index-DNwf18Cy.js`；SSR 1938 次 6.063ms（默认 6ms 门槛仍差 0.06ms，转 §9 T8.9）；截图 `apps/web/shots/202612090409/` 8 张无 console error。随机开局没有魔藤/渡鸦，徽章本身由静态渲染测试覆盖。
