@@ -459,7 +459,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 验证：`@bgx/seasons` 1490 tests（+4：`engine.test.ts` #143、`rework.test.ts` #139/视图、`TableCard.test.tsx` 2 条标记）、build、宿主 `@bgx/server` 130 tests、web build（入口 `index-DNwf18Cy.js` / CSS `index-BVYuPB4J.css`）。
 - SSR 冒烟：1938 次均 **6.063ms** / p95 17.63ms，默认 6ms 门槛未过（`SSR_BUDGET_MS=8` 通过）。对照实验：把 `Panel` 的来源映射短路成空 Map 后均 5.998ms → 本轮新增约占 0.06ms，主因是基线已贴 6ms，转 §9 T8.9 需框架班。
 - 截图：`apps/web/shots/202612090409/`（lobby/draft/organize/play × 桌面/手机，8 张，`errors: []`，peak 539MB）。随机开局没有魔藤/渡鸦，标记徽章本身由 `TableCard.test.tsx` 的静态渲染断言覆盖。
-- 部署 04:09:21，healthz `{"ok":true}`，线上入口 `index-DNwf18Cy.js` / `index-BVYuPB4J.css`；`/api/progress` totals `{"done":119,"partial":9,"todo":10,"rejected":1,"moved":4,"other":2}`（台账回写前）。
+- 部署 04:09:21，healthz `{"ok":true}`，线上入口 `index-DNwf18Cy.js` / `index-BVYuPB4J.css`。台账回写后发现 #143 行前多一个空行，进度解析把该行当成新表头、卡片里看不到；04:13:18 再部署一次修掉（同时同步台账），复核逐条 138/139/143 均「已修复」、`inbox.seasons=[]`，totals `{"done":122,"partial":9,"todo":8,"rejected":1,"moved":4,"other":2}`（total 146）。
 - 未改框架文件。
 
 ## 仍 open（截至 2026-12-09）
