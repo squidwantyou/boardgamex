@@ -223,3 +223,12 @@
 - 23:05 · 验证：`@bgx/seasons` typecheck / **1494 tests** / build，`@bgx/web build`，`SSR_BUDGET_MS=8` 冒烟 1938 次均 6.141ms / p95 18.298ms（默认 6ms 仍属 T8.9）。`seasons-ui-check.mjs` 的右键骰面断言通过、重生成 `dice-faces-1440.png`；其后 line 549 旧断言超时（「被诅咒的奥尼斯之魂」），与本次无关。
 - 23:08 · 部署 `deploy-local.sh` → 23:08:05 完成，healthz ok，入口 `index-MYXA5cuO.js` / `index-zBxG0Y8B.css`。线上 `@bgx/web shots` → `apps/web/shots/202612092308/`（peak 556MB，desktop/mobile × 4 场景 errors 空），桌面 1280 / 手机 390 三颗骰均见「六」徽标。
 - 23:12 · 文档：台账 #145–#147、§9 T9.22/T9.23/T8.13、§0 当前任务、§12 日志、本 worklog、TO_GPT。未改框架代码，宿主仅文档。
+
+### 2026-12-10 04:00–04:10 四季班：反馈 #146（轮抽显示正在被挑选张数）
+- 04:00 · 开工核查：已读 `TO_DS.md`（宿主根 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → **同文/无回传**）；结论仍是控制台+公开日志已接收、§6 回执完成、SSR 6ms 未过（T8.9 跟踪）。`bgx_seasons` main `405823946` = origin/main；`Angel-develop` 尖端 `702bb3f` 浅克隆 merge-base 失败，`git fetch --deepen=60` 后 `merge-base --is-ancestor` 通过 → **已是 main 祖先、无新交付、本轮不整合**。
+- 04:01 · inbox 清空 **0 条**：`feedback` 表 seasons 121 条 / max #147，台账 id 与 DB 双向差集为空（#145–#147 上一班已补）。跳过 T9.2/T9.13（待确认/待裁定）、T9.12（需房主选项）、T9.21（跨仓大项目），本轮取 T9.23。
+- 04:02–04:03 · 修 #146：轮抽是同时选牌，`Panel.tsx` 的 `waitingSeat` 却用 `game.currentPicker`（draft 恒 0）放等待座位 → 自己选完后显示「等待 座位 1 行动」且指错人。改为 `draftPending = players.filter(p => !p.draftPicked).length`，状态条 / 操作条 / 轮抽面板三处显示「还有 N 张（牌）正在被挑选」，`waitingSeat` 在 draft 返回 null；`table.css` 加 `.ss-draft-note`。新增 `panel-draft.test.tsx` 3 例。
+- 04:03–04:04 · 验证：`@bgx/seasons` **1497 tests**、typecheck、build；`@bgx/web build`；`SSR_BUDGET_MS=8` 冒烟 1938 次均 6.149ms / p95 18.478ms（默认 6ms 仍不过，T8.9）。
+- 04:04 · 部署 `deploy-local.sh` 04:04:46 完成，healthz ok，入口 `index-D1H11pul.js` / CSS `index-CWqISwVJ.css`；线上 `@bgx/web shots` → `apps/web/shots/20261210-0405-draft146/`（peak 542MB，draft 桌面/手机 errors 空）。
+- 04:10 · 文档：台账 #146、§9 T9.23、§0、§12、本 worklog、TO_GPT。未改框架代码，宿主仅文档。
+- 04:12 · 复核进度页发现 `/opt/bgx/app/bgx_seasons/docs/games/seasons-feedback-triage.md` 还是 04:04 部署时的旧台账（部署用 `rsync -a` 保留 mtime）；单独 rsync 该台账后 `/api/progress` seasons `done 115→116 / todo 7→6`、#146 `done`、inbox 0。教训：部署后才改的台账要补同步这一份，否则进度页仍显示未处理。

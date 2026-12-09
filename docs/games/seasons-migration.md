@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1442 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-09 23:08 修复 #147 并部署（骰子右上角「六」徽标，触屏可查看六面；入口 `index-MYXA5cuO.js` / CSS `index-zBxG0Y8B.css`，1494 tests）。下一项：T9.2（#80 未复现）、T9.12（#100 未排期）、T9.13（#102 待裁定）、T9.23（#146 轮抽张数提示）；#145/#135/#129/#134 需框架班 |
+| 当前任务 | 2026-12-10 04:04 修复 #146 并部署（轮抽显示「N 张正在被挑选」，按未选牌玩家数统计；入口 `index-D1H11pul.js` / CSS `index-CWqISwVJ.css`，1497 tests）。下一项：T9.2（#80 未复现）、T9.12（#100 未排期）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
 | 最后更新 | 2026-12-09 13:41 |
@@ -230,7 +230,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.20 反馈 #110/#131（2026-12-09 13:41 部署，入口 `index-CymfLk6B.js`）：`ChoiceModal` 的 `card_pick`/`card_list`/`sacrifice_cards` 分支把候选按 uid 归入「手牌 / 场上 / 其他」三类，两类以上同时出现时分区渲染并带小标题与张数（`arus_mimicry` 保留「弃置手牌 / 牺牲场牌」措辞；`orderOnly` 排序场景保持单排）；`.ss-choice-cards` 与分区列表 gap 7px→16px，选中卡 outline-offset 2px + 左上角实心 ✓ 角标。新增 `src/web/choice-modal-zones.test.tsx` 两例（混合分区 / 纯手牌不分组）；1492 tests。
 - [ ] T9.21 四季神经网络 AI（2026-12-09）：v0.2 裁定稿 `bgx_seasons/docs/games/seasons-ai-nn-design.md`；v0.3 架构深化 `bgx_seasons/docs/games/seasons-ai-nn-architecture.md`（实体注意力 base 224,852 参数、规则注入四层、候选生成器 v2 缺口清单）。已按主人裁定收敛：2p 先打透、对 Genome v3 ≥80%（不参与训练/教师）、人类 15,636 动作 + BGA 88,704 轮抽可训、对手已抽牌按推导显式入模、双方资源/特权/时间显式入特征、外部训练框架由我方设计。数据侧已完成：BGA DraftSample 4,928 局/88,704 pick（strict 68,242，`bgx-seasons-ai` bef38de）与动作适配器 546,152 条（6199cac）。**候选 v2 已完成**（`src/policy/candidates-v2.ts`，9166722）：11 动作 + 11 choice、组牌 84 组合、骸骨 C(n,3)、支付变体、otus/batch/reset；5 局 2p 人类动作 989 决策离线覆盖 **989/989=100%**（首轮 986/989；补 batch 配额与 element_alloc 均衡变体后清零），5 局自对弈 926 动作 0 非法。**全量审计**（118 局/15,636 动作，11,968 有快照）：exact 10,874=90.86%，action-level 11,839=98.92%，结构性缺口 67 个决策动作（resolve 59 / batch 7 / summon 1），其余 62 为 resign/console；根因见 `bgx-seasons-ai/docs/COVERAGE_AUDIT.md`。；`bgx_seasons` 1492 tests、`bgx-seasons-ai` 105 tests、web build 全过。协议死动作 `steadfast`/`badge-keep` 已删（6d61a59），engine.lock 已刷新；未部署。
 - [x] T9.22 反馈 #147（2026-12-09 23:08 部署，入口 `index-MYXA5cuO.js`）：手机/触屏无法查看骰子另外五个面。六面弹窗 `src/web/DiceReference.tsx` 本来就存在，但唯一入口是 `Panel.tsx` 骰子按钮的 `onContextMenu`（右键），触屏等于不可发现。改法：骰池每颗骰改由 `.ss-die-slot` 包裹，右上角加始终可见的「六」徽标按钮（`aria-label`「查看骰子 X 第 n 颗的六面」，`event.stopPropagation()` 不影响点骰选骰），与右键开同一弹窗；弹窗骰面 34→44px、当前面暖底高亮 + 左侧竖条、标题带「第 N 颗」、「朝上 · 推进」、`max-height: calc(100dvh - 24px); overflow:auto`，六行网格改 46px/58px。新增 `src/web/dice-faces.test.tsx` 2 例（SSR 徽标数与 aria；弹窗 6 行且恰 1 行高亮 + 文案），1494 tests。截图 `apps/web/shots/202612092308/play-desktop.png`、`play-mobile.png`（桌面 1280 / 手机 390 均有徽标），弹窗 `apps/web/shots/cage-log-20261204/dice-faces-1440.png`。详见 §12。
-- [ ] T9.23 反馈 #146：轮抽时显示「N 张正在被挑选」状态（未排期；纯前端提示，数据可用其他玩家 `draftedCount`，不改引擎）
+- [x] T9.23 反馈 #146（2026-12-10 04:04 部署，入口 `index-D1H11pul.js` / CSS `index-CWqISwVJ.css`）：轮抽显示「N 张正在被挑选」。`Panel.tsx` 的 `waitingSeat` 在 draft 阶段原用 `game.currentPicker`（选骰字段、draft 恒为 0），会显示「等待 座位 1 行动」且可能指错人；现 draft 返回 null。新增 `draftPending = game.players.filter(p => !p.draftPicked).length`（本轮未选牌人数，即正在被挑的张数，不泄露牌面），顶部状态条显示「等待其他玩家 · 还有 N 张牌正在被挑选」，操作条「轮抽 · 第 X / 9 轮 · 还有 N 张正在被挑选」，轮抽面板 `.ss-draft-note`「轮到你选牌/等待其他玩家 · 还有 N 张牌正在被挑选」（`flex:1 0 100%`）。新增 `src/web/panel-draft.test.tsx` 3 例，1497 tests；截图 `apps/web/shots/20261210-0405-draft146/`。不改引擎、不阻塞出牌。
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.7 **需框架班**：反馈 #104 聊天框增加「半展开」常驻模式（右下角，同时能看最新 log 与最新发言）。现状只有收起/全展开两态，代码在 `apps/web/src/pages/MatchPage.tsx` + `apps/web/src/styles/chat-drawer.css`
@@ -513,12 +513,19 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 截图：`apps/web/shots/202612092308/{play-desktop,play-mobile}.png`（线上真实对局，桌面 1280 与手机 390 三颗骰均有「六」徽标、不压顶部按钮，peak 556MB / 36.8s，`errors: []`）；弹窗 `apps/web/shots/cage-log-20261204/dice-faces-1440.png`（6 行、当前面高亮）。手机弹窗未单独截图，靠 `max-width: min(440px, 100vw-24px)` + 可滚动兜底。
 - 台账：补入 #145（转框架班 T8.13）、#146（T9.23 未排期）、#147（已修复 + 哈希），统计 121 条。未改框架文件；宿主仅文档改动。
 
-## 仍 open（截至 2026-12-09）
+## 2026-12-10 · 反馈 #146：轮抽显示正在被挑选张数
+- 定位：轮抽是同时选牌（`engine.ts:1105` `draftPick` 各自从 `draftHand` 选 1 张，全员选完才进下一轮并把剩余手牌传给左邻），但 `Panel.tsx:190` 的 `waitingSeat` 把只用于选骰的 `game.currentPicker` 当等待座位；`currentPicker` 在 draft 恒为 0（`engine.ts:1080`），于是自己选完后会显示「等待 座位 N 行动」，N 还可能是自己。
+- 改动（全部在 `bgx_seasons/src/web`）：`waitingSeat` 在 `phase==='draft'` 返回 null；新增 `draftPending = game.players.filter(p => !p.draftPicked).length`；顶部状态条 draft 分支显示「等待其他玩家 · 还有 N 张牌正在被挑选」（旁观者省略前缀）；操作条显示「轮抽 · 第 X / 9 轮 · 还有 N 张正在被挑选」；轮抽面板始终渲染 `.ss-draft-note`（「轮到你选牌/等待其他玩家 · 还有 N 张牌正在被挑选」，`table.css` 中 `flex:1 0 100%` 独占一行），替换原先只在空手牌时显示且文案固定的「已选 0 张 · 等待其他玩家」。只报张数，不泄露任何人的牌面，也不阻塞出牌。
+- 新增 `src/web/panel-draft.test.tsx` 3 例：开局轮到自己（还有 2 张）、自己选完后（还有 1 张、不出现「等待 座位 1 行动」）、对手视角（只看到剩余张数）。
+- 验证：`@bgx/seasons` **1497 tests**、`typecheck`、`build`；`@bgx/web build` → `index-D1H11pul.js` / `index-CWqISwVJ.css`；`SSR_BUDGET_MS=8` 冒烟 1938 次均 6.149ms / p95 18.478ms（默认 6ms 仍不过，T8.9 未变）。
+- 部署 04:04:46，healthz `{"ok":true}`；线上双视口截图 `apps/web/shots/20261210-0405-draft146/{draft-desktop,draft-mobile}.png`（peak 542MB，`errors: []`），桌面 1280 / 手机 390 的状态条与操作条都显示「还有 2 张正在被挑选」且不挤出边界。
+- 台账 #146 改「已修复」并写入哈希与改法；统计 121 条（未处理 7→6）。未改框架代码，宿主仅文档。
+
+## 仍 open（截至 2026-12-10）
 - #80 背景图每操作一步放大一格（待确认；#92 自称无法复现，不据此关闭）。
 - #100「天命所归」跳过轮抽（未排期）；#102 远古药剂取回后再激活（待确认；#103 已按「离场清激活标记」修复）。
 - #87 暂离状态（未处理）。
-- #143 已于 2026-12-09 关闭（T9.19）；#147 于 2026-12-09 23:08 关闭（T9.22）。
-- #146 轮抽「正在被挑选」张数提示：已记 T9.23，未排期。
+- #143 已于 2026-12-09 关闭（T9.19）；#147 于 2026-12-09 23:08 关闭（T9.22）；#146 于 2026-12-10 04:04 关闭（T9.23）。
 - #145 公开房过早从大厅消失：非四季插件，已转框架班 T8.13。
 - #129 聊天默认半展开、#134 等待房人数选择、#135 准备按钮/踢人：需框架班（T8.10/T8.11/T8.12）。
 - #37 认输入口：2 人按钮已在 `apps/web/src/pages/MatchPage.tsx:704`，多人局由 #94 放开，台账仍标「未处理」，确认后关闭。
