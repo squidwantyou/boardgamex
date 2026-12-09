@@ -69,7 +69,7 @@
 | `pages/lobby/useLobby.ts` | 大厅的数据与动作（games/matches 轮询、建房、房间号加入、选中棋种、toast）；`Preview.tsx` 只负责展示 | 框架 |
 | `pages/Preview.tsx` | 大厅（`/`，2026-12-03 起即主页；`/preview` 等价入口），和纸书页风；四季规则末尾挂卡牌工具外链；座位圆点即玩家头像，点进 `/p/:id` | 框架 |
 | `styles/theme.css` | **全站主题 token 层**：`:root` / `[data-theme='paper']`（纸墨）、`[data-theme='ink']`（墨夜暖金）、`[data-theme='ji']`（极乐旧案）三套颜色、字体、圆角、阴影变量；所有页面样式都应引用这里的变量，不要再写死 hex | 框架 |
-| `styles/theme-ji.css` | 「极」主题（极乐迪斯科风）的排版层（约 1075 行）：全部 `html[data-theme='ji']` 作用域。大厅 hero 为全幅油画封面 + 胶带宝丽来 + 镂空 CASE FILES，棋种圈号目录、房间证据卡；另改等待页面板/邀请框、顶栏/按钮/聊天/个人主页。只动排布与颜色，不碰组件逻辑 | 框架 |
+| `styles/theme-ji.css` | 「极」主题（极乐迪斯科风）的排版层（约 1100 行）：全部 `html[data-theme='ji']` 作用域。大厅 hero 为生成油画封面 + 左侧 scrim + 胶带宝丽来（生成照片）+ 镂空 CASE FILES，房间区印章水印；棋种圈号目录、房间证据卡；另改等待页面板/邀请框、顶栏/按钮/聊天/个人主页。只动排布与颜色，不碰组件逻辑 | 框架 |
 | `lib/theme.tsx` | 主题读写与切换器：`useTheme()`、`ThemeSwitch`（paper→ink→ji 三态循环）；写 `localStorage['bgx-theme']`，`index.html` 有首帧内联脚本防闪 | 框架 |
 | `styles/profile.css` | 个人主页（`/p/:id`）排版层：衬线名字、朱红小标、发丝线、统计栏、账页式历史行 | 框架 |
 | `styles/preview.css` | 新大厅皮肤的主题变量与组件样式；靠 `[data-theme]` 换肤，不与全局 `styles.css` 交叉 | 框架 |
@@ -79,6 +79,7 @@
 | `components/` | `Header`、`AuthDialog`、`Chat`、`Toast`、`GameOptions`、`FeedbackDialog`（反馈弹窗；框架入口 `gameId='bgx'`，对局内自动带当前 `gameId/gameName`） | 框架 |
 | `hooks/` | `useMe`、`useDialog`、`useToast`、`usePageMeta` | 框架 |
 | `lib/api.ts` / `lib/socket.ts` / `lib/format.ts` | fetch 封装、Socket.IO 客户端、格式化 | 框架 |
+| `public/ji/*` | 「极」主题的生成图片素材：`sea-cover.jpg`（夜海油画封面 1536×864）、`sea-photo.jpg`（风衣背影 768×768）、`stamp.png`（眼睛印章，透明底）。魔搭 `Qwen/Qwen-Image-Edit` 生成、ImageMagick 压缩；运行时按 `/bgx/ji/...` 引用 | 框架 |
 | `public/progress/index.html` | 公开开发进度页的静态壳（`/bgx/progress/`）；运行时 `fetch` `/bgx/api/progress` 渲染，构建时原样进 `dist/progress/`。自动展示框架 + 每个已注册游戏，可直接按游戏提交反馈 | 框架 |
 | `styles.css` | 全局样式与响应式断点（640px 等） | 框架 |
 | `games/types.ts` | `GameUiPlugin` / `GameUiMeta` / `GamePanelProps` 前端插件契约 | 框架（契约） |

@@ -7,22 +7,22 @@
  */
 
 html[data-theme='ji'] {
-  --ji-bone: #ece4d1;
-  --ji-rust: #c9713f;
-  --ji-rust-deep: #8f4526;
-  --ji-oxblood: #6d2f2a;
+  --ji-bone: #eadfc6;
+  --ji-rust: #c39a52;
+  --ji-rust-deep: #8a6428;
+  --ji-oxblood: #5e2b22;
   --ji-olive: #7c8060;
-  --ji-ink: #0b1416;
+  --ji-ink: #100b07;
   --ji-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='0.6'/%3E%3C/svg%3E");
 }
 
 /* ---------- 桌面：油画布、颗粒、暗角 ---------- */
 html[data-theme='ji'] body {
   background:
-    radial-gradient(78% 62% at 84% -6%, rgba(201, 113, 63, 0.16), transparent 62%),
-    radial-gradient(60% 48% at 6% 12%, rgba(76, 128, 128, 0.18), transparent 66%),
-    radial-gradient(70% 46% at 50% 108%, rgba(109, 47, 42, 0.22), transparent 70%),
-    #0a1113;
+    radial-gradient(80% 62% at 84% -6%, rgba(195, 154, 82, 0.17), transparent 62%),
+    radial-gradient(58% 46% at 8% 10%, rgba(79, 122, 120, 0.14), transparent 66%),
+    radial-gradient(72% 48% at 50% 110%, rgba(94, 43, 34, 0.24), transparent 72%),
+    #120d08;
   background-attachment: fixed;
 }
 
@@ -36,7 +36,7 @@ html[data-theme='ji'] .pv-frame {
   background:
     radial-gradient(90% 60% at 12% 0%, rgba(63, 96, 97, 0.24), transparent 60%),
     radial-gradient(70% 60% at 100% 100%, rgba(109, 47, 42, 0.12), transparent 62%),
-    linear-gradient(168deg, #10191c 0%, #0d171a 46%, #0b1416 100%);
+    linear-gradient(168deg, #17100a 0%, #140e09 46%, #0b1416 100%);
   border: 1px solid rgba(236, 228, 209, 0.08);
   box-shadow:
     14px 16px 0 rgba(0, 0, 0, 0.34),
@@ -83,8 +83,8 @@ html[data-theme='ji'] .pv-band {
   height: 15px;
   background:
     repeating-linear-gradient(90deg, rgba(236, 228, 209, 0.13) 0 9px, rgba(236, 228, 209, 0) 9px 26px),
-    linear-gradient(90deg, rgba(201, 113, 63, 0.42), rgba(201, 113, 63, 0.04) 34%, rgba(76, 128, 128, 0.14) 68%, rgba(109, 47, 42, 0.34)),
-    #05090a;
+    linear-gradient(90deg, rgba(195, 154, 82, 0.42), rgba(195, 154, 82, 0.04) 34%, rgba(76, 128, 128, 0.14) 68%, rgba(109, 47, 42, 0.34)),
+    #0a0704;
   background-size: 100% 4px, 100% 100%, 100% 100%;
   background-position: 0 5px, 0 0, 0 0;
   background-repeat: no-repeat, no-repeat, no-repeat;
@@ -102,15 +102,15 @@ html[data-theme='ji'] .pv-brand {
 html[data-theme='ji'] .pv-seal {
   width: 34px;
   height: 34px;
-  border: 1px solid rgba(201, 113, 63, 0.8);
-  outline: 1px solid rgba(201, 113, 63, 0.28);
+  border: 1px solid rgba(195, 154, 82, 0.8);
+  outline: 1px solid rgba(195, 154, 82, 0.28);
   outline-offset: 3px;
   color: var(--ji-rust);
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.14em;
   transform: rotate(-4deg);
-  background: rgba(201, 113, 63, 0.06);
+  background: rgba(195, 154, 82, 0.06);
 }
 html[data-theme='ji'] .pv-brand-name {
   font-family: var(--serif);
@@ -163,13 +163,17 @@ html[data-theme='ji'] .pv-hero {
   padding: clamp(48px, 5.2vw, 78px) clamp(26px, 5vw, 76px) clamp(46px, 4.8vw, 70px);
   overflow: hidden;
   border-bottom: 1px solid rgba(236, 228, 209, 0.14);
-  background:
-    radial-gradient(circle at 82% 25%, #f2d9a6 0 1.05%, rgba(242, 217, 166, 0) 1.7%),
-    radial-gradient(circle at 82% 25%, rgba(226, 176, 108, 0.3) 0 8%, rgba(226, 176, 108, 0) 21%),
-    radial-gradient(120% 66% at 4% 118%, #071619 0 46%, rgba(7, 22, 25, 0) 47%),
-    radial-gradient(92% 58% at 104% 112%, #0a2023 0 50%, rgba(10, 32, 35, 0) 51%),
-    linear-gradient(180deg, transparent 0 51.8%, rgba(201, 113, 63, 0.3) 51.8% 52%, transparent 52%),
-    linear-gradient(180deg, #17323a 0%, #23474d 26%, #35605f 46%, #1d3c3e 48%, #0a1a1d 100%);
+  background-image:
+    linear-gradient(90deg, rgba(12, 8, 5, 0.96) 0%, rgba(12, 8, 5, 0.92) 26%, rgba(12, 8, 5, 0.56) 54%, rgba(12, 8, 5, 0.12) 84%, rgba(12, 8, 5, 0.34) 100%),
+    linear-gradient(180deg, rgba(12, 8, 5, 0.32), transparent 30%, transparent 66%, rgba(12, 8, 5, 0.62)),
+    radial-gradient(120% 100% at 50% 42%, transparent 46%, rgba(8, 5, 3, 0.5) 100%),
+    linear-gradient(180deg, rgba(52, 34, 18, 0.3), rgba(26, 16, 9, 0.38)),
+    url('/bgx/ji/sea-cover.jpg'),
+    radial-gradient(circle at 82% 25%, #f0d6a0 0 1.05%, rgba(240, 214, 160, 0) 1.7%),
+    radial-gradient(120% 66% at 4% 118%, #17100a 0 46%, rgba(23, 16, 10, 0) 47%),
+    linear-gradient(180deg, #241a12 0%, #2f2418 26%, #3a2f20 46%, #241a12 50%, #140e09 100%);
+  background-size: auto, auto, auto, auto, cover, auto, auto, auto;
+  background-position: center, center, center, center, center 58%, center, center, center;
   box-shadow: inset 0 0 0 1px rgba(236, 228, 209, 0.06);
 }
 
@@ -205,7 +209,7 @@ html[data-theme='ji'] .pv-label::before {
   content: '';
   width: 26px;
   height: 1px;
-  background: rgba(201, 113, 63, 0.7);
+  background: rgba(195, 154, 82, 0.7);
 }
 html[data-theme='ji'] .pv-h1 {
   margin: 20px 0 28px;
@@ -222,7 +226,7 @@ html[data-theme='ji'] .pv-h1 span {
 html[data-theme='ji'] .pv-h1 span:first-child {
   color: transparent;
   -webkit-text-stroke: 1.5px rgba(236, 228, 209, 0.9);
-  text-shadow: 3px 3px 0 rgba(201, 113, 63, 0.18);
+  text-shadow: 3px 3px 0 rgba(195, 154, 82, 0.18);
 }
 html[data-theme='ji'] .pv-h1 span:last-child {
   margin-left: 0.14em;
@@ -237,7 +241,7 @@ html[data-theme='ji'] .pv-h1::after {
   width: clamp(96px, 12vw, 168px);
   height: 2px;
   margin-top: 22px;
-  background: linear-gradient(90deg, var(--ji-rust), rgba(201, 113, 63, 0));
+  background: linear-gradient(90deg, var(--ji-rust), rgba(195, 154, 82, 0));
 }
 
 /* 右上的旧案印章 */
@@ -248,10 +252,10 @@ html[data-theme='ji'] .pv-hero::after {
   right: clamp(22px, 3.2vw, 46px);
   z-index: 3;
   padding: 7px 14px 6px;
-  border: 2px solid rgba(201, 113, 63, 0.55);
-  outline: 1px solid rgba(201, 113, 63, 0.24);
+  border: 2px solid rgba(195, 154, 82, 0.55);
+  outline: 1px solid rgba(195, 154, 82, 0.24);
   outline-offset: 3px;
-  color: rgba(201, 113, 63, 0.78);
+  color: rgba(195, 154, 82, 0.78);
   font-family: var(--mono);
   font-size: 9px;
   letter-spacing: 0.42em;
@@ -282,13 +286,13 @@ html[data-theme='ji'] .pv-btn:hover {
 html[data-theme='ji'] .pv-btn-primary {
   background: var(--ji-rust);
   border-color: var(--ji-rust);
-  color: #150f0b;
+  color: #1a120a;
   font-weight: 700;
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
 }
 html[data-theme='ji'] .pv-btn-primary:hover {
-  background: #d97d46;
-  color: #150f0b;
+  background: #d4a95f;
+  color: #1a120a;
   transform: translate(-1px, -1px);
   box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.5);
 }
@@ -296,7 +300,7 @@ html[data-theme='ji'] .pv-btn-ghost {
   border-color: transparent;
   text-decoration: underline;
   text-underline-offset: 5px;
-  text-decoration-color: rgba(201, 113, 63, 0.6);
+  text-decoration-color: rgba(195, 154, 82, 0.6);
 }
 
 /* 房间号输入：打字机格线 */
@@ -327,20 +331,22 @@ html[data-theme='ji'] .pv-art {
   right: clamp(30px, 4.8vw, 76px);
   bottom: clamp(30px, 3.6vw, 56px);
   z-index: 2;
-  width: clamp(210px, 18vw, 290px);
-  min-height: clamp(150px, 13.5vw, 200px);
+  width: clamp(168px, 14.5vw, 224px);
+  aspect-ratio: 3 / 4;
+  min-height: 0;
   transform: rotate(2.6deg);
   border: 7px solid #0b1416;
   outline: 1px solid rgba(236, 228, 209, 0.22);
   box-shadow:
     0 20px 44px -24px rgba(0, 0, 0, 0.95),
     8px 9px 0 rgba(0, 0, 0, 0.3);
-  background:
-    radial-gradient(circle at 74% 24%, #f2d9a6 0 2.6%, rgba(242, 217, 166, 0) 3.6%),
-    radial-gradient(circle at 74% 24%, rgba(226, 176, 108, 0.32) 0 17%, rgba(226, 176, 108, 0) 40%),
-    radial-gradient(130% 60% at 4% 112%, #071619 0 50%, rgba(7, 22, 25, 0) 51%),
-    radial-gradient(100% 52% at 98% 108%, #0a2023 0 52%, rgba(10, 32, 35, 0) 53%),
-    linear-gradient(180deg, #17323a 0%, #23474d 30%, #35605f 48%, #1d3c3e 51%, #0a1a1d 100%);
+  background-image:
+    linear-gradient(180deg, rgba(12, 8, 5, 0.1), rgba(12, 8, 5, 0.35)),
+    url('/bgx/ji/sea-photo.jpg'),
+    radial-gradient(circle at 74% 24%, #f0d6a0 0 2.6%, rgba(240, 214, 160, 0) 3.6%),
+    linear-gradient(180deg, #241a12 0%, #2f2418 30%, #3a2f20 48%, #241a12 51%, #140e09 100%);
+  background-size: auto, cover, auto, auto;
+  background-position: center, center 30%, center, center;
   transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 html[data-theme='ji'] .pv-art:hover {
@@ -355,7 +361,7 @@ html[data-theme='ji'] .pv-art::before {
   height: 52%;
   pointer-events: none;
   background:
-    linear-gradient(90deg, transparent 0 61%, rgba(201, 113, 63, 0.55) 61% 63.5%, transparent 63.5%) 0 0 / 100% 2px no-repeat,
+    linear-gradient(90deg, transparent 0 61%, rgba(195, 154, 82, 0.55) 61% 63.5%, transparent 63.5%) 0 0 / 100% 2px no-repeat,
     repeating-linear-gradient(180deg, rgba(236, 228, 209, 0.075) 0 1px, rgba(236, 228, 209, 0) 1px 6px),
     linear-gradient(180deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.45));
   mix-blend-mode: screen;
@@ -537,7 +543,7 @@ html[data-theme='ji'] .pv-game-note {
 }
 html[data-theme='ji'] .pv-game.is-active {
   background:
-    linear-gradient(90deg, rgba(201, 113, 63, 0.16), rgba(201, 113, 63, 0.02) 70%);
+    linear-gradient(90deg, rgba(195, 154, 82, 0.16), rgba(195, 154, 82, 0.02) 70%);
   box-shadow: inset 3px 0 0 var(--ji-rust);
 }
 html[data-theme='ji'] .pv-game.is-active .pv-game-idx {
@@ -624,9 +630,24 @@ html[data-theme='ji'] .pv-check {
 
 /* ---------- 房间：钉在案板上的证据卡 ---------- */
 html[data-theme='ji'] .pv-rooms {
+  position: relative;
   padding: 56px 0 22px;
 }
+html[data-theme='ji'] .pv-rooms::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 2%;
+  width: clamp(150px, 19vw, 250px);
+  aspect-ratio: 1;
+  background: url('/bgx/ji/stamp.png') center / contain no-repeat;
+  opacity: 0.12;
+  transform: rotate(7deg);
+  pointer-events: none;
+}
 html[data-theme='ji'] .pv-rooms-head {
+  position: relative;
+  z-index: 1;
   padding-bottom: 14px;
   border-bottom: 2px solid var(--ji-rust);
 }
@@ -676,7 +697,7 @@ html[data-theme='ji'] .pv-room {
   border-top: 2px solid var(--ji-rust);
   background:
     linear-gradient(158deg, rgba(236, 228, 209, 0.05), rgba(236, 228, 209, 0) 45%),
-    #131e21;
+    #241a11;
   box-shadow: 7px 8px 0 rgba(0, 0, 0, 0.26);
   transform: rotate(-0.5deg);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -708,8 +729,8 @@ html[data-theme='ji'] .pv-room::after {
   right: 18px;
   bottom: 56px;
   padding: 3px 7px;
-  border: 1.5px solid rgba(201, 113, 63, 0.4);
-  color: rgba(201, 113, 63, 0.55);
+  border: 1.5px solid rgba(195, 154, 82, 0.4);
+  color: rgba(195, 154, 82, 0.55);
   font-family: var(--mono);
   font-size: 8px;
   letter-spacing: 0.26em;
@@ -776,7 +797,7 @@ html[data-theme='ji'] .pv-room-go {
   border: 0;
   text-decoration: underline;
   text-underline-offset: 4px;
-  text-decoration-color: rgba(201, 113, 63, 0.5);
+  text-decoration-color: rgba(195, 154, 82, 0.5);
 }
 html[data-theme='ji'] .pv-empty {
   font-family: var(--mono);
@@ -796,7 +817,7 @@ html[data-theme='ji'] .pv-contact {
   color: rgba(236, 228, 209, 0.36);
 }
 html[data-theme='ji'] .pv-contact-link {
-  color: rgba(201, 113, 63, 0.8);
+  color: rgba(195, 154, 82, 0.8);
 }
 html[data-theme='ji'] .pv-foot {
   border-top: 1px solid rgba(236, 228, 209, 0.1);
@@ -836,12 +857,12 @@ html[data-theme='ji'] .btn:hover {
 html[data-theme='ji'] .btn-primary {
   background: var(--ji-rust);
   border-color: var(--ji-rust);
-  color: #150f0b;
+  color: #1a120a;
   box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
 }
 html[data-theme='ji'] .btn-primary:hover {
-  background: #d97d46;
-  color: #150f0b;
+  background: #d4a95f;
+  color: #1a120a;
 }
 html[data-theme='ji'] .panel {
   position: relative;
@@ -849,8 +870,8 @@ html[data-theme='ji'] .panel {
   border-radius: 0;
   background:
     linear-gradient(168deg, rgba(236, 228, 209, 0.055), rgba(236, 228, 209, 0) 42%),
-    #121d20;
-  box-shadow: 8px 9px 0 rgba(0, 0, 0, 0.24);
+    #21170e;
+  box-shadow: inset 0 0 70px rgba(195, 154, 82, 0.055), 10px 11px 0 rgba(0, 0, 0, 0.34);
 }
 html[data-theme='ji'] .panel-head {
   border-bottom: 1px solid rgba(236, 228, 209, 0.14);
@@ -905,7 +926,7 @@ html[data-theme='ji'] textarea:focus {
 /* 等待中的对局页 */
 html[data-theme='ji'] .invite-box {
   border-left: 3px solid var(--ji-rust);
-  background: rgba(201, 113, 63, 0.05);
+  background: rgba(195, 154, 82, 0.05);
 }
 html[data-theme='ji'] .invite-code {
   font-family: var(--serif);
@@ -922,7 +943,7 @@ html[data-theme='ji'] .player-row {
   border-bottom: 1px dashed rgba(236, 228, 209, 0.12);
 }
 html[data-theme='ji'] .player-row.active-seat {
-  background: rgba(201, 113, 63, 0.1);
+  background: rgba(195, 154, 82, 0.1);
 }
 html[data-theme='ji'] .player-name {
   font-family: var(--serif);
@@ -940,18 +961,18 @@ html[data-theme='ji'] .chat-msg .bubble {
 }
 html[data-theme='ji'] .chat-msg.mine .bubble {
   border-left-color: var(--ji-rust);
-  background: rgba(201, 113, 63, 0.14);
+  background: rgba(195, 154, 82, 0.14);
 }
 html[data-theme='ji'] .dialog {
   border-radius: 0;
   border: 1px solid rgba(236, 228, 209, 0.2);
-  background: #121d20;
+  background: #21170e;
   box-shadow: 10px 12px 0 rgba(0, 0, 0, 0.4);
 }
 html[data-theme='ji'] .toast {
   border-radius: 0;
-  border: 1px solid rgba(201, 113, 63, 0.4);
-  background: #121d20;
+  border: 1px solid rgba(195, 154, 82, 0.4);
+  background: #21170e;
   font-family: var(--mono);
   font-size: 11px;
 }
@@ -959,13 +980,13 @@ html[data-theme='ji'] .toast {
 /* ---------- 满屏对局的聊天抽屉 ---------- */
 html[data-theme='ji'] .chat-fab {
   border-radius: 0;
-  border: 1px solid rgba(201, 113, 63, 0.5);
-  background: #121d20;
+  border: 1px solid rgba(195, 154, 82, 0.5);
+  background: #21170e;
   color: var(--ji-rust);
 }
 html[data-theme='ji'] .chat-drawer {
   border-left: 1px solid rgba(236, 228, 209, 0.16);
-  background: #0e181b;
+  background: #1c140c;
   box-shadow: -14px 0 40px rgba(0, 0, 0, 0.55);
 }
 html[data-theme='ji'] .chat-drawer-head {
@@ -1002,8 +1023,9 @@ html[data-theme='ji'] .profile-history-row {
   }
   html[data-theme='ji'] .pv-art {
     position: relative;
-    width: 100%;
-    min-height: 190px;
+    width: min(64vw, 260px);
+    aspect-ratio: 3 / 4;
+    min-height: 0;
     margin-top: 24px;
     transform: rotate(-1.2deg);
   }
@@ -1020,6 +1042,9 @@ html[data-theme='ji'] .profile-history-row {
     letter-spacing: 0.3em;
   }
   html[data-theme='ji'] .pv-games-block::before {
+    display: none;
+  }
+  html[data-theme='ji'] .pv-rooms::before {
     display: none;
   }
   html[data-theme='ji'] .pv-room-list {

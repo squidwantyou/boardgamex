@@ -93,33 +93,30 @@
 :root[data-theme='ji'] {
   color-scheme: dark;
 
-  --bg: #0e1416;
-  --bg-soft: #121a1c;
-  --panel: #162024;
-  --panel-2: #1c282c;
-  --border: #34443f;
-  --border-soft: #26322f;
-
-  --text: #ece4d1;
-  --muted: #98a196;
-  --ink-soft: #c9c1ae;
-
-  --accent: #c9713f;
-  --accent-strong: #a8542b;
-  --accent-dim: var(--accent-strong);
-  --accent-ink: #150f0b;
-  --accent-glow: rgba(201, 113, 63, 0.24);
-  --danger: #b6503c;
+  /* 极乐迪斯科的油彩：暖 umber 底、病态琥珀、褪色青作冷对照 */
+  --bg: #150f0a;
+  --bg-soft: #1a130c;
+  --panel: #21170e;
+  --panel-2: #2a1d11;
+  --border: #43331f;
+  --border-soft: #332617;
+  --text: #eadfc6;
+  --muted: #a6957a;
+  --ink-soft: #d3c5a8;
+  --accent: #c39a52;
+  --accent-strong: #9d7534;
+  --accent-dim: #8a6428;
+  --accent-ink: #1a120a;
+  --accent-glow: rgba(195, 154, 82, 0.26);
+  --danger: #a84a34;
   --amber: #d8b05e;
-  --ok: #7f9e86;
-
-  --band: #22343a;
+  --ok: #7f8f79;
+  --band: #2a1d11;
   --gold: #d3ad6b;
-  --scrim: rgba(5, 9, 10, 0.7);
-  --tint-rgb: 236 228 209;
-  --glow-1: rgba(201, 113, 63, 0.1);
-  --glow-2: rgba(52, 96, 98, 0.12);
-
+  --scrim: rgba(10, 7, 4, 0.72);
+  --tint-rgb: 234 223 198;
+  --glow-1: rgba(195, 154, 82, 0.12);
+  --glow-2: rgba(79, 122, 120, 0.1);
   --radius: 0px;
   --radius-sm: 0px;
   --shadow: none;

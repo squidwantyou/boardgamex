@@ -196,3 +196,12 @@
 - 18:11 · 验证：game-kit/seasons build、server **18 文件 130 tests**、web build **`index-D6ObODmx.js` / `index-o4eJ_RoH.css`**、SSR **1938 次 / 均 6.165ms / p95 17.892ms**（`SSR_BUDGET_MS=8`）。
 - 18:12:10 · 部署：healthz `{"ok":true}`。
 - 18:13 · 线上：桌面/手机 ji 截图，paper/ink 几何探针与改前一致，`errors: []`；截图 `/tmp/ji-shots/v3-prod-{desktop,mobile}-lobby.png`、`v3-prod-desktop-waiting.png`、`v3-prod-paper-lobby.png`（临时未入库）。
+
+### 2026-12-09 19:46–19:58 「极」主题 v3：先学美术，再用生成图片重排
+- 19:45 · 反馈：主人 m01065「依然不是很好看，极乐迪斯科呀，你先去学习一下那个美术风格，你需要多生成图片元素」。
+- 19:46 · 学习：Curio《Disco Elysium Oil》美术指南——近黑暖 umber 底（烟草色，非中性黑）、病态琥珀金强调、褪色青冷对照、从内部发光、可见笔触与旧化、高对比衬线、手绘边框；据此决定不再用纯 CSS 渐变，改为生成素材。
+- 19:46 · 生图：用 `.env` 的 `MODEL_SCOPE_KEY` 调魔搭 `Qwen/Qwen-Image-Edit`（异步 task + 轮询，脚本 `/tmp/genji.mjs`，日志 `/tmp/genji.log`）。四张全部 SUCCEED：`sea-cover.png` 1536×864 夜海/满月/橙色小艇/龟裂油彩边、`sea-photo.png` 768×768 风衣背影、`ink-stamp.png` 768×768 橙眼睛罗盘、`paper-grain.png` 1024×1024 纸纤维。
+- 19:56 · 处理：ImageMagick 转 `sea-cover.jpg`（84KB）/`sea-photo.jpg`（85KB），印章去米白底并缩到 `stamp.png`（119KB，透明）；纸纤维近白无用，与三张原 PNG 一起删除，只留 288KB 三件。
+- 19:57 · 重排：`theme.css` ji token 换暖 umber/琥珀（`#150f0a` / `#21170e` / `#c39a52` / `#43331f`，teal 只作冷对照）；`theme-ji.css` 全部锈橙 `201,113,63`→琥珀 `195,154,82`、青灰面板换暖；hero 背景「油画封面 + 左侧 scrim + 暖色罩层」，宝丽来改 3:4 竖版用照片，房间区右上加 12% 印章水印（≤980 隐藏），面板加琥珀内发光。
+- 19:58 · 验证：game-kit/seasons build、server **18 文件 130 tests**、web build **`index-rwkMUgBw.js` / `index-4VJhWbPf.css`**、SSR **1938 次 / 均 6.092ms / p95 18.091ms**（`SSR_BUDGET_MS=8`）；部署 19:58:47 healthz `{"ok":true}`。
+- 20:00 · 线上：ji 桌面/手机截图（`/tmp/ji-shots/v4-prod-{desktop,mobile}-lobby.png`、`v4-prod-desktop-waiting.png`），ji `h1` 104.96px 衬线、body `rgb(18,13,8)`、meta `#0f1517`、`errors: []`；paper/ink 探针仍与 v2 完全一致（h1 69.12px、hero 列 533.172/472.828、hero margin 0、art relative/order 0/no transform、games grid、rooms areas none、page padding 72px），截图 `v4-prod-paper-lobby.png`。
