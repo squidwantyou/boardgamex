@@ -228,7 +228,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.18 反馈 #138/#139（2026-12-09 04:09 部署，入口 `index-DNwf18Cy.js`）：`SeasonsCardView` 增 `lockSources`/`ravenSources`（逐枚来源 uid），`TableCard` 给每枚钢锁/乌鸦标记加来源座位号徽章与「座位N·玩家「卡名」」提示，来源被封印时变淡；`reconcileRavens` 在目标离场分支先判 `lockedOut`，被锁渡鸦不付泰坦费、不牺牲，并记 `ravenTargetLost` 防止解封后补触发。1490 tests。详见 §12。
 - [x] T9.19 反馈 #143（2026-12-09 04:09 部署，入口 `index-DNwf18Cy.js`）：储备溢出未要求弃置。根因 `finish()` 在 `promoteQueued` 前查上限，而进场效果在 promote 时才执行；改为 promote 后再 `normalizeReserve` 并再次 promote，溢出立即弹 `energy_discard`。复现用例入 `engine.test.ts`；1490 tests。
 - [x] T9.20 反馈 #110/#131（2026-12-09 13:41 部署，入口 `index-CymfLk6B.js`）：`ChoiceModal` 的 `card_pick`/`card_list`/`sacrifice_cards` 分支把候选按 uid 归入「手牌 / 场上 / 其他」三类，两类以上同时出现时分区渲染并带小标题与张数（`arus_mimicry` 保留「弃置手牌 / 牺牲场牌」措辞；`orderOnly` 排序场景保持单排）；`.ss-choice-cards` 与分区列表 gap 7px→16px，选中卡 outline-offset 2px + 左上角实心 ✓ 角标。新增 `src/web/choice-modal-zones.test.tsx` 两例（混合分区 / 纯手牌不分组）；1492 tests。
-- [ ] T9.21 四季神经网络 AI 方案（讨论稿，2026-12-09）：`bgx_seasons/docs/games/seasons-ai-nn-design.md`。候选打分策略 + 价值网络 + BC/PPO，base 约 25 万参数，view-only；待讨论训练环境、2p/4p 优先级、人类数据、轮抽可见性等 9 个问题后开工。
+- [ ] T9.21 四季神经网络 AI 方案（v0.2 裁定稿，2026-12-09）：`bgx_seasons/docs/games/seasons-ai-nn-design.md`。候选打分策略 + 价值网络 + BC/PPO，base 25.7 万参数，view-only；已按主人裁定收敛：2p 先打透、对 Genome v3 ≥80%（不参与训练/教师）、人类 15,383 + BGA 107k 轮抽可训、对手已抽牌按推导显式入模、双方水晶/唤能/特权/时间显式入特征、外部训练框架由我方设计、BGA 轮抽直接转/全动作先 100 局 pilot。待主人确认「80% 线」等 5 项后进 M0。
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.7 **需框架班**：反馈 #104 聊天框增加「半展开」常驻模式（右下角，同时能看最新 log 与最新发言）。现状只有收起/全展开两态，代码在 `apps/web/src/pages/MatchPage.tsx` + `apps/web/src/styles/chat-drawer.css`
 - [ ] T8.10 **需框架班**：反馈 #129 聊天框默认以「半展开」模式打开（在已完成的 T8.7 半展开常驻模式之上，把初始 `chatMode` 设为半展开）。代码在 `apps/web/src/pages/MatchPage.tsx`。
@@ -480,6 +480,12 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 覆盖：游戏抽象（决策点/信息集/奖励）、候选生成（复用 `bgx-seasons-ai` 767 行 candidates）、特征工程（卡/骰/玩家/历史事件）、约 25 万参数网络（small 12 万 / large 50 万）、BC + 自对弈 PPO、评估门槛与插件集成。
 - 关键数据：人类 117 场 / 15,383 决策；BGA 5,955 局 / 107,118 次轮抽；Genome v3 对 random 96.8%、greedy 95.2%。
 - 待主人裁定：训练环境、目标强度、2p vs 4p、人类数据使用、轮抽可见性（view 只给对手 draftedCount）、是否加推理期搜索、Web「加 AI」入口（需框架班）。
+
+## 2026-12-09 · 神经网络 AI 方案 v0.2（按主人裁定收敛）
+- 主人 m00757/m00758 裁定：强度「明显强于 Genome v3」；2p 先打透；人类 15,383 条 + BGA 107k 轮抽可训；对手已抽牌可由自己轮抽信息推导（首抽不可推），可显式入模；双方水晶/唤能/剩余特权/时间必须进信息集；base 25 万 OK、训练框架由我方设计；Genome v3 太弱，不当对手/教师；并问 BGA log 能否转成 BGX 格式。
+- 文档 v0.2 改动：目标改为 2p 对 Genome v3 **≥80%（目标 85%）**、heuristic ≥85%、random ≥95%；Genome v3 从训练对手池/教师中全部移除，只留验收基线；新增 §2.3「对手已抽牌推导」与 `DraftTracker`（AI 侧、不改协议）；§6.3 全局特征从 48→64 维，显式加双方水晶/gauge/剩余特权/能量/手牌/时间/剩余月；对手池化加公开状态 10 维；参数表按公式重算 **257,167**（v0.1 表内合计有误）；新增 §8.2「BGA→BGX 三层转换」（轮抽直接可用、全动作 100 局 pilot 带 kill criteria、终局先验可选）；新增 §8.6「外部训练框架」actor–learner 批量同步设计；§13 改为「已裁定 / 仍需确认」。
+- 结论（BGA）：轮抽 107k picks 可直接转 `DraftSample`（BGX uid 95/95 映射、包+选择完整）；全动作局因 BGA/BGX 卡效与 RNG/牌序不同，需重放适配 + 引擎校验，先 pilot，不阻塞主线。
+- 未动代码；待主人确认 §13.2 的 5 项后进 M0（候选覆盖率审计 + 特征契约 + DraftTracker 单测）。
 
 ## 仍 open（截至 2026-12-09）
 - #80 背景图每操作一步放大一格（待确认；#92 自称无法复现，不据此关闭）。
