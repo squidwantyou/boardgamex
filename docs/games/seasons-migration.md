@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1442 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-09 04:09 修复 #138/#139/#143 并部署（标记带来源、被锁渡鸦不牺牲、储备溢出必弃置；入口 `index-DNwf18Cy.js`，1490 tests）。下一项：T9.2（#80 未复现）、T9.12（#100 未排期）、#131/#110 仍待做；#135 需框架班 T8.12 |
+| 当前任务 | 2026-12-09 13:41 修复 #110/#131 并部署（多选卡弹窗按「手牌 / 场上」分区标注、卡间距 16px、选中卡加实心 ✓ 角标；入口 `index-CymfLk6B.js`，1492 tests）。下一项：T9.2（#80 未复现）、T9.12（#100 未排期）、T9.13（#102 待裁定）；#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-09 04:13 |
+| 最后更新 | 2026-12-09 13:41 |
 
 ## 1. 目标与边界
 
@@ -227,6 +227,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.17 反馈 #136（2026-12-08 23:06 部署，入口 `index-DcEa9bhJ.js`）：两张「猫头鹰的贤者」公共区各自独立、移到对应卡上方。引擎 `otusPool` 候选带 `sourceUid`，新增 `otusUsedBySource` 按池记录已召唤座位，`view()` 增 `otusPools`（sourceUid/cards/usedBy）且保留旧 `otusPool`/`otusUsedThisRound` 兼容旧存档；`summon()` 按池判重（`otus_already_used`），同轮可各池各召唤一张。前端在来源贤者的 `.ss-player-field`、召唤位上方渲染池，标题「「猫头鹰的神谕」中央候选」，按池禁用；来源离场后回落到顶部 `.ss-otus-orphan`。新增双贤者独立池 + 旧存档回退两条测试，1486 tests、宿主 130 tests；截图核对桌面/手机均在对应卡上方、无横向溢出。
 - [x] T9.18 反馈 #138/#139（2026-12-09 04:09 部署，入口 `index-DNwf18Cy.js`）：`SeasonsCardView` 增 `lockSources`/`ravenSources`（逐枚来源 uid），`TableCard` 给每枚钢锁/乌鸦标记加来源座位号徽章与「座位N·玩家「卡名」」提示，来源被封印时变淡；`reconcileRavens` 在目标离场分支先判 `lockedOut`，被锁渡鸦不付泰坦费、不牺牲，并记 `ravenTargetLost` 防止解封后补触发。1490 tests。详见 §12。
 - [x] T9.19 反馈 #143（2026-12-09 04:09 部署，入口 `index-DNwf18Cy.js`）：储备溢出未要求弃置。根因 `finish()` 在 `promoteQueued` 前查上限，而进场效果在 promote 时才执行；改为 promote 后再 `normalizeReserve` 并再次 promote，溢出立即弹 `energy_discard`。复现用例入 `engine.test.ts`；1490 tests。
+- [x] T9.20 反馈 #110/#131（2026-12-09 13:41 部署，入口 `index-CymfLk6B.js`）：`ChoiceModal` 的 `card_pick`/`card_list`/`sacrifice_cards` 分支把候选按 uid 归入「手牌 / 场上 / 其他」三类，两类以上同时出现时分区渲染并带小标题与张数（`arus_mimicry` 保留「弃置手牌 / 牺牲场牌」措辞；`orderOnly` 排序场景保持单排）；`.ss-choice-cards` 与分区列表 gap 7px→16px，选中卡 outline-offset 2px + 左上角实心 ✓ 角标。新增 `src/web/choice-modal-zones.test.tsx` 两例（混合分区 / 纯手牌不分组）；1492 tests。
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.7 **需框架班**：反馈 #104 聊天框增加「半展开」常驻模式（右下角，同时能看最新 log 与最新发言）。现状只有收起/全展开两态，代码在 `apps/web/src/pages/MatchPage.tsx` + `apps/web/src/styles/chat-drawer.css`
 - [ ] T8.10 **需框架班**：反馈 #129 聊天框默认以「半展开」模式打开（在已完成的 T8.7 半展开常驻模式之上，把初始 `chatMode` 设为半展开）。代码在 `apps/web/src/pages/MatchPage.tsx`。
@@ -462,12 +463,23 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 部署 04:09:21，healthz `{"ok":true}`，线上入口 `index-DNwf18Cy.js` / `index-BVYuPB4J.css`。台账回写后发现 #143 行前多一个空行，进度解析把该行当成新表头、卡片里看不到；04:13:18 再部署一次修掉（同时同步台账），复核逐条 138/139/143 均「已修复」、`inbox.seasons=[]`，totals `{"done":122,"partial":9,"todo":8,"rejected":1,"moved":4,"other":2}`（total 146）。
 - 未改框架文件。
 
+## 2026-12-09 · 13:41 班（#110/#131）
+- 开工核查：`ls-remote` main `c2291b0`（= 本地 HEAD）、Angel-develop `702bb3f`（2026-12-04 控制台交付）；main 已含控制台代码与 `seasons-console.md`，12-07/12-08 worklog 已判定整合 → **无新交付，本轮不整合**。`TO_DS.md` 仍为宿主根一份 12-04 版（`bgx_seasons/TO_DS.md` 不存在）→「同文/无回传」；§3 的 6ms SSR 门槛由 §9 T8.9 跟踪。
+- inbox：DB seasons 118 条，max id 143，最新 #143 已入账 → **清空 0 条**。
+- 选做依据：§9 三条未完成（T9.2 待确认、T9.12 未排期、T9.13 待裁定）都不宜动，改从台账取可复现的 UI 项 #110/#131（原「未处理」第 117/131 行）。
+- #110 修法：`ChoiceModal` 的卡牌选择分支用 `chooser.hand` / `chooser.played` 的 uid 集合把 `pool` 分成三组（其他来源兜底），只有两组以上出现才渲染 `section.ss-choice-card-group` + `h4`「手牌 · n」「场上 · n」；`orderOnly`（`card_list` 排序）不分区，避免打乱排序语义；`legalCardUids` 的「非可选卡直接提交」语义保留在抽出的 `cardButton()` 里。
+- #131 修法：`.ss-choice-cards` 与 `.ss-choice-card-group-list` 的 gap 7px→16px；选中卡 `outline-offset` 3px→2px，并加 `.ss-choice-cards .ss-card-wrap.ss-card-selected::after` 实心 ✓ 角标（20px 圆、`#ffb300`、pointer-events:none），不再只靠描边区分相邻卡。
+- 验证：`@bgx/seasons` 1492 tests（+2 `choice-modal-zones.test.tsx`）、`@bgx/seasons build`、`@bgx/web build`（入口 `index-CymfLk6B.js` / CSS `index-DyMDdzK_.css`）、`SSR_BUDGET_MS=8` 冒烟 1938 次均 6.096ms / p95 17.745ms（默认 6ms 仍不过，T8.9 未变）。
+- 截图：`apps/web/shots/zones-1796794851421/{desktop,mobile,desktop-selected}.png`（临时 harness 起 vite + SSR 造「手牌 2 / 场上 2」待选，标题与 16px 间距、✓ 角标均核对，`errors: []`；harness 脚本未入库）。
+- 部署 13:41:54，healthz `{"ok":true}`，线上入口 `index-CymfLk6B.js` / `index-DyMDdzK_.css`。台账 #110/#131 改「已修复」并写哈希；`/api/progress` 复核 totals `done 124 / partial 9 / todo 6`（旧 122/8），逐条 110/131 = 已修复。
+- 未改框架文件；宿主仅文档改动。
+
 ## 仍 open（截至 2026-12-09）
 - #80 背景图每操作一步放大一格（待确认；#92 自称无法复现，不据此关闭）。
 - #100「天命所归」跳过轮抽（未排期）；#102 远古药剂取回后再激活（待确认；#103 已按「离场清激活标记」修复）。
-- #87 暂离状态（未处理）；#110 手牌/场上分区标注（未处理）；#131 多选卡牌间距/区分（未处理）。
+- #87 暂离状态（未处理）。
 - #143 已于 2026-12-09 关闭（T9.19）。
 - #129 聊天默认半展开、#134 等待房人数选择、#135 准备按钮/踢人：需框架班（T8.10/T8.11/T8.12）。
 - #37 认输入口：2 人按钮已在 `apps/web/src/pages/MatchPage.tsx:704`，多人局由 #94 放开，台账仍标「未处理」，确认后关闭。
-- 已完成、勿再接手：#94 多人认输、#99 晶化全选、#104 聊天半展开、#77 基础卡组文案、#103 离场清标记、#123/#124/#133、#130、#136、#137、#138/#139、#140、#143。
+- 已完成、勿再接手：#94 多人认输、#99 晶化全选、#104 聊天半展开、#77 基础卡组文案、#103 离场清标记、#110/#131、#123/#124/#133、#130、#136、#137、#138/#139、#140、#143。
 - 可选重构 T5.3 效果处理器注册表；#70/#73 于 12-03 记未处理后无更新。
