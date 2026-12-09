@@ -188,3 +188,11 @@
 - 17:57 · 线上验证：桌面/手机 `theme:'ji'`、meta `#0f1517`、等待页标题衬线斜体、面板边框 `rgb(52,68,63)`、4 张房间卡等高 137px、`errors: []`；paper 回归无变化；进度页 ji 配色生效。截图 `/tmp/ji-shots/prod-{desktop,mobile}-lobby.png`、`prod-*-waiting.png`、`prod2-lobby.png`、`regress-{paper,ink,ji}.png`（临时未入库）。
 - 17:57 · 文档：FILE-MAP 记 `theme-ji.css` 与三主题；计划 §0 + §1 新增 B25/B26；TO_GPT §2 更新入口与基线；`Preview.tsx` 外链文案保留主人手改的「DIY 卡牌：…」。
 - 18:00 · 汇报：QQ 私聊主人（message_id 1806218883）——「极」主题上线、入口哈希、130 tests / SSR 6.11ms、顺手修的宿主测试与两个提交号。
+
+### 2026-12-09 18:05–18:13 「极」主题 v2：按主人反馈重做（不是换色）
+- 18:05 · 反馈：主人 m00900「你这只是改了个颜色啊，一点也不艺术啊，而且怎么连另外两个已有的主题的布局都变了啊」。
+- 18:06 · 自查：`theme-ji.css` 145 条选择器全部 `html[data-theme='ji']` 前缀（0 条越界）；线上 1280 视口 paper/ink 几何完全一致（`.pv-h1` 69.12px、`.pv-hero` 列 533.172/472.828、`.pv-art` relative/order 0/transform none、`.pv-games-panel` grid、`.pv-room` grid-areas none、frame 阴影同）；切到 ji 才 104.96px、block、full-bleed、art absolute 旋转、dossier 卡。`git diff e973f1e..HEAD` 里 preview/styles/waiting/profile/chat 等 CSS 为空；paper/ink 今日可见变化只有 B24（用户要求）的外链与删旧大厅。
+- 18:10 · 重做 `apps/web/src/styles/theme-ji.css`（735 → 1075 行）：大厅 hero 改全幅油画封面（海面/月亮/雾、左侧压暗、第一行双色镂空大标题、锈色斜体第二行）、右下角胶带宝丽来照片（竖排「一桌一局」）、silk-screen 颗粒与暗角、`REVACHOL · 001` 印章、棋种目录背后 CASE FILES 镂空巨字；棋种改 01–04 圈号目录，房间改旋转证据卡（胶带 + OPEN 印章）；等待房/面板/聊天/抽屉/主页维持衬线 + 方角 + 锈色。
+- 18:11 · 验证：game-kit/seasons build、server **18 文件 130 tests**、web build **`index-D6ObODmx.js` / `index-o4eJ_RoH.css`**、SSR **1938 次 / 均 6.165ms / p95 17.892ms**（`SSR_BUDGET_MS=8`）。
+- 18:12:10 · 部署：healthz `{"ok":true}`。
+- 18:13 · 线上：桌面/手机 ji 截图，paper/ink 几何探针与改前一致，`errors: []`；截图 `/tmp/ji-shots/v3-prod-{desktop,mobile}-lobby.png`、`v3-prod-desktop-waiting.png`、`v3-prod-paper-lobby.png`（临时未入库）。
