@@ -228,6 +228,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.18 反馈 #138/#139（2026-12-09 04:09 部署，入口 `index-DNwf18Cy.js`）：`SeasonsCardView` 增 `lockSources`/`ravenSources`（逐枚来源 uid），`TableCard` 给每枚钢锁/乌鸦标记加来源座位号徽章与「座位N·玩家「卡名」」提示，来源被封印时变淡；`reconcileRavens` 在目标离场分支先判 `lockedOut`，被锁渡鸦不付泰坦费、不牺牲，并记 `ravenTargetLost` 防止解封后补触发。1490 tests。详见 §12。
 - [x] T9.19 反馈 #143（2026-12-09 04:09 部署，入口 `index-DNwf18Cy.js`）：储备溢出未要求弃置。根因 `finish()` 在 `promoteQueued` 前查上限，而进场效果在 promote 时才执行；改为 promote 后再 `normalizeReserve` 并再次 promote，溢出立即弹 `energy_discard`。复现用例入 `engine.test.ts`；1490 tests。
 - [x] T9.20 反馈 #110/#131（2026-12-09 13:41 部署，入口 `index-CymfLk6B.js`）：`ChoiceModal` 的 `card_pick`/`card_list`/`sacrifice_cards` 分支把候选按 uid 归入「手牌 / 场上 / 其他」三类，两类以上同时出现时分区渲染并带小标题与张数（`arus_mimicry` 保留「弃置手牌 / 牺牲场牌」措辞；`orderOnly` 排序场景保持单排）；`.ss-choice-cards` 与分区列表 gap 7px→16px，选中卡 outline-offset 2px + 左上角实心 ✓ 角标。新增 `src/web/choice-modal-zones.test.tsx` 两例（混合分区 / 纯手牌不分组）；1492 tests。
+- [ ] T9.21 四季神经网络 AI 方案（讨论稿，2026-12-09）：`bgx_seasons/docs/games/seasons-ai-nn-design.md`。候选打分策略 + 价值网络 + BC/PPO，base 约 25 万参数，view-only；待讨论训练环境、2p/4p 优先级、人类数据、轮抽可见性等 9 个问题后开工。
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.7 **需框架班**：反馈 #104 聊天框增加「半展开」常驻模式（右下角，同时能看最新 log 与最新发言）。现状只有收起/全展开两态，代码在 `apps/web/src/pages/MatchPage.tsx` + `apps/web/src/styles/chat-drawer.css`
 - [ ] T8.10 **需框架班**：反馈 #129 聊天框默认以「半展开」模式打开（在已完成的 T8.7 半展开常驻模式之上，把初始 `chatMode` 设为半展开）。代码在 `apps/web/src/pages/MatchPage.tsx`。
@@ -473,6 +474,12 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 截图：`apps/web/shots/zones-1796794851421/{desktop,mobile,desktop-selected}.png`（临时 harness 起 vite + SSR 造「手牌 2 / 场上 2」待选，标题与 16px 间距、✓ 角标均核对，`errors: []`；harness 脚本未入库）。
 - 部署 13:41:54，healthz `{"ok":true}`，线上入口 `index-CymfLk6B.js` / `index-DyMDdzK_.css`。台账 #110/#131 改「已修复」并写哈希；`/api/progress` 复核 totals `done 124 / partial 9 / todo 6`（旧 122/8），逐条 110/131 = 已修复。
 - 未改框架文件；宿主仅文档改动。
+
+## 2026-12-09 · 神经网络 AI 方案（讨论稿）
+- 应主人要求写方案，未动代码；文档 `bgx_seasons/docs/games/seasons-ai-nn-design.md`。
+- 覆盖：游戏抽象（决策点/信息集/奖励）、候选生成（复用 `bgx-seasons-ai` 767 行 candidates）、特征工程（卡/骰/玩家/历史事件）、约 25 万参数网络（small 12 万 / large 50 万）、BC + 自对弈 PPO、评估门槛与插件集成。
+- 关键数据：人类 117 场 / 15,383 决策；BGA 5,955 局 / 107,118 次轮抽；Genome v3 对 random 96.8%、greedy 95.2%。
+- 待主人裁定：训练环境、目标强度、2p vs 4p、人类数据使用、轮抽可见性（view 只给对手 draftedCount）、是否加推理期搜索、Web「加 AI」入口（需框架班）。
 
 ## 仍 open（截至 2026-12-09）
 - #80 背景图每操作一步放大一格（待确认；#92 自称无法复现，不据此关闭）。
