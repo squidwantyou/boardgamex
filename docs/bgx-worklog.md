@@ -177,3 +177,13 @@
 - 17:31:51 · 部署：`deploy-local.sh` 完成、healthz `{"ok":true}`；入口 **`index-CAXkM9JR.js`** / CSS **`index-Bp3gTSUD.css`**（旧 `index-mDnEZqP6.js` / `index-Ces8NO4O.css`）。
 - 17:32 · 验证：`@bgx/web` build、SSR **1938 次 / 均 6.589ms / p95 18.504ms**（`SSR_BUDGET_MS=8`）；线上 Playwright 桌面/手机规则展开后链接 href=`https://thinktwice.top/seasons-card-maker/`、`target=_blank`、`errors: []`；切到骰戏 `.pv-rules-ext` 计数 0；`/classic` 走 404「走错地方了」。截图 `/tmp/lobby-link-shots/rules-desktop.png`、`rules-mobile.png`（临时，未入库）。
 - 17:33 · 文档：`FILE-MAP` 删 `pages/Lobby.tsx` 行、更新 `Preview.tsx`/`useLobby.ts` 描述；`TO_GPT.md` §2 页面列表去掉 `/classic`；计划 §0 顶部 + §1 新增 B24、B11 的「待删」改「已删」。
+
+### 2026-12-09 17:35–17:57 「极」主题（用户 m00587 要求；第三套配色 + 重排版）
+- 17:29 · 需求：主人在纸/墨之外要第三套主题「极」，《极乐迪斯科》美术风格；「不要改动逻辑，但是新主题里你可以对页面元素的排布方式大刀阔斧地改」。
+- 17:35 · 接线：`apps/web/src/lib/theme.tsx` 的 `Theme` 加 `'ji'`、`THEMES` 第三项「极 · 灰域 · 旧案」、按钮 paper→ink→ji 循环；`index.html` 首帧脚本接受 `ji`、meta `#0f1517`；`theme.css` 加 `:root[data-theme='ji']`（暗青绿 `#0e1416` / 锈橙 `#c9713f` / 骨白 `#ece4d1` / 方角 / `color-scheme:dark`）。
+- 17:40 · 排版：新增 `apps/web/src/styles/theme-ji.css`（约 600 行，全部挂在 `html[data-theme='ji']`）：暖色光晕 + 扫描线、硬边错位阴影、锈色斜纹页带、hero 图版左旋 + 「極」水印、两行大标题锈色斜体、棋种目录行（01–04）、规则条目化、房间双列 dossier 卡（等高）、等待房/聊天/顶栏/主页统一衬线方角；`main.tsx` 最后 import。
+- 17:45 · 进度页：`apps/web/public/progress/index.html` 首帧脚本认 `ji`，加独立 `:root[data-theme='ji']` 调色板；本地 Playwright 桌面/手机截图、三主题循环 ji→paper→ink→ji、`errors: []`。
+- 17:52 · 测试：四季班 `6d61a59` 已删死动作 `badge-keep`，宿主 `apps/server/src/seasons-protocol.test.ts` 仍留断言 → server test 红；删该行、改用例名，**18 文件 130 tests 全过**（`bgx_seasons` HEAD `98eb307`、工作区 clean，本轮未动插件包）。
+- 17:55:26 · 部署：healthz `{"ok":true}`，入口 **`index-jphr9Th2.js`** / **`index-DKixI6-j.css`**；随后补房间卡等高（`li` flex + `flex:1`），17:56:35 二次部署，最终入口 **`index-CqNJNFz6.js`** / **`index-DKygS_tu.css`**。
+- 17:57 · 线上验证：桌面/手机 `theme:'ji'`、meta `#0f1517`、等待页标题衬线斜体、面板边框 `rgb(52,68,63)`、4 张房间卡等高 137px、`errors: []`；paper 回归无变化；进度页 ji 配色生效。截图 `/tmp/ji-shots/prod-{desktop,mobile}-lobby.png`、`prod-*-waiting.png`、`prod2-lobby.png`、`regress-{paper,ink,ji}.png`（临时未入库）。
+- 17:57 · 文档：FILE-MAP 记 `theme-ji.css` 与三主题；计划 §0 + §1 新增 B25/B26；TO_GPT §2 更新入口与基线；`Preview.tsx` 外链文案保留主人手改的「DIY 卡牌：…」。

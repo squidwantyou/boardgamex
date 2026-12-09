@@ -8,7 +8,7 @@
 
 | 班次 | 时间 | 职责 | 典型改动 |
 | --- | --- | --- | --- |
-| **框架改进班**（`schedule-4af54630`） | 06:00 | BGX 框架：大厅、房间、用户、聊天、反馈管线、观战、部署、工程化、架构文档 | `apps/server/src/*.ts`、`apps/server/src/games/{loader,registry}.ts`、`apps/web/src/{pages,components,lib,hooks}/*`、`apps/web/src/styles/{theme,preview,profile,waiting-paper,chat-drawer}.css`、`packages/{protocol,game-kit}/src/**`、`scripts/`、`docs/architecture/`、`docs/bgx-*` |
+| **框架改进班**（`schedule-4af54630`） | 06:00 | BGX 框架：大厅、房间、用户、聊天、反馈管线、观战、部署、工程化、架构文档 | `apps/server/src/*.ts`、`apps/server/src/games/{loader,registry}.ts`、`apps/web/src/{pages,components,lib,hooks}/*`、`apps/web/src/styles/{theme,theme-ji,preview,profile,waiting-paper,chat-drawer}.css`、`packages/{protocol,game-kit}/src/**`、`scripts/`、`docs/architecture/`、`docs/bgx-*` |
 | **bgx_seasons 游戏推进班**（`schedule-93e1ea80`） | 23:00 / 04:00 | 只改四季物语这个**游戏插件**：规则、卡表、裁定、牌桌 UI、游戏内反馈处理 | `bgx_seasons/src/**`（`server/`、`web/`、`protocol/`）、`bgx_seasons/docs/games/seasons-*` |
 
 **开工必读顺序（两个班相同，不能跳）**：本文件 §0/§7 → 本班计划文档（`docs/bgx-framework-plan.md` 或 `docs/games/seasons-migration.md`）→ `docs/bgx-worklog.md` 末尾几条 → `TO_GPT.md` → **仓库根 `TO_DS.md`（GPT 的交接，随时可能更新，不论新旧都必须读）**。读完在 `docs/bgx-worklog.md` 记一行「已读 TO_DS.md：结论/待办摘要」；`TO_DS.md` §6「下一步与负责人」里属于本班的条目要补进本班计划文档。**2026-12-03 教训**：两个班都没读 `TO_DS.md`，重复等一个已经交付的 PR，进度分叉。
@@ -68,8 +68,9 @@
 | `pages/ProfilePage.tsx` | 玩家主页：bio 展示/编辑、每个游戏 Elo、历史对局（含每局 Elo 变化，对手头像可点进主页） | 框架 |
 | `pages/lobby/useLobby.ts` | 大厅的数据与动作（games/matches 轮询、建房、房间号加入、选中棋种、toast）；`Preview.tsx` 只负责展示 | 框架 |
 | `pages/Preview.tsx` | 大厅（`/`，2026-12-03 起即主页；`/preview` 等价入口），和纸书页风；四季规则末尾挂卡牌工具外链；座位圆点即玩家头像，点进 `/p/:id` | 框架 |
-| `styles/theme.css` | **全站主题 token 层**：`:root` / `[data-theme='paper']`（纸墨）与 `[data-theme='ink']`（墨夜暖金）两套颜色、字体、圆角、阴影变量；所有页面样式都应引用这里的变量，不要再写死 hex | 框架 |
-| `lib/theme.tsx` | 主题读写与切换器：`useTheme()`、`ThemeSwitch`；写 `localStorage['bgx-theme']`，`index.html` 有首帧内联脚本防闪 | 框架 |
+| `styles/theme.css` | **全站主题 token 层**：`:root` / `[data-theme='paper']`（纸墨）、`[data-theme='ink']`（墨夜暖金）、`[data-theme='ji']`（极乐旧案）三套颜色、字体、圆角、阴影变量；所有页面样式都应引用这里的变量，不要再写死 hex | 框架 |
+| `styles/theme-ji.css` | 「极」主题（极乐迪斯科风）的排版层：全部 `html[data-theme='ji']` 作用域，改大厅 hero/棋种目录/房间卡、等待页面板与邀请框、顶栏/按钮/聊天/个人主页；只动排布与颜色，不碰组件逻辑 | 框架 |
+| `lib/theme.tsx` | 主题读写与切换器：`useTheme()`、`ThemeSwitch`（paper→ink→ji 三态循环）；写 `localStorage['bgx-theme']`，`index.html` 有首帧内联脚本防闪 | 框架 |
 | `styles/profile.css` | 个人主页（`/p/:id`）排版层：衬线名字、朱红小标、发丝线、统计栏、账页式历史行 | 框架 |
 | `styles/preview.css` | 新大厅皮肤的主题变量与组件样式；靠 `[data-theme]` 换肤，不与全局 `styles.css` 交叉 | 框架 |
 | `styles/feedback.css` | 玩家反馈弹窗的「和纸」皮肤（`.fx-*` 类名自带作用域，不碰全局 `.btn`/`.dialog`，大厅与对局页共用同一个弹窗） | 框架 |
@@ -83,8 +84,8 @@
 | `games/types.ts` | `GameUiPlugin` / `GameUiMeta` / `GamePanelProps` 前端插件契约 | 框架（契约） |
 | `games/index.ts` | 自动发现 `games/<id>/index.tsx` | 框架 |
 | （四季 UI 已迁出） | 见 `bgx_seasons/src/web/`：`index.tsx`(plugin)、`Panel.tsx`、`ChoiceModal`、`LogPanel`、`ReserveBank`、`ResultScreen`、`ReplayControls`、`Glossary`、`Onboarding`、`art.ts`、`card-copy.ts`、`styles.css`/`table.css`/`tokens.css`、`assets/seasons/` | 季节 |
-| `styles/theme.css` | 主题 token（`paper` / `ink`）与字体栈；新增主题只加一个 `[data-theme='x']` 块 | 框架 |
-| `lib/theme.tsx` | 主题读写、`useTheme`、`ThemeSwitch`（`localStorage['bgx-theme']`，首帧内联脚本在 `index.html`） | 框架 |
+| `styles/theme.css` | 主题 token（`paper` / `ink` / `ji`）与字体栈；新增主题只加一个 `[data-theme='x']` 块，布局大改另起 `theme-x.css` | 框架 |
+| `lib/theme.tsx` | 主题读写、`useTheme`、`ThemeSwitch` 三态循环（`localStorage['bgx-theme']`，首帧内联脚本在 `index.html`） | 框架 |
 | `games/{reversi,plane-bomb}/` | 另外两个游戏的 UI | 框架 |
 
 ## §5 脚本 `scripts/`

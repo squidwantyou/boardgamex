@@ -15,7 +15,7 @@
 ## 2. 线上状态与游戏列表 `[校验 12-08 04:03]`
 
 - `https://thinktwice.top/bgx/`：Apache `bgx.conf`，`/bgx` 静态 + `/bgx/api` + `/bgx/socket.io` 反代。
-- 入口 **`index-CymfLk6B.js`** / CSS **`index-DyMDdzK_.css`**（12-09 13:41 部署，四季班 #110/#131 多选卡分区与选中强化）。上一版 `index-mDnEZqP6.js` / `index-Ces8NO4O.css`（12-09 06:05 框架班 B23 / #142 聊天表情面板）；再上一版 `index-DNwf18Cy.js`（12-09 04:09 四季班 #138/#139/#143，CSS `index-BVYuPB4J.css`）；再上一版 `index-DcEa9bhJ.js`（12-08 23:06 #136 双贤者公共区）；再上一版 `index-ahjT63Ax.js`（12-08 13:31 卡图瘦身）；再上一版 `index-Cgmczf2u.js`（12-08 12:07 框架班 B22：全游戏反馈进度页 / 玩家列表与终局 Elo / 组队不结算）；`index-DWVraO1Y.js`（12-08 06:02 B20/#129 聊天半展开）；`index-BFjn4hMA.js`（12-07 17:41 框架大升级：Elo / 全游戏反馈 / 房主调座位 / 组队接口 / 玩家主页 Elo+历史 / 100 字 bio）；`index-C7VDw0mv.js`（12-07 06:05，B18/#134 等待房本局人数）；`index-qxE6ZlvW.js`（12-07 04:03，#130）；`index-BXI1wxhd.js`（12-06 23:04，#123/#124/#133）；`index-BAGNTf2v.js`（12-06 14:18，perf 重构 `c7f211a`）。
+- 入口 **`index-CqNJNFz6.js`** / CSS **`index-DKygS_tu.css`**（12-09 17:56 部署，框架班 B25「极」主题：第三套配色 + 大厅/等待房重排版）。上一版 `index-CAXkM9JR.js` / `index-Bp3gTSUD.css`（12-09 17:31 B24 大厅四季规则挂卡牌工具外链 + 删旧大厅）；再上一版 `index-CymfLk6B.js` / `index-DyMDdzK_.css`（12-09 13:41 四季班 #110/#131 多选卡分区与选中强化）；再上一版 `index-mDnEZqP6.js` / `index-Ces8NO4O.css`（12-09 06:05 框架班 B23 / #142 聊天表情面板）；再上一版 `index-DNwf18Cy.js`（12-09 04:09 四季班 #138/#139/#143，CSS `index-BVYuPB4J.css`）；再上一版 `index-DcEa9bhJ.js`（12-08 23:06 #136 双贤者公共区）；再上一版 `index-ahjT63Ax.js`（12-08 13:31 卡图瘦身）；再上一版 `index-Cgmczf2u.js`（12-08 12:07 框架班 B22：全游戏反馈进度页 / 玩家列表与终局 Elo / 组队不结算）；`index-DWVraO1Y.js`（12-08 06:02 B20/#129 聊天半展开）；`index-BFjn4hMA.js`（12-07 17:41 框架大升级：Elo / 全游戏反馈 / 房主调座位 / 组队接口 / 玩家主页 Elo+历史 / 100 字 bio）；`index-C7VDw0mv.js`（12-07 06:05，B18/#134 等待房本局人数）；`index-qxE6ZlvW.js`（12-07 04:03，#130）；`index-BXI1wxhd.js`（12-06 23:04，#123/#124/#133）；`index-BAGNTf2v.js`（12-06 14:18，perf 重构 `c7f211a`）。
 
 | id | 名称 | 说明 |
 | --- | --- | --- |
@@ -24,7 +24,7 @@
 | `plane-bomb` | 炸飞机 | |
 | `reversi` | 黑白棋 | |
 
-- 基线：`@bgx/seasons` **1492 tests**（12-09 13:41 班 +2，#110/#131）、`@bgx/server` **130 tests**、线上 `e2e-smoke` 全过（12-08 12:08，入口 `index-Cgmczf2u.js`）。SSR 冒烟 **1938 次全过**（12-09 06:05 框架班实测 均 6.252ms / p95 18.297ms，`SSR_BUDGET_MS=8`；默认 6ms 门槛已过不去，见 §5 T8.9）。
+- 基线：`@bgx/seasons` **1492 tests**（12-09 13:41 班 +2，#110/#131）、`@bgx/server` **130 tests**（12-09 17:52 框架班把 `seasons-protocol.test.ts` 的 `badge-keep` 断言随季节班 6d61a59 删掉后复跑）、线上 `e2e-smoke` 全过（12-08 12:08，入口 `index-Cgmczf2u.js`）。SSR 冒烟 **1938 次全过**（12-09 17:50 框架班实测 均 6.110ms / p95 18.393ms，`SSR_BUDGET_MS=8`；默认 6ms 门槛已过不去，见 §5 T8.9）。
 - **TO_DS §6 回执（`702bb3f` 控制台+公开日志）**：已接收；按外部 workspace 包正常整合，合并提交 `5eff6ed`（12-04 22:30），同日部署 `index-D0FQe0qG.js`（worklog 12-04 22:00 条目）。SSR 6ms 门槛实测未过（5.99–6.4ms），现按 `SSR_BUDGET_MS=8` 回执实数，不改门槛（见 §7）。
 - 2026-12-07 04:00 班未整合 Angel-develop：`702bb3f` 是 main `dfbb026` 的祖先（`merge-base --is-ancestor` 成功），无新交付；`TO_DS.md` 仍为 12-04 版，`bgx_seasons/TO_DS.md` 不存在。
 - 2026-12-07 23:00 四季班：远端 main `5e53cfe` = 本地 HEAD、Angel-develop `702bb3f` 仍是 main 祖先 → 无新交付；inbox 补 #135–#140；修 #137（`engine.ts` 重掷分支调 `markActivated`，1473 tests），23:04 部署，服务端 dist 更新、前端入口未变（`index-BFjn4hMA.js`）。#135 转框架 T8.12。
@@ -81,7 +81,7 @@ curl -s localhost:8787/api/progress | head -c 300
 | T9.12 / #100 | 新模式「天命所归」：跳过轮抽、9 张开局、可弃牌一次；未排期 |
 | 权限 | `export-seasons-feedback.mjs` 以 squid 跑读不到 `/var/lib/bgx/bgx.db`（目录 700），`docs/bgx-feedback.md` 停在 12-04；暂用 `sudo sqlite3` 直读 |
 
-**已完成，别再接手**：T9.20/#110/#131 多选卡按手牌/场上分区 + 卡距 16px + 选中 ✓ 角标（2026-12-09 13:41，`index-CymfLk6B.js`）；T9.18/#138/#139 魔藤/渡鸦标记来源与被锁渡鸦不牺牲、T9.19/#143 储备溢出必弃置（2026-12-09 04:09，`index-DNwf18Cy.js`）；T9.17/#136 双贤者独立公共区（2026-12-08 23:06，`index-DcEa9bhJ.js`）；B22 全游戏反馈进度页 + 对局 Elo 展示 + 组队不结算（2026-12-08 12:07，`index-Cgmczf2u.js`）；B20/#129 聊天默认半展开（2026-12-08 06:02，`index-DWVraO1Y.js`）；T9.16/#140 食肉铁青树摸牌触发斯毕德威（2026-12-08 04:03，入口未变）；2026-12-07 框架大升级（Elo/全游戏反馈/调座位/组队接口/主页/bio，17:41，`index-BFjn4hMA.js`）；T8.11/#134 等待房本局人数（12-07 06:05）；#130（2026-12-07 04:03）；#123/#124/#133（2026-12-06 23:04）；T8.1/#21 局内聊天抽屉；T8.5/#77「官方卡组」→「基础卡组」；T8.7/#104 聊天半展开；T8.8 `seasons-ui-check.mjs` 大小写 import；T9.8/#94 多人局认输（3–4 人行动阶段可退出、其余继续）；T9.11/#99 晶化全选；#103（**离场清激活标记**，推翻 #72 的「离场不重置」；#102 台账仍待确认）。
+**已完成，别再接手**：B25「极」主题第三套配色 + 重排版（2026-12-09 17:56，`index-CqNJNFz6.js`）；B26 宿主 seasons protocol 测试跟随插件 6d61a59（2026-12-09 17:52，130 tests）；B24 大厅规则外链 + 删旧大厅（2026-12-09 17:31，`index-CAXkM9JR.js`）；B23/#142 聊天表情面板（2026-12-09 06:05，`index-mDnEZqP6.js`）；T9.20/#110/#131 多选卡按手牌/场上分区 + 卡距 16px + 选中 ✓ 角标（2026-12-09 13:41，`index-CymfLk6B.js`）；T9.18/#138/#139 魔藤/渡鸦标记来源与被锁渡鸦不牺牲、T9.19/#143 储备溢出必弃置（2026-12-09 04:09，`index-DNwf18Cy.js`）；T9.17/#136 双贤者独立公共区（2026-12-08 23:06，`index-DcEa9bhJ.js`）；B22 全游戏反馈进度页 + 对局 Elo 展示 + 组队不结算（2026-12-08 12:07，`index-Cgmczf2u.js`）；B20/#129 聊天默认半展开（2026-12-08 06:02，`index-DWVraO1Y.js`）；T9.16/#140 食肉铁青树摸牌触发斯毕德威（2026-12-08 04:03，入口未变）；2026-12-07 框架大升级（Elo/全游戏反馈/调座位/组队接口/主页/bio，17:41，`index-BFjn4hMA.js`）；T8.11/#134 等待房本局人数（12-07 06:05）；#130（2026-12-07 04:03）；#123/#124/#133（2026-12-06 23:04）；T8.1/#21 局内聊天抽屉；T8.5/#77「官方卡组」→「基础卡组」；T8.7/#104 聊天半展开；T8.8 `seasons-ui-check.mjs` 大小写 import；T9.8/#94 多人局认输（3–4 人行动阶段可退出、其余继续）；T9.11/#99 晶化全选；#103（**离场清激活标记**，推翻 #72 的「离场不重置」；#102 台账仍待确认）。
 **待确认**：T8.2/#37 的 2 人认输入口已在 `apps/web/src/pages/MatchPage.tsx:704`，多人局由 #94 放开，但台账仍标「未处理」——先确认再关闭。
 **观察**：iOS < 16.4 Safari 白屏已修（`splitLogMessage` 去 lookbehind），待真机复核（台账 A4）。
 
@@ -99,7 +99,7 @@ curl -s localhost:8787/api/progress | head -c 300
 | 12-04 | 搜索卡首轮只留两选项；接入 `024c958`（回放 v2 `stepVersion`，#70/#73，1483 tests）；`/leave` + `abortMatch` 放开 waiting + 离席/旁观；全站 `theme.css`；#21 聊天抽屉；**重构为包 `@bgx/seasons` + `game-kit`**；合并 `702bb3f` 控制台模式 |
 | 12-05 | **拆 submodule/gitlink**，workspace 改 `../bgx_seasons`（15:22）；#99 晶化全选；#101 死房过滤（presence + 5min 宽限）；#112–#118 卡上元素可支付；23:07 部署 `index-C6Z8Q8fC.js` |
 | 12-06 | #94 多人认输（1460 tests，04:06）；14:18 审查+热点重构 `c7f211a` 部署 `index-BAGNTf2v.js`（广播 9.8×、gzip）；23:04 #123/#124/#133 → `index-BXI1wxhd.js` |
-| 12-09 | 13:41 四季 #110/#131 多选卡弹窗按手牌/场上分区 + 卡距 16px + 选中 ✓ 角标（1492 tests）→ `index-CymfLk6B.js`；06:05 框架 B23/#142 聊天表情面板 → `index-mDnEZqP6.js` |
+| 12-09 | 17:56 框架 B25「极」主题（用户 m00587，极乐迪斯科风：暗青绿/锈橙/骨白 token + 大厅 hero 重排、棋种目录、房间 dossier 卡、扫描线，三主题循环）→ `index-CqNJNFz6.js` / `index-DKygS_tu.css`；17:31 B24 大厅四季规则挂卡牌工具外链 + 删旧大厅 → `index-CAXkM9JR.js`；13:41 四季 #110/#131 多选卡弹窗按手牌/场上分区 + 卡距 16px + 选中 ✓ 角标（1492 tests）→ `index-CymfLk6B.js`；06:05 框架 B23/#142 聊天表情面板 → `index-mDnEZqP6.js` |
 | 12-08 | 23:06 #136 双贤者各自独立公共区（`otusPools` 按来源卡分组 + 前端移到卡上方，1486 tests）→ `index-DcEa9bhJ.js`；12:07 **框架 B22**（用户四点）：`/progress/` 自动覆盖每个已注册游戏（无台账也出卡片 + 新反馈）、等待页/对局显示当前游戏 Elo、终局 `MatchView.ratingChanges`、组队局不结算 Elo → `index-Cgmczf2u.js`（126 tests） |
 | 12-07 | 04:03 #130 他人摸牌时手牌区抖动（`myDrawChoice` 门控 + 渲染回归测试，1469 tests）→ `index-qxE6ZlvW.js`；06:05 框架 B18/#134 等待房本局人数（`expected_players` + host 端点 + 开局门槛，110 tests）→ `index-C7VDw0mv.js`；17:41 **框架大升级**：Elo（每游戏 1500/K40/两两结算，`ratings.ts` + 两张表 + 启动补算）、每个游戏自动反馈入口、房主调座位（`PUT seats`）、组队接口（`teamSizes`/`TeamInfo`/`SetupContext`）、主页 Elo+每局 delta、100 字 bio → `index-BFjn4hMA.js`（122 tests）；23:04 四季 #137 魔骰重掷按齿轮激活给阿尔戈斯之心封存土元素（`engine.ts` 调 `markActivated`，1473 tests） |
 
@@ -133,6 +133,6 @@ curl -s localhost:8787/api/progress | head -c 300
 - submodule / 镜像快照 / 指针前滚 / `boardgamex/bgx_seasons` / `sync-seasons-mirror.sh` / `bgx_seasons/TO_DS.md`（拆 submodule 后已不存在）。
 - 「main 与 Angel-develop 分叉」：内容一致，缺的只是 git 血缘（用 `-s ours` 补记）。
 - 旧 50 卡 oracle（`oracle-seasons*.mjs`）基线：已停用。
-- 入口 `index-Cg8J6Uu8.js`、`index-C6Z8Q8fC.js`、`index-BAGNTf2v.js`、`index-BXI1wxhd.js`、`index-qxE6ZlvW.js`、`index-C7VDw0mv.js`、`index-BFjn4hMA.js`、`index-DWVraO1Y.js`、`index-Cgmczf2u.js`、`index-ahjT63Ax.js`、`index-DcEa9bhJ.js`、`index-mDnEZqP6.js`、`index-DNwf18Cy.js`：历史版本，当前 `index-CymfLk6B.js`。
+- 入口 `index-Cg8J6Uu8.js`、`index-C6Z8Q8fC.js`、`index-BAGNTf2v.js`、`index-BXI1wxhd.js`、`index-qxE6ZlvW.js`、`index-C7VDw0mv.js`、`index-BFjn4hMA.js`、`index-DWVraO1Y.js`、`index-Cgmczf2u.js`、`index-ahjT63Ax.js`、`index-DcEa9bhJ.js`、`index-mDnEZqP6.js`、`index-DNwf18Cy.js`：历史版本，当前 `index-CqNJNFz6.js`。
 - 四季「只有 2 人局能认输」、卡池标签「官方卡组」：均已改（#94 / #77）。
 - 「SSR 6ms 不过 = 代码回归」：已证伪。
