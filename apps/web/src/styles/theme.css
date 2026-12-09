@@ -87,6 +87,44 @@
   --shadow: none;
 }
 
+/* 「极」：灰域、旧案卷宗与锈色霓虹（2026-12-09）。
+   底色压到近黑的青绿，纸与灯都退成记忆里的颜色；点睛是锈橙与旧金。
+   排布上的差异在 styles/theme-ji.css，这里只给 token。 */
+:root[data-theme='ji'] {
+  color-scheme: dark;
+
+  --bg: #0e1416;
+  --bg-soft: #121a1c;
+  --panel: #162024;
+  --panel-2: #1c282c;
+  --border: #34443f;
+  --border-soft: #26322f;
+
+  --text: #ece4d1;
+  --muted: #98a196;
+  --ink-soft: #c9c1ae;
+
+  --accent: #c9713f;
+  --accent-strong: #a8542b;
+  --accent-dim: var(--accent-strong);
+  --accent-ink: #150f0b;
+  --accent-glow: rgba(201, 113, 63, 0.24);
+  --danger: #b6503c;
+  --amber: #d8b05e;
+  --ok: #7f9e86;
+
+  --band: #22343a;
+  --gold: #d3ad6b;
+  --scrim: rgba(5, 9, 10, 0.7);
+  --tint-rgb: 236 228 209;
+  --glow-1: rgba(201, 113, 63, 0.1);
+  --glow-2: rgba(52, 96, 98, 0.12);
+
+  --radius: 0px;
+  --radius-sm: 0px;
+  --shadow: none;
+}
+
 /* 字体：两种主题共用同一套排版语言 */
 :root {
   --serif: 'Noto Serif CJK SC', 'Songti SC', 'SimSun', Georgia, serif;

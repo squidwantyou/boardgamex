@@ -11,9 +11,9 @@
       (function () {
         try {
           var saved = localStorage.getItem('bgx-theme');
-          var theme = saved === 'ink' || saved === 'paper' ? saved : 'paper';
+          var theme = saved === 'ink' || saved === 'ji' || saved === 'paper' ? saved : 'paper';
           document.documentElement.dataset.theme = theme;
-          var color = theme === 'ink' ? '#12100d' : '#e9e5dd';
+          var color = theme === 'ink' ? '#12100d' : theme === 'ji' ? '#0f1517' : '#e9e5dd';
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', color);
         } catch (error) {

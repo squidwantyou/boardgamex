@@ -8,7 +8,7 @@
   (function () {
     try {
       var t = localStorage.getItem('bgx-theme');
-      document.documentElement.dataset.theme = t === 'ink' ? 'ink' : 'paper';
+      document.documentElement.dataset.theme = t === 'ink' ? 'ink' : t === 'ji' ? 'ji' : 'paper';
     } catch (e) {}
   })();
 </script>
@@ -53,6 +53,25 @@
   --rejected: #c08a9c;
   --moved: #8fb0c6;
   --other: #9c9184;
+}
+:root[data-theme='ji'] {
+  color-scheme: dark;
+  --desk: #0e1416;
+  --paper: #162024;
+  --panel: #1c282c;
+  --ink: #ece4d1;
+  --ink-soft: #c9c1ae;
+  --muted: #98a196;
+  --line: #34443f;
+  --line-strong: #46564f;
+  --accent: #c9713f;
+  --band: #22343a;
+  --done: #7f9e86;
+  --partial: #d8b05e;
+  --todo: #98a196;
+  --rejected: #b98a9a;
+  --moved: #8fb0c6;
+  --other: #98a196;
 }
 :root {
   --serif: 'Songti SC', 'SimSun', 'Noto Serif CJK SC', 'Noto Serif SC', Georgia, serif;

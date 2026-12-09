@@ -1,0 +1,735 @@
+/*
+ * 「极」主题层（2026-12-09）
+ *
+ * 灵感来自《极乐迪斯科》的界面语法：灰域、旧案卷宗、锈色霓虹、页边注。
+ * 配色在 styles/theme.css 的 :root[data-theme='ji']；这里只改「排布与质感」。
+ * 所有规则都挂在 html[data-theme='ji'] 下，纸/墨两套完全不受影响。
+ *
+ * 原则：
+ *   1. 不动组件结构，只用 grid / order / 伪元素重排。
+ *   2. 不引外部字体和图片，全部用系统衬线 + CSS 渐变。
+ *   3. 小字号仍用无衬线，衬线只给标题、编号与对白。
+ */
+
+/* ---------- 底色与全局质感 ---------- */
+html[data-theme='ji'] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(1100px 640px at 82% -8%, rgb(201 113 63 / 0.13), transparent 62%),
+    radial-gradient(860px 560px at -6% 28%, rgb(52 96 98 / 0.2), transparent 66%),
+    radial-gradient(700px 420px at 55% 108%, rgb(120 62 44 / 0.12), transparent 70%);
+  background-attachment: fixed;
+  color: var(--text);
+}
+html[data-theme='ji'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgb(var(--tint-rgb) / 0.022) 0 1px,
+    transparent 1px 3px
+  );
+  mix-blend-mode: screen;
+}
+html[data-theme='ji'] ::selection {
+  background: color-mix(in oklab, var(--accent) 34%, transparent);
+  color: var(--text);
+}
+
+/* ---------- 大厅顶栏与外壳 ---------- */
+html[data-theme='ji'] .pv {
+  background: transparent;
+}
+html[data-theme='ji'] .pv-frame {
+  max-width: 1440px;
+  background: color-mix(in oklab, var(--panel) 96%, transparent);
+  border: 1px solid color-mix(in oklab, var(--border) 80%, var(--text));
+  box-shadow:
+    12px 14px 0 rgb(0 0 0 / 0.34),
+    0 1px 0 rgb(var(--tint-rgb) / 0.08) inset;
+}
+html[data-theme='ji'] .pv-frame::after {
+  left: 6px;
+  right: -7px;
+  bottom: -7px;
+  height: 6px;
+  border: 1px solid var(--border);
+  border-top: 0;
+  background: var(--bg-soft);
+  box-shadow: none;
+}
+html[data-theme='ji'] .pv-page {
+  padding: 0 clamp(22px, 4.4vw, 68px);
+}
+
+html[data-theme='ji'] .pv-band {
+  height: 12px;
+  border-bottom: 1px solid color-mix(in oklab, var(--accent) 65%, var(--border));
+  background-color: var(--band);
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--accent) 62%, transparent) 0 2px,
+      transparent 2px 10px
+    ),
+    linear-gradient(90deg, rgb(0 0 0 / 0.35), transparent 40%, rgb(0 0 0 / 0.2));
+  background-size: auto, auto;
+}
+
+html[data-theme='ji'] .pv-top {
+  height: 92px;
+  border-bottom: 1px solid var(--border);
+}
+html[data-theme='ji'] .pv-seal {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--accent);
+  transform: rotate(-3deg);
+  color: var(--accent);
+  font-family: var(--serif);
+  font-style: italic;
+}
+html[data-theme='ji'] .pv-brand-name {
+  font-family: var(--serif);
+  font-size: 27px;
+  letter-spacing: 0.05em;
+}
+html[data-theme='ji'] .pv-brand-sub {
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  color: var(--accent);
+  font-family: var(--serif);
+  font-style: italic;
+  letter-spacing: 0.16em;
+}
+html[data-theme='ji'] .pv-nav {
+  gap: 26px;
+}
+html[data-theme='ji'] .pv-nav a,
+html[data-theme='ji'] .pv-nav .pv-me {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+html[data-theme='ji'] .pv .pv-theme {
+  width: 30px;
+  height: 30px;
+  border-color: var(--border);
+  color: var(--accent);
+  font-size: 13px;
+  font-style: italic;
+}
+
+/* ---------- Hero：插画挪到左边，文字压到右缘 ---------- */
+html[data-theme='ji'] .pv-hero {
+  position: relative;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 84px);
+  padding: 58px 0 54px;
+  border-bottom: 2px solid var(--accent);
+  overflow: hidden;
+}
+html[data-theme='ji'] .pv-hero::before {
+  content: '極';
+  position: absolute;
+  top: -46px;
+  right: -14px;
+  z-index: 0;
+  font-family: var(--serif);
+  font-size: clamp(180px, 24vw, 330px);
+  line-height: 1;
+  color: color-mix(in oklab, var(--text) 5%, transparent);
+  pointer-events: none;
+  user-select: none;
+}
+html[data-theme='ji'] .pv-hero > * {
+  position: relative;
+  z-index: 1;
+}
+html[data-theme='ji'] .pv-art {
+  order: -1;
+  min-height: 380px;
+  border: 1px solid var(--border);
+  transform: rotate(-1.4deg);
+  background-color: var(--band);
+  background-image:
+    linear-gradient(160deg, rgb(201 113 63 / 0.22), transparent 46%),
+    repeating-linear-gradient(
+      0deg,
+      rgb(0 0 0 / 0.22) 0 1px,
+      transparent 1px 5px
+    ),
+    radial-gradient(130% 90% at 100% 0%, rgb(211 173 107 / 0.2), transparent 58%);
+  box-shadow:
+    10px 12px 0 rgb(0 0 0 / 0.35),
+    -1px -1px 0 color-mix(in oklab, var(--text) 30%, transparent) inset;
+}
+html[data-theme='ji'] .pv-art::before,
+html[data-theme='ji'] .pv-art::after {
+  width: 30px;
+  height: 30px;
+  border-color: color-mix(in oklab, var(--gold) 65%, transparent);
+}
+html[data-theme='ji'] .pv-art-vertical {
+  font-size: clamp(30px, 3.4vw, 42px);
+  letter-spacing: 0.3em;
+  color: var(--text);
+}
+html[data-theme='ji'] .pv-art-latin {
+  color: color-mix(in oklab, var(--text) 62%, transparent);
+  letter-spacing: 0.4em;
+}
+html[data-theme='ji'] .pv-art-caption {
+  color: color-mix(in oklab, var(--text) 74%, transparent);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+}
+
+html[data-theme='ji'] .pv-hero-copy::before {
+  height: 2px;
+  margin-bottom: 26px;
+  background: linear-gradient(90deg, var(--accent) 0 88px, var(--border) 88px);
+}
+html[data-theme='ji'] .pv-label {
+  color: var(--accent);
+  font-size: 10px;
+  letter-spacing: 0.34em;
+}
+html[data-theme='ji'] .pv-hero-copy .pv-label {
+  margin-bottom: 22px;
+}
+html[data-theme='ji'] .pv-h1 {
+  font-size: clamp(52px, 6.6vw, 100px);
+  line-height: 0.94;
+  letter-spacing: 0;
+  color: var(--text);
+  text-wrap: balance;
+}
+html[data-theme='ji'] .pv-h1 span:first-child {
+  color: color-mix(in oklab, var(--text) 92%, var(--accent));
+}
+html[data-theme='ji'] .pv-h1 span:last-child {
+  color: var(--accent);
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+html[data-theme='ji'] .pv-actions {
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 40px;
+}
+html[data-theme='ji'] .pv .pv-btn {
+  padding: 15px 26px;
+  letter-spacing: 0.2em;
+  font-size: 11px;
+}
+html[data-theme='ji'] .pv .pv-btn-primary {
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 0.4);
+}
+html[data-theme='ji'] .pv .pv-btn-primary:hover {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.4);
+}
+html[data-theme='ji'] .pv .pv-btn-ghost {
+  border-bottom-color: var(--border);
+  color: var(--ink-soft);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+}
+html[data-theme='ji'] .pv .pv-btn-ghost:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+html[data-theme='ji'] .pv-code {
+  max-width: 430px;
+  border-bottom: 1px solid var(--border);
+}
+html[data-theme='ji'] .pv-code input {
+  font-size: 18px;
+  font-style: italic;
+  letter-spacing: 0.1em;
+}
+html[data-theme='ji'] .pv-code input::placeholder {
+  font-style: normal;
+  letter-spacing: 0.14em;
+}
+html[data-theme='ji'] .pv-code button {
+  letter-spacing: 0.2em;
+}
+
+/* ---------- 棋种：从四宫格改成卷宗目录 ---------- */
+html[data-theme='ji'] .pv-games-block {
+  padding: 40px 0 14px;
+}
+html[data-theme='ji'] .pv-games-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+html[data-theme='ji'] .pv-games-head h2 {
+  margin: 0;
+  font-size: clamp(26px, 2.6vw, 38px);
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+html[data-theme='ji'] .pv-games-panel {
+  display: block;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+}
+html[data-theme='ji'] .pv-game {
+  padding: 0;
+  border-left: 0;
+  border-top: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  transition: background-color 0.2s ease, padding 0.2s ease;
+}
+html[data-theme='ji'] .pv-game:first-child {
+  border-top: 0;
+}
+html[data-theme='ji'] .pv-game button {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 18px;
+  padding: 16px 10px 16px 4px;
+}
+html[data-theme='ji'] .pv-game:hover {
+  background: color-mix(in oklab, var(--panel-2) 70%, transparent);
+  padding-left: 8px;
+}
+html[data-theme='ji'] .pv-game-idx {
+  margin: 0;
+  font-size: 26px;
+  font-style: italic;
+  letter-spacing: 0;
+  color: color-mix(in oklab, var(--muted) 80%, var(--accent));
+}
+html[data-theme='ji'] .pv-game-name {
+  font-size: clamp(20px, 1.8vw, 26px);
+  line-height: 1.2;
+}
+html[data-theme='ji'] .pv-game-note {
+  margin: 0;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+html[data-theme='ji'] .pv-game.is-active {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--accent) 16%, transparent),
+    transparent 62%
+  );
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+html[data-theme='ji'] .pv-game.is-active .pv-game-idx,
+html[data-theme='ji'] .pv-game.is-active .pv-game-note {
+  color: var(--accent);
+}
+
+/* ---------- 规则与设置：卷宗内页 ---------- */
+html[data-theme='ji'] .pv-fold {
+  margin-top: 0;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+html[data-theme='ji'] .pv-fold summary {
+  padding: 18px 2px 18px 14px;
+  border-left: 3px solid var(--accent);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--ink-soft);
+}
+html[data-theme='ji'] .pv-fold summary::after {
+  content: '▸';
+  color: var(--accent);
+}
+html[data-theme='ji'] .pv-fold[open] summary::after {
+  content: '▾';
+}
+html[data-theme='ji'] .pv-fold-body {
+  grid-template-columns: minmax(0, 1.15fr) minmax(250px, 0.85fr);
+  gap: clamp(28px, 4vw, 64px);
+  padding: 18px 2px 38px 16px;
+}
+html[data-theme='ji'] .pv-rules {
+  gap: 10px;
+  counter-reset: rule;
+}
+html[data-theme='ji'] .pv-rules li {
+  padding-left: 30px;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--ink-soft);
+  counter-increment: rule;
+}
+html[data-theme='ji'] .pv-rules li::before {
+  content: counter(rule, decimal-leading-zero);
+  top: 0.12em;
+  left: 0;
+  width: auto;
+  height: auto;
+  background: none;
+  color: var(--accent);
+  font-family: var(--serif);
+  font-size: 11px;
+  font-style: italic;
+  letter-spacing: 0.08em;
+}
+html[data-theme='ji'] .pv-rules-ext a {
+  border-bottom-color: color-mix(in oklab, var(--accent) 50%, transparent);
+}
+html[data-theme='ji'] .pv-option-label {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  color: var(--accent);
+}
+html[data-theme='ji'] .pv-option select {
+  font-size: 16px;
+  font-style: italic;
+}
+html[data-theme='ji'] .pv-check {
+  font-size: 14.5px;
+}
+
+/* ---------- 房间：列表改双列档案卡 ---------- */
+html[data-theme='ji'] .pv-rooms {
+  padding: 54px 0 22px;
+}
+html[data-theme='ji'] .pv-rooms-head {
+  border-bottom: 2px solid var(--accent);
+  padding-bottom: 14px;
+}
+html[data-theme='ji'] .pv-rooms-title {
+  font-size: clamp(28px, 3vw, 42px);
+  font-style: italic;
+}
+html[data-theme='ji'] .pv-rooms-title small {
+  font-size: 10px;
+  letter-spacing: 0.26em;
+}
+html[data-theme='ji'] .pv-refresh {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+}
+html[data-theme='ji'] .pv-room-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  padding-top: 22px;
+}
+html[data-theme='ji'] .pv-room-list > li {
+  display: flex;
+}
+html[data-theme='ji'] .pv-room-list > li > .pv-room {
+  flex: 1;
+}
+html[data-theme='ji'] .pv-room {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'state age'
+    'name name'
+    'seats actions';
+  align-items: center;
+  gap: 10px 16px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--accent);
+  background: color-mix(in oklab, var(--panel-2) 55%, transparent);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+html[data-theme='ji'] .pv-room:hover {
+  transform: translateY(-2px);
+  background: var(--panel-2);
+}
+html[data-theme='ji'] .pv-room-state {
+  grid-area: state;
+  font-size: 9.5px;
+  letter-spacing: 0.26em;
+}
+html[data-theme='ji'] .pv-room-name {
+  grid-area: name;
+  font-size: clamp(20px, 1.9vw, 26px);
+  line-height: 1.2;
+}
+html[data-theme='ji'] .pv-room-name small {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+}
+html[data-theme='ji'] .pv-seats {
+  grid-area: seats;
+}
+html[data-theme='ji'] .pv-room-age {
+  grid-area: age;
+  justify-self: end;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+}
+html[data-theme='ji'] .pv-room-actions {
+  grid-area: actions;
+  justify-self: end;
+}
+html[data-theme='ji'] .pv-room-go {
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+}
+html[data-theme='ji'] .pv-room-list > li:only-child {
+  grid-column: 1 / -1;
+  max-width: 560px;
+}
+
+html[data-theme='ji'] .pv-empty {
+  font-style: italic;
+}
+html[data-theme='ji'] .pv-contact,
+html[data-theme='ji'] .pv-foot {
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+html[data-theme='ji'] .pv-contact-link {
+  color: var(--accent);
+}
+
+/* ---------- 大厅以外的页面：顶栏、按钮、面板 ---------- */
+html[data-theme='ji'] .site-header {
+  background: color-mix(in oklab, var(--bg) 82%, transparent);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(8px);
+}
+html[data-theme='ji'] .site-header-inner {
+  max-width: 1240px;
+}
+html[data-theme='ji'] .brand-mark {
+  color: var(--accent);
+}
+html[data-theme='ji'] .brand-name {
+  font-family: var(--serif);
+  font-size: 22px;
+  letter-spacing: 0.1em;
+}
+html[data-theme='ji'] .brand-sub {
+  border-left: 1px solid var(--border);
+  padding-left: 12px;
+  color: var(--accent);
+  font-family: var(--serif);
+  font-style: italic;
+}
+html[data-theme='ji'] .user-chip {
+  border: 1px solid var(--border);
+  background: transparent;
+}
+html[data-theme='ji'] .btn {
+  border-radius: 0;
+  letter-spacing: 0.14em;
+}
+html[data-theme='ji'] .btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 3px 3px 0 rgb(0 0 0 / 0.35);
+}
+html[data-theme='ji'] .btn-primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+html[data-theme='ji'] .btn-ghost,
+html[data-theme='ji'] .btn-outline {
+  border-color: var(--border);
+}
+html[data-theme='ji'] .btn-ghost:hover:not(:disabled),
+html[data-theme='ji'] .btn-outline:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+html[data-theme='ji'] .input,
+html[data-theme='ji'] select {
+  border-radius: 0;
+  border-color: var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+}
+html[data-theme='ji'] .page {
+  background: transparent;
+}
+
+/* 等待中的对局页 */
+html[data-theme='ji'] .panel {
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: color-mix(in oklab, var(--panel) 96%, transparent);
+  box-shadow: 6px 6px 0 rgb(0 0 0 / 0.3);
+}
+html[data-theme='ji'] .panel-head {
+  border-bottom: 1px solid var(--border);
+}
+html[data-theme='ji'] .panel-head h2,
+html[data-theme='ji'] .game-headline,
+html[data-theme='ji'] .room-title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-style: italic;
+  letter-spacing: 0.02em;
+}
+html[data-theme='ji'] .eyebrow {
+  color: var(--accent);
+  letter-spacing: 0.3em;
+}
+html[data-theme='ji'] .invite-box {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  background: color-mix(in oklab, var(--panel-2) 70%, transparent);
+  box-shadow: none;
+}
+html[data-theme='ji'] .invite-code {
+  font-family: var(--serif);
+  font-size: clamp(26px, 4vw, 44px);
+  letter-spacing: 0.16em;
+  color: var(--accent);
+}
+html[data-theme='ji'] .invite-label {
+  letter-spacing: 0.26em;
+  color: var(--muted);
+}
+html[data-theme='ji'] .match-topbar {
+  border-bottom: 1px solid var(--border);
+}
+html[data-theme='ji'] .room-code {
+  font-family: var(--serif);
+  font-style: italic;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+html[data-theme='ji'] .player-row {
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+}
+html[data-theme='ji'] .player-row.active-seat {
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
+}
+
+/* ---------- 聊天：对白与卷宗 ---------- */
+html[data-theme='ji'] .chat-bubble {
+  border-radius: 0;
+  border: 1px solid color-mix(in oklab, var(--border) 70%, transparent);
+  border-left: 2px solid var(--border);
+  background: color-mix(in oklab, var(--panel-2) 84%, transparent);
+}
+html[data-theme='ji'] .chat-row.mine .chat-bubble {
+  border-left-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 10%, var(--panel-2));
+}
+html[data-theme='ji'] .chat-name {
+  font-family: var(--serif);
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+html[data-theme='ji'] .chat-meta {
+  letter-spacing: 0.1em;
+}
+html[data-theme='ji'] .chat-drawer {
+  border-left: 1px solid var(--border);
+  background: color-mix(in oklab, var(--panel) 97%, transparent);
+  box-shadow: -24px 0 0 rgb(0 0 0 / 0.28);
+}
+html[data-theme='ji'] .chat-drawer .panel-head h2 {
+  font-style: italic;
+}
+html[data-theme='ji'] .chat-drawer .chat-input {
+  border-top: 1px solid var(--border);
+}
+html[data-theme='ji'] .chat-drawer .chat-input .input {
+  background: var(--bg-soft);
+  border-radius: 0;
+}
+
+/* ---------- 个人主页 ---------- */
+html[data-theme='ji'] .profile-name {
+  font-family: var(--serif);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+html[data-theme='ji'] .profile-identity {
+  border-bottom: 2px solid var(--accent);
+}
+html[data-theme='ji'] .profile-stat b {
+  font-family: var(--serif);
+  font-weight: 400;
+}
+html[data-theme='ji'] .profile-stats {
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+/* ---------- 窄屏：收回双列与旋转 ---------- */
+@media (max-width: 980px) {
+  html[data-theme='ji'] .pv-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+    padding: 40px 0 44px;
+  }
+  html[data-theme='ji'] .pv-art {
+    order: 0;
+    min-height: 260px;
+    transform: none;
+  }
+  html[data-theme='ji'] .pv-hero::before {
+    top: -20px;
+    font-size: 210px;
+  }
+  html[data-theme='ji'] .pv-room-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-theme='ji'] .pv-room-list > li:only-child {
+    max-width: none;
+  }
+}
+
+@media (max-width: 720px) {
+  html[data-theme='ji'] .pv-top {
+    height: auto;
+    padding: 16px 0;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  html[data-theme='ji'] .pv-nav {
+    gap: 16px;
+  }
+  html[data-theme='ji'] .pv-game button {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 14px 2px;
+  }
+  html[data-theme='ji'] .pv-game-idx {
+    font-size: 20px;
+  }
+  html[data-theme='ji'] .pv-fold-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  html[data-theme='ji'] .pv-frame {
+    box-shadow: 7px 9px 0 rgb(0 0 0 / 0.32);
+  }
+  html[data-theme='ji'] .pv-hero::before {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme='ji'] .pv-room,
+  html[data-theme='ji'] .pv-game {
+    transition: none;
+  }
+}

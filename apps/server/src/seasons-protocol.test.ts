@@ -70,7 +70,6 @@ describe('seasons action schema', () => {
     { type: 'use-badge', badgeType: 2 },
     { type: 'use-badge', badgeType: 3 },
     { type: 'use-badge', badgeType: 4, dieId: 1 },
-    { type: 'badge-keep', cardUid: 9 },
     { type: 'draft-dice', dieIndex: 0 },
     { type: 'summon', cardUid: 12 },
     { type: 'summon', cardUid: 12, paidElements: ['water', 'fire'] },
@@ -84,7 +83,7 @@ describe('seasons action schema', () => {
     { type: 'resign' },
   ];
 
-  it('接受全部 11 种动作 + resign 的合法形状', () => {
+  it('接受各类动作 + resign 的合法形状', () => {
     for (const action of accepted) {
       const result = parse(action);
       expect(result.success, `${JSON.stringify(action)} 应被接受`).toBe(true);

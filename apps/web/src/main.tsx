@@ -8,6 +8,7 @@ import './styles/waiting-paper.css';
 import './styles/profile.css';
 import './styles/chat-drawer.css';
 import './styles/chat-compose.css';
+import './styles/theme-ji.css';
 
 const basename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
 
