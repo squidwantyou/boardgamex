@@ -216,3 +216,10 @@
 - 21:38 · 部署 2（board 背景进房间区，21:38:07，`index-BW2YqDyH.js` / `index-CVBOOTp3.css`）；线上探针 ji `h1` 115.2px、body `rgb(18,13,8)`、meta `#0f1517`，paper/ink 仍与改前逐项一致（h1 69.12、hero 列 533.172/472.828、margin 0、art relative/order 0、games grid、rooms none、padding 72px），`errors: []`。
 - 21:41–21:44 · 文件夹标签从画框上沿挪进画框（top 0，避免被视口切）；≤980 隐藏；paper/city 两张生图取不回来，删掉 CSS 里对 `paper.jpg`/`city.jpg` 的引用（其余纹理与印章仍在）；21:42:39 中间版 `index-BzIz9FgV.js` / `index-DCbElC3X.css`，**最终部署 21:44:32 `index-4sCYYA17.js` / `index-C4V1JBQO.css`**；线上桌面/手机截图 `/tmp/ji-shots/v4-prod-{desktop,mobile}-lobby.png`（滚动触发 `.pv-reveal` 后整页），`errors: []`。
 - 21:42 · 文档：FILE-MAP 的 theme-ji 行改「约 1588 行 + 案卷夹/文件头/ID 卡/证据墙」；计划 §0 顶部与 B25 段写 v4；TO_GPT §2 入口、§5 已完成、里程碑、历史入口改 `index-BzIz9FgV.js`。
+### 2026-12-09 23:00–23:12 四季班：反馈 #147（触屏看骰子六面）
+- 23:00 · 开工核查：`bgx_seasons` main = `9712dfd` = origin/main；Origin `Angel-develop` 尖端 `702bb3f` 已是 main 祖先 → 无新交付，本轮不整合。`bgx_seasons/TO_DS.md` 不存在（只有宿主根 2026-12-04 版）→ 记「同文/无回传」。
+- 23:01 · inbox 清空：`feedback` 表 seasons 121 条 / max #147，台账原到 #143 → 新增 #145（公开房过早从大厅消失，属大厅列表，转框架班 T8.13）、#146（轮抽显示正在被挑选张数，idea，记 T9.23 未排期）、#147（无法查看骰子另外五个面，本轮修复）。台账统计改 121 条（完成 41 / 已修复 65 / 部分 6 / 未处理 7 / 待确认 2）。
+- 23:01–23:05 · 修 #147：弹窗 `DiceReference` 本已存在，只有右键入口 → `Panel.tsx` 骰池每颗骰包 `.ss-die-slot` 并加右上角「六」徽标按钮（stopPropagation，点骰选骰不变），`table.css` 三档响应式；弹窗骰面 34→44px、当前面高亮 + 左侧竖条、标题「第 N 颗」、可滚动；新增 `dice-faces.test.tsx` 2 例，顺手修 `choice-modal-zones.test.tsx` 的 `view()` 第三参（typecheck TS2554）。
+- 23:05 · 验证：`@bgx/seasons` typecheck / **1494 tests** / build，`@bgx/web build`，`SSR_BUDGET_MS=8` 冒烟 1938 次均 6.141ms / p95 18.298ms（默认 6ms 仍属 T8.9）。`seasons-ui-check.mjs` 的右键骰面断言通过、重生成 `dice-faces-1440.png`；其后 line 549 旧断言超时（「被诅咒的奥尼斯之魂」），与本次无关。
+- 23:08 · 部署 `deploy-local.sh` → 23:08:05 完成，healthz ok，入口 `index-MYXA5cuO.js` / `index-zBxG0Y8B.css`。线上 `@bgx/web shots` → `apps/web/shots/202612092308/`（peak 556MB，desktop/mobile × 4 场景 errors 空），桌面 1280 / 手机 390 三颗骰均见「六」徽标。
+- 23:12 · 文档：台账 #145–#147、§9 T9.22/T9.23/T8.13、§0 当前任务、§12 日志、本 worklog、TO_GPT。未改框架代码，宿主仅文档。
