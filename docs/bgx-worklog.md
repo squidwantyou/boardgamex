@@ -205,3 +205,4 @@
 - 19:57 · 重排：`theme.css` ji token 换暖 umber/琥珀（`#150f0a` / `#21170e` / `#c39a52` / `#43331f`，teal 只作冷对照）；`theme-ji.css` 全部锈橙 `201,113,63`→琥珀 `195,154,82`、青灰面板换暖；hero 背景「油画封面 + 左侧 scrim + 暖色罩层」，宝丽来改 3:4 竖版用照片，房间区右上加 12% 印章水印（≤980 隐藏），面板加琥珀内发光。
 - 19:58 · 验证：game-kit/seasons build、server **18 文件 130 tests**、web build **`index-rwkMUgBw.js` / `index-4VJhWbPf.css`**、SSR **1938 次 / 均 6.092ms / p95 18.091ms**（`SSR_BUDGET_MS=8`）；部署 19:58:47 healthz `{"ok":true}`。
 - 20:00 · 线上：ji 桌面/手机截图（`/tmp/ji-shots/v4-prod-{desktop,mobile}-lobby.png`、`v4-prod-desktop-waiting.png`），ji `h1` 104.96px 衬线、body `rgb(18,13,8)`、meta `#0f1517`、`errors: []`；paper/ink 探针仍与 v2 完全一致（h1 69.12px、hero 列 533.172/472.828、hero margin 0、art relative/order 0/no transform、games grid、rooms areas none、page padding 72px），截图 `v4-prod-paper-lobby.png`。
+- 20:02 · 汇报：QQ 私聊主人（message_id 1988088735）说明 v3 生图与部署、paper/ink 未变。
