@@ -165,3 +165,4 @@
 - 13:45 · 收工私聊已送达（`127.0.0.1:5700` NapCat 在线，message_id 1616568764）：修 #110/#131、部署 `index-CymfLk6B.js`、进度页两条已修复（done 124 / todo 6）、inbox 0；遗留 #80 待确认、#100 未排期、#102 待裁定。
 - 14:05 · 写《四季物语神经网络 AI 设计方案（v0.1 讨论稿）》：`bgx_seasons/docs/games/seasons-ai-nn-design.md`，未动代码。方案 = view-only 候选打分策略 + 价值网络（base 约 25 万参数）+ BC 热启动 + 自对弈 PPO；复用 `bgx-seasons-ai` 候选生成/A2、人类 15,383 动作与 BGA 107k 轮抽。登记 T9.21，待主人裁定训练环境、2p/4p、轮抽可见性等 9 项后开工。
 - 14:16 · 按主人 m00757/m00758 裁定改《四季神经网络 AI 方案》v0.2：目标改为 2p 对 Genome v3 ≥80%（它不再当对手/教师，只做验收基线）；双方水晶/唤能/剩余特权/时间进显式特征（全局 48→64 维），对手已抽牌用 `DraftTracker` 按传牌推导入模（首抽不可推、不改协议）；参数表重算 257,167；新增 BGA→BGX 三层转换（轮抽 107k 直接转，全动作 100 局 pilot 带 kill criteria）与外部 actor–learner 训练框架。未动代码，T9.21 仍待 §13.2 五项确认后进 M0。
+- 15:50 · 四季 NN 第 3 步架构深化：写 `bgx_seasons/docs/games/seasons-ai-nn-architecture.md`（实体注意力 224,852 参数、规则注入四层、候选 v2 缺口），并在 v0.2 方案 §7、`seasons-migration.md` T9.21/§12 加入口。未动代码、未部署；结论是候选生成器（P1 最小应答）是当前上限，M0 先修。
