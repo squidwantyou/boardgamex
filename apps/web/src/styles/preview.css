@@ -536,6 +536,14 @@ body.pv-body {
   height: 1px;
   background: var(--pv-line-strong);
 }
+.pv-rules-ext a {
+  color: var(--pv-accent);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in oklab, var(--pv-accent) 45%, transparent);
+}
+.pv-rules-ext a:hover {
+  border-bottom-color: var(--pv-accent);
+}
 .pv-options {
   display: grid;
   gap: 18px;

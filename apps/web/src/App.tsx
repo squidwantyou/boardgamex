@@ -1,6 +1,5 @@
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { Header } from './components/Header';
-import { Lobby } from './pages/Lobby';
 import { Preview } from './pages/Preview';
 import { MatchPage } from './pages/MatchPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -23,14 +22,12 @@ function NotFound() {
 export function App() {
   const location = useLocation();
   // 新版大厅（/）与 /preview 共用一套独立皮肤：不套框架的 Header 与页脚。
-  // 旧大厅留在 /classic，出问题可以一秒钟退回去。
   const bare = location.pathname.startsWith('/preview') || location.pathname === '/';
   return (
     <div className={bare ? 'app app-bare' : 'app'}>
       {!bare && <Header />}
       <Routes>
         <Route path="/" element={<Preview />} />
-        <Route path="/classic" element={<Lobby />} />
         <Route path="/m/:matchId" element={<MatchPage />} />
         <Route path="/p/:userId" element={<ProfilePage />} />
         <Route path="/preview" element={<Preview />} />

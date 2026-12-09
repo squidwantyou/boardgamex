@@ -36,7 +36,7 @@
 - 2026-12-09 13:41 四季班：**已读根 `TO_DS.md`（仍 12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传）**；`ls-remote` main `c2291b0` = 本地 HEAD、Angel-develop `702bb3f`（控制台交付，按 12-07/12-08 结论已整合）→ **无新交付、未整合**；inbox 118 条 id 全在台账 → 0 新增。修 #110/#131（T9.20）：`ChoiceModal` 卡牌选择按「手牌 / 场上 / 其他」分区并带标题张数（`arus_mimicry` 保留旧措辞、`orderOnly` 排序不分区），`gap` 7→16px、选中卡加实心 ✓ 角标。1492 tests、seasons build、web build、SSR 1938 次 6.096ms（默认 6ms 未过，T8.9 未变）；13:41 部署，healthz OK，进度页 totals done 124/todo 6。
 - 2026-12-09 06:05 框架班 B23 / #142：**已读根 `TO_DS.md`（仍 12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传）**；`ls-remote` main `c2291b0` = 本地 HEAD、Angel-develop `702bb3f`（浅克隆下 merge-base 不可用，按 12-09 04:00 班的控制台 5 文件 diff 结论认定已整合）→ **无新交付、未整合**。inbox 新增 1 条 id **142**（主人自写，`secret_priority=1`，只作优先级不落文档），已补 `docs/bgx-feedback-triage.md` 并修完。聊天输入框加表情/颜文字面板（`apps/web/src/components/Chat.tsx` + 新增 `apps/web/src/styles/chat-compose.css`）：40 表情 + 20 颜文字、按光标插入、Esc/外点关闭、满屏抽屉内右对齐防裁切。game-kit/seasons build、server 130 tests、web build、SSR 1938 次、Playwright 四场景 `errors: []`；部署 `index-mDnEZqP6.js` / `index-Ces8NO4O.css`，healthz OK。台账 #142 已改「已修复」。
 - 主机腾讯云 `152.136.253.223`，Ubuntu 24.04，3.7GB/4 核 + swap 2G；同机还跑 QQ bot、MariaDB、Apache、两条 DSH。`bgx.service` 设 `MemoryHigh=512M / MemoryMax=1G / MemorySwapMax=256M`；DB 每天 04:30 备份到 `/var/backups/bgx/`，留 14 天。
-- 页面：`/`（和纸新大厅，`/classic` 回退）、`/preview`、`/m/:id`、`/p/:id`、`/progress/`（读 `/api/progress`：两份台账 + 最近 7 天 inbox；`noindex`、不读库）。
+- 页面：`/`（和纸大厅）、`/preview`（等价入口）、`/m/:id`、`/p/:id`、`/progress/`（读 `/api/progress`：两份台账 + 最近 7 天 inbox；`noindex`、不读库）。
 
 ## 3. 常用命令
 

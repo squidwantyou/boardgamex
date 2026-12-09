@@ -12,7 +12,7 @@ const POLL_MS = 3000;
 
 /**
  * 大厅的全部状态与动作，与具体布局无关。
- * 这样同一个大厅可以换皮（src/pages/Lobby.tsx 的旧版与 src/pages/Preview.tsx 的新版共用同一份逻辑）。
+ * 大厅页面（src/pages/Preview.tsx）只负责展示，这里集中数据与动作。
  */
 export function useLobby() {
   const navigate = useNavigate();

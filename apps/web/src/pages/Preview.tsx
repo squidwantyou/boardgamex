@@ -157,9 +157,6 @@ export function Preview() {
                   {me.name}
                 </Link>
               )}
-              <Link to="/classic" className="pv-nav-keep">
-                旧版大厅
-              </Link>
               <ThemeSwitch className="pv-theme" />
             </nav>
           </header>
@@ -269,6 +266,15 @@ export function Preview() {
                 {(selectedUi?.meta.rules ?? []).map((rule) => (
                   <li key={rule}>{rule}</li>
                 ))}
+                {selectedGame === 'seasons' && (
+                  <li className="pv-rules-ext">
+                    想先看牌面：
+                    <a href="https://thinktwice.top/seasons-card-maker/" target="_blank" rel="noreferrer">
+                      四季物语卡牌工具 ↗
+                    </a>
+                    ，可查全部卡牌的中文卡面与说明。
+                  </li>
+                )}
               </ul>
               {options.length > 0 && (
                 <div className="pv-options">

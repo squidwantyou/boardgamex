@@ -168,3 +168,12 @@
 - 15:50 · 四季 NN 第 3 步架构深化：写 `bgx_seasons/docs/games/seasons-ai-nn-architecture.md`（实体注意力 224,852 参数、规则注入四层、候选 v2 缺口），并在 v0.2 方案 §7、`seasons-migration.md` T9.21/§12 加入口。未动代码、未部署；结论是候选生成器（P1 最小应答）是当前上限，M0 先修。
 - 15:56 · 写四季动作/条件/时机清单 `bgx_seasons/docs/games/seasons-ai-action-catalog.md`（11 个真实动作、11 种 choice、六个条件层、候选策略与已知坑），提交 bgx_seasons `5d3b73d`；用途是强候选生成器 v2 的规格，待主人确认后开工。
 - 16:26 · 四季候选生成器 v2 + 协议死动作清理 · 按主人裁定删 `steadfast`/`badge-keep`（protocol/engine/Panel），新增 `bgx-seasons-ai/src/policy/candidates-v2.ts` 覆盖 11 动作+11 choice；生产库 5 局 989 决策离线覆盖 986/989=99.70%，5 局自对弈 926 动作 0 非法；seasons 1492 tests、AI 105 tests、web build 通过。提交 bgx_seasons 6d61a59、bgx-seasons-ai 9166722，engine.lock 已刷新；未部署。
+
+### 2026-12-09 17:30 大厅规则外链 + 删除旧大厅（用户临时要求）
+
+- 17:29 · 需求：主人要求大厅页四季物语规则里加 `https://thinktwice.top/seasons-card-maker/`，随后说「旧大厅删了吧，不用了，只留新的」。
+- 17:30 · 链接：`Preview.tsx` 的 `.pv-rules` 末尾仅对 `seasons` 渲染 `.pv-rules-ext`：「想先看牌面：四季物语卡牌工具 ↗，可查全部卡牌的中文卡面与说明。」（新标签打开）；`preview.css` 朱红下划线。没有改四季插件包的 rules 字符串（`bgx_seasons/src/**` 属四季班）。
+- 17:30 · 删旧大厅：`Lobby.tsx` 删除，`App.tsx` 去掉 `/classic` 路由与 import，`Preview.tsx` 去掉「旧版大厅」入口，`useLobby.ts` 注释同步；`styles.css` 清掉旧大厅专属的 hero/rooms/game-picker 三段（约 330 行），保留对局页提示面板仍在用的 `.rule-list` 与对局页头部 `.room-code`。
+- 17:31:51 · 部署：`deploy-local.sh` 完成、healthz `{"ok":true}`；入口 **`index-CAXkM9JR.js`** / CSS **`index-Bp3gTSUD.css`**（旧 `index-mDnEZqP6.js` / `index-Ces8NO4O.css`）。
+- 17:32 · 验证：`@bgx/web` build、SSR **1938 次 / 均 6.589ms / p95 18.504ms**（`SSR_BUDGET_MS=8`）；线上 Playwright 桌面/手机规则展开后链接 href=`https://thinktwice.top/seasons-card-maker/`、`target=_blank`、`errors: []`；切到骰戏 `.pv-rules-ext` 计数 0；`/classic` 走 404「走错地方了」。截图 `/tmp/lobby-link-shots/rules-desktop.png`、`rules-mobile.png`（临时，未入库）。
+- 17:33 · 文档：`FILE-MAP` 删 `pages/Lobby.tsx` 行、更新 `Preview.tsx`/`useLobby.ts` 描述；`TO_GPT.md` §2 页面列表去掉 `/classic`；计划 §0 顶部 + §1 新增 B24、B11 的「待删」改「已删」。
