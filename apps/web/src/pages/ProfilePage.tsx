@@ -13,6 +13,7 @@ const RESULT_LABEL: Record<ProfileResult, string> = {
   solo: '单人',
   playing: '进行中',
   waiting: '等待中',
+  aborted: '中止',
 };
 
 const STATUS_LABEL: Record<ProfileMatch['status'], string> = {
@@ -22,6 +23,7 @@ const STATUS_LABEL: Record<ProfileMatch['status'], string> = {
 };
 
 function statusLabel(match: ProfileMatch): string {
+  if (match.aborted) return '已中止';
   if (match.solo && match.status === 'waiting') return '等待开始';
   return STATUS_LABEL[match.status];
 }
@@ -29,7 +31,56 @@ function statusLabel(match: ProfileMatch): string {
 function profileDescription(profile: PlayerProfile | null): string {
   if (!profile) return 'BGX 玩家主页：查看玩家资料和历史对局。';
   const solo = profile.stats.solo > 0 ? `，${profile.stats.solo} 次单人挑战` : '';
-  return `${profile.user.name} 的 BGX 主页：共 ${profile.stats.total} 局，${profile.stats.wins} 胜 ${profile.stats.losses} 负 ${profile.stats.draws} 和${solo}。`;
+  const aborted = profile.stats.aborted > 0 ? `，${profile.stats.aborted} 局中止` : '';
+  return `${profile.user.name} 的 BGX 主页：共 ${profile.stats.total} 局，${profile.stats.wins} 胜 ${profile.stats.losses} 负 ${profile.stats.draws} 和${solo}${aborted}。`;
+}
+
+interface HistoryGroup {
+  gameId: string;
+  gameName: string;
+  matches: ProfileMatch[];
+  /** 等待 / 进行中的局 */
+  ongoing: ProfileMatch[];
+  /** 正常结束（含单人挑战） */
+  normal: ProfileMatch[];
+  /** 中止 / 解散等非正常结束 */
+  aborted: ProfileMatch[];
+  wins: number;
+  losses: number;
+  draws: number;
+}
+
+/**
+ * 历史按游戏分组，组内再分「未结束 / 正常结束 / 非正常结束」。
+ * 输入已按最近活动倒序，Map 保序让最近玩过的游戏排在前面。
+ */
+function groupHistory(matches: ProfileMatch[]): HistoryGroup[] {
+  const groups = new Map<string, HistoryGroup>();
+  for (const match of matches) {
+    let group = groups.get(match.gameId);
+    if (!group) {
+      group = {
+        gameId: match.gameId,
+        gameName: match.gameName,
+        matches: [],
+        ongoing: [],
+        normal: [],
+        aborted: [],
+        wins: 0,
+        losses: 0,
+        draws: 0,
+      };
+      groups.set(match.gameId, group);
+    }
+    group.matches.push(match);
+    if (match.status !== 'finished') group.ongoing.push(match);
+    else if (match.aborted) group.aborted.push(match);
+    else group.normal.push(match);
+    if (match.result === 'win') group.wins += 1;
+    else if (match.result === 'loss') group.losses += 1;
+    else if (match.result === 'draw') group.draws += 1;
+  }
+  return Array.from(groups.values());
 }
 
 function HistoryRow({ match }: { match: ProfileMatch }) {
@@ -241,6 +292,7 @@ export function ProfilePage() {
 
   const isMe = me?.id === profile.user.id;
   const stats = profile.stats;
+  const groups = groupHistory(profile.matches);
 
   return (
     <div className="page profile-page">
@@ -310,6 +362,12 @@ export function ProfilePage() {
             <strong>{stats.draws}</strong>
             <span>和</span>
           </div>
+          {stats.aborted > 0 && (
+            <div className="profile-stat stat-aborted">
+              <strong>{stats.aborted}</strong>
+              <span>中止</span>
+            </div>
+          )}
           {stats.solo > 0 && (
             <div className="profile-stat stat-solo">
               <strong>{stats.solo}</strong>
@@ -347,7 +405,7 @@ export function ProfilePage() {
         <div className="panel-head">
           <h2>历史对局</h2>
           <span className="muted small">
-            {profile.matches.length} 局
+            {profile.matches.length} 局 · {groups.length} 个游戏
             {stats.active > 0 ? ` · ${stats.active} 局进行中` : ''}
           </span>
         </div>
@@ -362,9 +420,54 @@ export function ProfilePage() {
             )}
           </div>
         ) : (
-          <ul className="history-list">
-            {profile.matches.map((match) => (
-              <HistoryRow key={match.matchId} match={match} />
+          <ul className="history-list history-groups">
+            {groups.map((group) => (
+              <li key={group.gameId} className="history-group">
+                <div className="history-group-head">
+                  <h3>{group.gameName}</h3>
+                  <span className="muted small">
+                    {group.matches.length} 局 · {group.wins} 胜 {group.losses} 负 {group.draws} 和
+                    {group.aborted.length > 0
+                      ? ` · ${group.aborted.length} 局非正常结束`
+                      : ''}
+                  </span>
+                </div>
+
+                {group.ongoing.length > 0 && (
+                  <>
+                    {group.ongoing.length < group.matches.length && (
+                      <p className="history-subhead">未结束（等待 / 进行中）</p>
+                    )}
+                    <ul className="history-list history-rows">
+                      {group.ongoing.map((match) => (
+                        <HistoryRow key={match.matchId} match={match} />
+                      ))}
+                    </ul>
+                  </>
+                )}
+
+                {group.normal.length > 0 && (
+                  <>
+                    {group.aborted.length > 0 && <p className="history-subhead">正常结束</p>}
+                    <ul className="history-list history-rows">
+                      {group.normal.map((match) => (
+                        <HistoryRow key={match.matchId} match={match} />
+                      ))}
+                    </ul>
+                  </>
+                )}
+
+                {group.aborted.length > 0 && (
+                  <>
+                    <p className="history-subhead">非正常结束（中止 / 解散）</p>
+                    <ul className="history-list history-rows">
+                      {group.aborted.map((match) => (
+                        <HistoryRow key={match.matchId} match={match} />
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </li>
             ))}
           </ul>
         )}

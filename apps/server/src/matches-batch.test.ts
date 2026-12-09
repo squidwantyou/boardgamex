@@ -8,6 +8,7 @@ vi.mock('./config.js', async (original) => {
 
 import { createUser, db } from './db.js';
 import {
+  abortMatch,
   applyAction,
   backfillWinners,
   buildView,
@@ -88,5 +89,35 @@ describe('批量视图与主页查询', () => {
     expect(getMatchRow(match.id)!.winner_seat).toBe(1);
     // 已补齐后再次执行不会重复写。
     expect(backfillWinners()).toBe(0);
+  });
+
+  it('中止对局在主页标记 aborted，不算胜/负/和（反馈 #132）', () => {
+    const host = createUser('房主');
+    const guest = createUser('客人');
+    const match = createMatch('reversi', host, 'public', {});
+    joinMatch(match.id, guest);
+    startMatch(match.id, host);
+
+    abortMatch(match.id, host);
+
+    for (const user of [host, guest]) {
+      const profile = getPlayerProfile(user.id, user.id);
+      const item = profile.matches.find((entry) => entry.matchId === match.id)!;
+      expect(item.status).toBe('finished');
+      expect(item.aborted).toBe(true);
+      expect(item.result).toBe('aborted');
+      // 中止局没有赢家，不能回退解析棋盘猜一个。
+      expect(item.winner).toBeNull();
+      expect(item.ratingDelta).toBeNull();
+      expect(profile.stats).toMatchObject({
+        total: 1,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        solo: 0,
+        aborted: 1,
+        active: 0,
+      });
+    }
   });
 });

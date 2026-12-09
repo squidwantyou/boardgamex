@@ -259,7 +259,8 @@ export interface MeResponse {
 /* 玩家主页                                                             */
 /* ------------------------------------------------------------------ */
 
-export type ProfileResult = 'win' | 'loss' | 'draw' | 'solo' | 'playing' | 'waiting';
+/** aborted = 中止对局 / 解散房间等非正常结束，不计入胜负平。 */
+export type ProfileResult = 'win' | 'loss' | 'draw' | 'solo' | 'playing' | 'waiting' | 'aborted';
 
 export interface ProfileMatch {
   matchId: string;
@@ -267,6 +268,8 @@ export interface ProfileMatch {
   gameName: string;
   status: MatchStatus;
   visibility: Visibility;
+  /** 中止对局 / 解散房间等非正常结束；只有 finished 局可能为 true */
+  aborted: boolean;
   /** 单人挑战；不参与胜负统计 */
   solo: boolean;
   /** 该玩家在这局里的座位 */
@@ -309,6 +312,8 @@ export interface PlayerProfile {
     draws: number;
     /** 已完成的单人挑战数；不计入胜负平 */
     solo: number;
+    /** 中止 / 解散等非正常结束的对局数；不计入胜负平 */
+    aborted: number;
     /** 正在进行中的对局数 */
     active: number;
   };

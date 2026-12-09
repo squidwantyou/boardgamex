@@ -17,6 +17,7 @@ interface ProfileMatchRow {
   game_id: string;
   status: 'waiting' | 'active' | 'finished';
   visibility: Visibility;
+  aborted: number;
   state: string;
   winner_seat: number | null;
   winner_known: number;
@@ -46,6 +47,8 @@ function gameNameOf(gameId: string): string {
  */
 function winnerOf(row: ProfileMatchRow): number | null {
   if (row.status !== 'finished') return null;
+  // 中止 / 解散局没有赢家：状态里可能还留着进行中的棋盘，不能拿 engine.winner 猜。
+  if (row.aborted) return null;
   // 新局在结束时已把 winner 落到列上；平局同样标记 known（seat=NULL），
   // 只有本次迁移前的老数据/中止局才回退解析 state。
   if (row.winner_known) return row.winner_seat === null ? null : Number(row.winner_seat);
@@ -112,7 +115,7 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
 
   const rows = db
     .prepare(
-      `SELECT m.id, m.game_id, m.status, m.visibility,
+      `SELECT m.id, m.game_id, m.status, m.visibility, m.aborted,
               CASE WHEN m.winner_known = 0 AND m.status = 'finished' THEN m.state ELSE '' END AS state,
               m.winner_seat, m.winner_known, m.seq,
               m.created_at, m.started_at, m.ended_at, s.seat AS my_seat
@@ -152,6 +155,8 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
     let result: ProfileResult;
     if (row.status === 'waiting') result = 'waiting';
     else if (row.status === 'active') result = 'playing';
+    // 中止优先于单人/胜负：中途退出或解散的房间不该被展示成「赢/输/和」。
+    else if (row.aborted) result = 'aborted';
     else if (solo) result = 'solo';
     else if (winner === null) result = 'draw';
     else result = winner === row.my_seat ? 'win' : 'loss';
@@ -164,6 +169,7 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
       gameName: gameNameOf(row.game_id),
       status: row.status,
       visibility: row.visibility,
+      aborted: Boolean(row.aborted),
       solo,
       mySeat: Number(row.my_seat),
       result,
@@ -180,12 +186,13 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
     });
   }
 
-  const stats = { total: matches.length, wins: 0, losses: 0, draws: 0, solo: 0, active: 0 };
+  const stats = { total: matches.length, wins: 0, losses: 0, draws: 0, solo: 0, aborted: 0, active: 0 };
   for (const match of matches) {
     if (match.result === 'win') stats.wins += 1;
     else if (match.result === 'loss') stats.losses += 1;
     else if (match.result === 'draw') stats.draws += 1;
     else if (match.result === 'solo') stats.solo += 1;
+    else if (match.result === 'aborted') stats.aborted += 1;
     else if (match.result === 'playing') stats.active += 1;
   }
 
