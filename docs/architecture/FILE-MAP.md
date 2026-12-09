@@ -69,7 +69,7 @@
 | `pages/lobby/useLobby.ts` | 大厅的数据与动作（games/matches 轮询、建房、房间号加入、选中棋种、toast）；`Preview.tsx` 只负责展示 | 框架 |
 | `pages/Preview.tsx` | 大厅（`/`，2026-12-03 起即主页；`/preview` 等价入口），和纸书页风；四季规则末尾挂卡牌工具外链；座位圆点即玩家头像，点进 `/p/:id` | 框架 |
 | `styles/theme.css` | **全站主题 token 层**：`:root` / `[data-theme='paper']`（纸墨）、`[data-theme='ink']`（墨夜暖金）、`[data-theme='ji']`（极乐旧案）三套颜色、字体、圆角、阴影变量；所有页面样式都应引用这里的变量，不要再写死 hex | 框架 |
-| `styles/theme-ji.css` | 「极」主题（极乐迪斯科风）的排版层（约 1100 行）：全部 `html[data-theme='ji']` 作用域。大厅 hero 为生成油画封面 + 左侧 scrim + 胶带宝丽来（生成照片）+ 镂空 CASE FILES，房间区印章水印；棋种圈号目录、房间证据卡；另改等待页面板/邀请框、顶栏/按钮/聊天/个人主页。只动排布与颜色，不碰组件逻辑 | 框架 |
+| `styles/theme-ji.css` | 「极」主题（极乐迪斯科风）的排版层（约 1588 行）：全部 `html[data-theme='ji']` 作用域。大厅 hero 为生成油画封面 + 左侧 scrim + 案卷夹标签/FILE 001 文件头/竖排「極」/侦探 ID 卡 + 胶带宝丽来，镂空 CASE FILES；棋种改旋转纸卡目录；房间区为证据板背景 + 胶带/红线/EVIDENCE 章的卡片；等待房为纸纹面板与黄铜邀请框；另改顶栏/按钮/聊天/个人主页。只动排布与颜色，不碰组件逻辑 | 框架 |
 | `lib/theme.tsx` | 主题读写与切换器：`useTheme()`、`ThemeSwitch`（paper→ink→ji 三态循环）；写 `localStorage['bgx-theme']`，`index.html` 有首帧内联脚本防闪 | 框架 |
 | `styles/profile.css` | 个人主页（`/p/:id`）排版层：衬线名字、朱红小标、发丝线、统计栏、账页式历史行 | 框架 |
 | `styles/preview.css` | 新大厅皮肤的主题变量与组件样式；靠 `[data-theme]` 换肤，不与全局 `styles.css` 交叉 | 框架 |

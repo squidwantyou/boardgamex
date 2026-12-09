@@ -57,6 +57,25 @@ html[data-theme='ji'] .pv-frame::after {
   mix-blend-mode: overlay;
 }
 
+/* 文件夹标签：贴在画框上沿 */
+html[data-theme='ji'] .pv-frame::before {
+  content: 'CASE 001 — 灰域档案';
+  position: absolute;
+  top: 0;
+  left: clamp(22px, 4.4vw, 60px);
+  z-index: 6;
+  padding: 6px 28px 6px 14px;
+  background: linear-gradient(180deg, #cbb489 0%, #b59a6a 100%);
+  color: #2b2013;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.28em;
+  white-space: nowrap;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
 /* 左侧页边批注 */
 html[data-theme='ji'] .pv-page {
   --ji-pad: clamp(22px, 4.4vw, 68px);
@@ -159,7 +178,7 @@ html[data-theme='ji'] .pv-hero {
   position: relative;
   display: block;
   margin: 0 calc(-1 * var(--ji-pad));
-  min-height: clamp(520px, 50vw, 700px);
+  min-height: clamp(560px, 54vw, 760px);
   padding: clamp(48px, 5.2vw, 78px) clamp(26px, 5vw, 76px) clamp(46px, 4.8vw, 70px);
   overflow: hidden;
   border-bottom: 1px solid rgba(236, 228, 209, 0.14);
@@ -185,8 +204,8 @@ html[data-theme='ji'] .pv-hero::before {
   z-index: 1;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgba(6, 12, 14, 0.94) 0%, rgba(6, 12, 14, 0.88) 30%, rgba(6, 12, 14, 0.5) 56%, rgba(6, 12, 14, 0.06) 84%, rgba(6, 12, 14, 0.3) 100%),
-    linear-gradient(180deg, rgba(6, 12, 14, 0.36), transparent 28%, transparent 66%, rgba(6, 12, 14, 0.6)),
+    linear-gradient(90deg, rgba(10, 7, 4, 0.95) 0%, rgba(10, 7, 4, 0.9) 30%, rgba(10, 7, 4, 0.52) 56%, rgba(10, 7, 4, 0.06) 84%, rgba(10, 7, 4, 0.34) 100%),
+    linear-gradient(180deg, rgba(10, 7, 4, 0.38), transparent 28%, transparent 66%, rgba(10, 7, 4, 0.62)),
     radial-gradient(120% 100% at 50% 42%, transparent 46%, rgba(0, 0, 0, 0.5) 100%);
 }
 
@@ -214,7 +233,7 @@ html[data-theme='ji'] .pv-label::before {
 html[data-theme='ji'] .pv-h1 {
   margin: 20px 0 28px;
   font-family: var(--serif);
-  font-size: clamp(66px, 8.2vw, 124px);
+  font-size: clamp(74px, 9vw, 144px);
   font-weight: 600;
   line-height: 0.88;
   letter-spacing: -0.02em;
@@ -1104,6 +1123,9 @@ html[data-theme='ji'] .profile-history-row {
       7px 8px 0 rgba(0, 0, 0, 0.3),
       0 24px 50px -30px rgba(0, 0, 0, 0.9);
   }
+  html[data-theme='ji'] .pv-frame::before {
+    display: none;
+  }
   html[data-theme='ji'] .pv-band {
     height: 11px;
     background-size: 18px 100%, 100% 100%, 100% 100%;
@@ -1120,4 +1142,438 @@ html[data-theme='ji'] .profile-history-row {
   html[data-theme='ji'] .pv-room:hover {
     transform: none;
   }
+}
+
+/* ============================================================
+   v4（2026-12-09 21:xx）：案卷拼贴加强版
+   更大的字、更重的纸、更多实物：证件照、印章、证据卡、线绳。
+   全部 html[data-theme='ji'] 作用域，paper/ink 不受影响。
+   ============================================================ */
+
+/* 这些装饰只在「极」出现，纸/墨里必须完全隐藏 */
+.pv-file-meta,
+.pv-hero-glyph,
+.pv-suspect {
+  display: none;
+}
+
+/* 文件头：三条档案号 */
+html[data-theme='ji'] .pv-file-meta {
+  display: flex;
+  position: absolute;
+  top: 14px;
+  left: clamp(26px, 5vw, 76px);
+  right: clamp(26px, 5vw, 76px);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  letter-spacing: 0.34em;
+  color: rgba(234, 223, 198, 0.34);
+  pointer-events: none;
+}
+html[data-theme='ji'] .pv-file-meta span + span::before {
+  content: '/';
+  margin-right: 22px;
+  color: rgba(195, 154, 82, 0.45);
+}
+
+/* 右侧巨大竖排「極」，只有描边 */
+html[data-theme='ji'] .pv-hero-glyph {
+  display: block;
+  position: absolute;
+  top: 14%;
+  right: clamp(4px, 1.6vw, 24px);
+  z-index: 1;
+  writing-mode: vertical-rl;
+  font-family: var(--serif);
+  font-size: clamp(120px, 16vw, 232px);
+  line-height: 0.8;
+  letter-spacing: 0.08em;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(234, 223, 198, 0.16);
+  text-shadow: 6px 8px 0 rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 红线：从标题区一路拉到证件照 */
+html[data-theme='ji'] .pv-hero-thread {
+  position: absolute;
+  left: 33%;
+  top: 56%;
+  z-index: 2;
+  width: clamp(120px, 15vw, 230px);
+  height: 1px;
+  background: rgba(168, 74, 52, 0.42);
+  transform: rotate(-3.6deg);
+  transform-origin: left center;
+  pointer-events: none;
+}
+html[data-theme='ji'] .pv-hero-thread::before,
+html[data-theme='ji'] .pv-hero-thread::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8a3a22;
+  box-shadow: 0 0 0 2px rgba(138, 58, 34, 0.25);
+}
+html[data-theme='ji'] .pv-hero-thread::before {
+  left: -3px;
+}
+html[data-theme='ji'] .pv-hero-thread::after {
+  right: -3px;
+}
+
+/* 棋种区左边的竖排密级 */
+html[data-theme='ji'] .pv-games-block::after {
+  content: 'CONFIDENTIAL — DO NOT DUPLICATE — OPEN CASES 001–004';
+  position: absolute;
+  left: -14px;
+  top: 120px;
+  z-index: 0;
+  writing-mode: vertical-rl;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.42em;
+  color: rgba(234, 223, 198, 0.2);
+  pointer-events: none;
+}
+
+/* 钉在封面上的证件照 */
+html[data-theme='ji'] .pv-suspect {
+  display: block;
+  position: absolute;
+  left: 45%;
+  bottom: 40px;
+  z-index: 3;
+  width: clamp(140px, 12vw, 190px);
+  margin: 0;
+  padding: 8px 8px 0;
+  border: 1px solid rgba(40, 28, 16, 0.4);
+  background: #e8dcc0;
+  box-shadow: 10px 12px 0 rgba(0, 0, 0, 0.4);
+  transform: rotate(3.2deg);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+html[data-theme='ji'] .pv-suspect:hover {
+  transform: rotate(1deg) translateY(-3px);
+  box-shadow: 12px 15px 0 rgba(0, 0, 0, 0.44);
+}
+html[data-theme='ji'] .pv-suspect-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  filter: sepia(0.18) contrast(1.04) saturate(0.92) brightness(0.94);
+}
+html[data-theme='ji'] .pv-suspect-cap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 3px 9px;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  letter-spacing: 0.12em;
+  color: #35271a;
+}
+html[data-theme='ji'] .pv-suspect-cap span:last-child {
+  color: #86351f;
+  font-size: 8px;
+}
+html[data-theme='ji'] .pv-suspect::before,
+html[data-theme='ji'] .pv-suspect::after {
+  content: '';
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  background: rgba(30, 21, 13, 0.78);
+  pointer-events: none;
+}
+html[data-theme='ji'] .pv-suspect::before {
+  top: 4px;
+  left: 4px;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+html[data-theme='ji'] .pv-suspect::after {
+  right: 4px;
+  bottom: 4px;
+  clip-path: polygon(100% 100%, 100% 0, 0 100%);
+}
+html[data-theme='ji'] .pv-suspect-tape {
+  position: absolute;
+  top: -12px;
+  left: 22%;
+  width: 62px;
+  height: 18px;
+  background: rgba(232, 220, 194, 0.55);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  transform: rotate(-7deg);
+}
+
+/* 棋种区：整面案板，每行一张索引卡 */
+html[data-theme='ji'] .pv-rooms {
+  background-image:
+    linear-gradient(180deg, #120c07 0%, rgba(18, 12, 7, 0) 18%, rgba(18, 12, 7, 0) 88%, #120c07 100%),
+    linear-gradient(180deg, rgba(18, 12, 7, 0.9), rgba(18, 12, 7, 0.95)),
+    url('/bgx/ji/board.jpg');
+  background-size: auto, cover;
+  background-position: center, center 40%;
+}
+html[data-theme='ji'] .pv-games-panel {
+  padding: 10px 0 2px;
+  border-bottom: 0;
+}
+html[data-theme='ji'] .pv-game {
+  margin-top: 7px;
+  border: 1px solid rgba(234, 223, 198, 0.1);
+  background-image:
+    linear-gradient(90deg, rgba(25, 17, 10, 0.88), rgba(25, 17, 10, 0.93) 60%, rgba(25, 17, 10, 0.9));
+  background-size: auto;
+  box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.24);
+  transform: rotate(-0.12deg);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+html[data-theme='ji'] .pv-game:nth-child(even) {
+  transform: rotate(0.14deg);
+}
+html[data-theme='ji'] .pv-game:hover {
+  transform: rotate(0deg) translateY(-2px);
+  box-shadow: 6px 8px 0 rgba(0, 0, 0, 0.3);
+}
+html[data-theme='ji'] .pv-game + .pv-game {
+  border-top: 1px solid rgba(234, 223, 198, 0.1);
+}
+html[data-theme='ji'] .pv-game button {
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  padding: 14px 16px 13px;
+}
+html[data-theme='ji'] .pv-game-idx {
+  width: 44px;
+  height: 44px;
+  border-style: dashed;
+  font-size: 12px;
+}
+html[data-theme='ji'] .pv-game.is-active {
+  border-color: rgba(195, 154, 82, 0.5);
+  background-image:
+    linear-gradient(90deg, rgba(74, 52, 24, 0.88), rgba(38, 26, 14, 0.94) 64%, rgba(30, 20, 12, 0.95));
+}
+html[data-theme='ji'] .pv-game.is-active::after {
+  content: 'ON FILE';
+  position: absolute;
+  right: 14px;
+  top: 8px;
+  font-family: var(--mono);
+  font-size: 6.5px;
+  letter-spacing: 0.3em;
+  color: rgba(195, 154, 82, 0.55);
+  transform: rotate(-4deg);
+}
+html[data-theme='ji'] .pv-game {
+  position: relative;
+}
+
+/* 规则：打字纸内页 + 红色页边线 */
+html[data-theme='ji'] .pv-fold {
+  margin-top: 30px;
+  border-top: 0;
+  border-bottom: 0;
+  background-image:
+    linear-gradient(180deg, rgba(28, 19, 11, 0.9), rgba(24, 16, 9, 0.95));
+  background-size: auto;
+  box-shadow: 6px 7px 0 rgba(0, 0, 0, 0.22);
+}
+html[data-theme='ji'] .pv-fold summary {
+  border-top: 1px solid rgba(234, 223, 198, 0.16);
+  border-bottom: 1px solid rgba(234, 223, 198, 0.16);
+  padding: 16px 4px 16px 20px;
+}
+html[data-theme='ji'] .pv-fold-body {
+  position: relative;
+  padding: 20px 22px 36px 34px;
+  background-image:
+    repeating-linear-gradient(180deg, transparent 0 27px, rgba(234, 223, 198, 0.055) 27px 28px);
+}
+html[data-theme='ji'] .pv-fold-body::before {
+  content: '';
+  position: absolute;
+  left: 20px;
+  top: 18px;
+  bottom: 26px;
+  width: 1px;
+  background: rgba(168, 74, 52, 0.4);
+  pointer-events: none;
+}
+html[data-theme='ji'] .pv-fold-body::after {
+  content: 'ARCHIVED / 归档';
+  position: absolute;
+  right: 26px;
+  bottom: 12px;
+  padding: 3px 7px;
+  border: 1px solid rgba(168, 74, 52, 0.35);
+  color: rgba(168, 74, 52, 0.5);
+  font-family: var(--mono);
+  font-size: 6.5px;
+  letter-spacing: 0.24em;
+  transform: rotate(2deg);
+  pointer-events: none;
+}
+
+/* 房间：贴在墙上的照片卡 + 红线 */
+html[data-theme='ji'] .pv-room-list {
+  position: relative;
+}
+html[data-theme='ji'] .pv-room-list::before,
+html[data-theme='ji'] .pv-room-list::after {
+  content: '';
+  position: absolute;
+  left: -1%;
+  right: -1%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(168, 74, 52, 0.42) 12%, rgba(168, 74, 52, 0.42) 88%, transparent);
+  pointer-events: none;
+}
+html[data-theme='ji'] .pv-room-list::before {
+  top: 34%;
+  transform: rotate(-1.6deg);
+}
+html[data-theme='ji'] .pv-room-list::after {
+  top: 76%;
+  transform: rotate(1.2deg);
+}
+html[data-theme='ji'] .pv-room {
+  background-image:
+    linear-gradient(168deg, rgba(24, 16, 9, 0.86) 0%, rgba(24, 16, 9, 0.92) 58%, rgba(24, 16, 9, 0.96) 100%);
+  background-size: auto;
+  border-color: rgba(234, 223, 198, 0.18);
+  box-shadow: 8px 10px 0 rgba(0, 0, 0, 0.32);
+}
+html[data-theme='ji'] .pv-room::before {
+  background: rgba(232, 220, 194, 0.5);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+}
+html[data-theme='ji'] .pv-room::after {
+  content: 'EVIDENCE';
+  right: 18px;
+  bottom: 54px;
+  border-color: rgba(195, 154, 82, 0.32);
+  color: rgba(195, 154, 82, 0.42);
+  font-size: 7px;
+  letter-spacing: 0.22em;
+}
+
+/* 等待房：纸面卷宗 + 黄铜邀请牌 */
+html[data-theme='ji'] .panel {
+  background-image:
+    linear-gradient(170deg, rgba(33, 23, 14, 0.93), rgba(28, 19, 11, 0.97));
+  background-size: auto;
+}
+html[data-theme='ji'] .game-panel .game-head {
+  border-bottom: 1px dashed rgba(234, 223, 198, 0.18);
+  padding-bottom: 14px;
+}
+html[data-theme='ji'] .invite-box {
+  border: 1px solid rgba(195, 154, 82, 0.45);
+  outline: 1px solid rgba(195, 154, 82, 0.16);
+  outline-offset: 4px;
+  background-image:
+    repeating-linear-gradient(135deg, rgba(195, 154, 82, 0.05) 0 2px, transparent 2px 6px),
+    linear-gradient(160deg, rgba(195, 154, 82, 0.12), rgba(20, 13, 8, 0.2));
+}
+html[data-theme='ji'] .invite-code {
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+}
+html[data-theme='ji'] .player-row {
+  border-bottom: 1px dashed rgba(234, 223, 198, 0.12);
+}
+html[data-theme='ji'] .player-row.active-seat {
+  background: linear-gradient(90deg, rgba(195, 154, 82, 0.16), transparent 70%);
+  box-shadow: inset 2px 0 0 var(--ji-rust);
+}
+
+/* 窄屏：收起证件照与巨字，保留纸面与卡片 */
+@media (max-width: 980px) {
+  html[data-theme='ji'] .pv-suspect,
+  html[data-theme='ji'] .pv-hero-glyph,
+  html[data-theme='ji'] .pv-hero-thread,
+  html[data-theme='ji'] .pv-file-meta,
+  html[data-theme='ji'] .pv-games-block::after {
+    display: none;
+  }
+  html[data-theme='ji'] .pv-file-meta {
+    top: 10px;
+    font-size: 6.5px;
+    gap: 4px 12px;
+  }
+  html[data-theme='ji'] .pv-file-meta span + span::before {
+    margin-right: 12px;
+  }
+  html[data-theme='ji'] .pv-game {
+    transform: none;
+  }
+  html[data-theme='ji'] .pv-room-list::before,
+  html[data-theme='ji'] .pv-room-list::after {
+    display: none;
+  }
+}
+
+/* 等待房顶栏：城市剪影压成一条 */
+html[data-theme='ji'] .match-topbar {
+  background-image:
+    linear-gradient(180deg, rgba(14, 9, 5, 0.84), rgba(14, 9, 5, 0.94));
+  background-size: auto;
+  border-bottom: 1px solid rgba(195, 154, 82, 0.3);
+}
+html[data-theme='ji'] .chat-panel {
+  background-image:
+    linear-gradient(180deg, rgba(28, 19, 11, 0.9), rgba(24, 16, 9, 0.95));
+  background-size: auto;
+}
+html[data-theme='ji'] .chat-log {
+  background-image:
+    repeating-linear-gradient(180deg, transparent 0 30px, rgba(234, 223, 198, 0.035) 30px 31px);
+}
+
+@media (max-width: 720px) {
+  html[data-theme='ji'] .pv-room::after {
+    display: none;
+  }
+}
+
+/* 目录右上角的案卷计数 */
+html[data-theme='ji'] .pv-games-head {
+  position: relative;
+}
+html[data-theme='ji'] .pv-games-head::after {
+  content: '04 CASES · 1977';
+  position: absolute;
+  right: 0;
+  bottom: 12px;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.32em;
+  color: rgba(234, 223, 198, 0.32);
+}
+/* 等待房标题旁的案卷戳 */
+html[data-theme='ji'] .game-head {
+  position: relative;
+}
+html[data-theme='ji'] .game-head::after {
+  content: 'CASE ROOM · OPEN';
+  position: absolute;
+  right: 0;
+  top: 4px;
+  padding: 3px 7px;
+  border: 1px solid rgba(195, 154, 82, 0.32);
+  color: rgba(195, 154, 82, 0.46);
+  font-family: var(--mono);
+  font-size: 6.5px;
+  letter-spacing: 0.24em;
+  transform: rotate(2deg);
 }

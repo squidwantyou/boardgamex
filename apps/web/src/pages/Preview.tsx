@@ -162,6 +162,14 @@ export function Preview() {
           </header>
 
           <section className="pv-hero">
+            <div className="pv-file-meta" aria-hidden>
+              <span>FILE 001 · REVACHOL</span>
+              <span>灰域 / 夜海</span>
+              <span>ARCHIVE 77</span>
+            </div>
+            <span className="pv-hero-glyph" aria-hidden>
+              極
+            </span>
             <div className="pv-hero-copy">
               <p className="pv-label">{selectedSolo ? 'A solo game, open or quiet' : 'A quiet game, together'}</p>
               <h1 className="pv-h1">
@@ -235,6 +243,15 @@ export function Preview() {
                 </span>
               </div>
             </aside>
+
+            <figure className="pv-suspect" aria-hidden>
+              <span className="pv-suspect-tape" />
+              <img className="pv-suspect-img" src="/bgx/ji/portrait.jpg" alt="" loading="lazy" />
+              <figcaption className="pv-suspect-cap">
+                <span>SUBJECT 001</span>
+                <span>夜海目击者 · 在逃</span>
+              </figcaption>
+            </figure>
           </section>
 
           <section className="pv-games-block pv-reveal" aria-labelledby="pv-games-title">
