@@ -187,3 +187,4 @@
 - 17:55:26 · 部署：healthz `{"ok":true}`，入口 **`index-jphr9Th2.js`** / **`index-DKixI6-j.css`**；随后补房间卡等高（`li` flex + `flex:1`），17:56:35 二次部署，最终入口 **`index-CqNJNFz6.js`** / **`index-DKygS_tu.css`**。
 - 17:57 · 线上验证：桌面/手机 `theme:'ji'`、meta `#0f1517`、等待页标题衬线斜体、面板边框 `rgb(52,68,63)`、4 张房间卡等高 137px、`errors: []`；paper 回归无变化；进度页 ji 配色生效。截图 `/tmp/ji-shots/prod-{desktop,mobile}-lobby.png`、`prod-*-waiting.png`、`prod2-lobby.png`、`regress-{paper,ink,ji}.png`（临时未入库）。
 - 17:57 · 文档：FILE-MAP 记 `theme-ji.css` 与三主题；计划 §0 + §1 新增 B25/B26；TO_GPT §2 更新入口与基线；`Preview.tsx` 外链文案保留主人手改的「DIY 卡牌：…」。
+- 18:00 · 汇报：QQ 私聊主人（message_id 1806218883）——「极」主题上线、入口哈希、130 tests / SSR 6.11ms、顺手修的宿主测试与两个提交号。
