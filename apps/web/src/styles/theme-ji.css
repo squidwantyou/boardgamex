@@ -789,6 +789,10 @@ html[data-theme='ji'] .pv-room-name small {
   letter-spacing: 0.04em;
   color: rgba(236, 228, 209, 0.42);
 }
+html[data-theme='ji'] .pv-room-name .pv-room-rules {
+  color: var(--accent);
+  opacity: 0.9;
+}
 html[data-theme='ji'] .pv-seats {
   grid-area: seats;
 }

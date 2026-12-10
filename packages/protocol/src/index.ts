@@ -211,6 +211,12 @@ export interface MatchSummary {
   teamSizes: number[] | null;
   /** 分队结果；未分队/不支持组队为 null */
   teams: TeamInfo[] | null;
+  /**
+   * 大厅房间行展示的「本局规则」摘要（反馈 #144）：只列与默认值不同的选项，
+   * 按 meta.options 顺序、已去掉括号补充说明的短标签。默认规则为空数组。
+   * 仅供公开房间列表；不在 meta.options 里的隐藏项（如 customDeck）不会出现。
+   */
+  optionSummary: string[];
   players: { seat: number; userId: string; name: string; bot?: boolean }[];
   createdAt: number;
   startedAt: number | null;

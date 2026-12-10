@@ -268,3 +268,14 @@
 - 04:04 · 部署 `deploy-local.sh` 04:04:34 完成，healthz ok，入口 `index-dYVBcJK-.js`；bundle 含「开局方式 / 天命所归」。
 - 04:05–04:10 · 文档：台账 #100 改「已修复」（哈希 + 改法），未处理 6→5；§9 T9.12 勾选、§0、§12 新增当日条目并把「仍 open」更新到 12-11；本 worklog；TO_GPT 记一段。
 - 遗留：#100 的「可弃牌一次」变体未实现（弃牌张数/时机/是否重摸未定），记 §12 待确认；SSR 默认 6ms 预算仍不过（T8.9）。
+
+### 2026-12-11 06:00–06:06 框架班：反馈 #144 大厅房间行显示本局规则
+- 06:00 · 已读 `docs/architecture/FILE-MAP.md` §0/§7、根 `TO_DS.md` 全文（仍是 2026-12-04 版：控制台+公开日志交付，SSR 6ms 未过，H03 搁置）、`docs/bgx-framework-plan.md` §0/§1/§2、worklog 末 5 条、`TO_GPT.md` §2/§5。框架班无 TO_DS 新增项。
+- 06:00 · TO_DS 回传/同文：`bgx_seasons/TO_DS.md` 不存在（四季是同级包目录）→ 无回传，无「同文」可记；宿主根 TO_DS 未变。
+- 06:00 · 分支：`git -C bgx_seasons ls-remote --heads origin main Angel-develop` → main `f9842a9`、Angel-develop `702bb3f`；`merge-base --is-ancestor 702bb3f main` exit 0 → **无新交付，本轮不整合**。
+- 06:01 · inbox 清空 **1 条（id 150）**：#150 是主人 12-10 20:13 写的步步为营视角/木板反馈（`secret_priority=1`，只记摘要）；复核发现 12-10 晚班已修并部署（`c7f941c`，20:25:27），只是没进台账 → 已补「已修复」行。#144 仍待处理，#148 太大不动。#150 直接改台账为已修复，未重复施工。
+- 06:01–06:02 · 实现 #144：`MatchSummary.optionSummary`（只列与默认不同的公开选项、短标签、隐藏项不进）；`matches.ts` 新增 `optionSummaryOf`/`shortOptionLabel` 并让 `summaryOf` 只解析一次 options；`Preview.tsx` 房间行名字下渲染 `.pv-room-rules`；`preview.css`/`theme-ji.css` 配色；新增 `apps/server/src/lobby-options.test.ts` 5 例。
+- 06:02 · 验证：protocol/game-kit/seasons build OK；`@bgx/server test` **20 文件 145 tests** 全过；web build → `index-CpYffrlO.js` / `index-pHP_hvJh.css`；`SSR_BUDGET_MS=8` 冒烟 **1938 次，均 6.231ms / p95 18.236ms**。
+- 06:03 · 部署 `deploy-local.sh` 06:03:00 完成，healthz ok，线上入口 **`index-CpYffrlO.js` / `index-pHP_hvJh.css`**；`/api/progress` totals `done 130 / partial 9 / todo 7`（台账更新前）。
+- 06:04 · 线上验收：游客公开房 `naQ6Gr7C`（天命+五福+双扩展）`optionSummary` 三标签正确；截图 `apps/web/shots/202612110603/lobby-rooms-{desktop,mobile}.png`（scroll 到房间区，peak 505MB，`errors: []`），移动端单行内换行不溢出；拍完已解散该房。
+- 06:05 · 文档：台账 #144 改已修复、#150 补齐；计划 §1 新增 B27、旧 B11 占位补勾；本 worklog；TO_GPT 记本轮。`git status` 见提交。

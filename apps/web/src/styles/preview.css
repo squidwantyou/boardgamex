@@ -721,6 +721,11 @@ body.pv-body {
   letter-spacing: 0.03em;
   color: var(--pv-muted);
 }
+.pv-room-name .pv-room-rules {
+  margin-top: 3px;
+  letter-spacing: 0.06em;
+  color: var(--pv-accent);
+}
 .pv-seats {
   display: inline-flex;
   gap: 5px;

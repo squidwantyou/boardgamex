@@ -371,6 +371,11 @@ export function Preview() {
                         <small>
                           {match.gameName} · {names || '还没有人入座'}
                         </small>
+                        {match.optionSummary.length > 0 && (
+                          <small className="pv-room-rules" title="本局规则">
+                            {match.optionSummary.join(' · ')}
+                          </small>
+                        )}
                       </Link>
                       <span
                         className="pv-seats"

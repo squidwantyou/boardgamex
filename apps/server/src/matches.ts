@@ -1260,8 +1260,33 @@ interface SummaryRow {
   teams: string | null;
 }
 
+/**
+ * 大厅房间行用的「本局规则」摘要（反馈 #144）：只列与默认值不同的选项。
+ * 标签去掉括号里的补充说明（如「五福季节（5 种 × 20 张）」→「五福季节」），
+ * 房间行才放得下；没有改动默认值时返回空数组。
+ */
+function optionSummaryOf(engine: AnyGamePlugin, options: GameOptionValues): string[] {
+  const summary: string[] = [];
+  for (const def of engine.meta.options) {
+    const raw = options[def.id] ?? def.default;
+    const picked = Array.isArray(raw) ? raw : [raw];
+    const defaults = new Set(Array.isArray(def.default) ? def.default : [def.default]);
+    const changed = def.choices
+      .filter((choice) => picked.includes(choice.value) && !defaults.has(choice.value))
+      .map((choice) => shortOptionLabel(choice.label));
+    if (changed.length) summary.push(changed.join(' · '));
+  }
+  return summary;
+}
+
+function shortOptionLabel(label: string): string {
+  const stripped = label.replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '').trim();
+  return stripped || label;
+}
+
 function summaryOf(row: SummaryRow, seats: SeatRow[]): MatchSummary {
   const engine = getGame(row.game_id);
+  const options = storedOptions(engine, row);
   return {
     id: row.id,
     gameId: row.game_id,
@@ -1275,8 +1300,9 @@ function summaryOf(row: SummaryRow, seats: SeatRow[]): MatchSummary {
     maxPlayers: engine.meta.maxPlayers,
     expectedPlayers: expectedPlayersOf(engine, row),
     solo: isSoloGame(engine.meta),
-    teamSizes: teamSizesOf(engine, storedOptions(engine, row)),
+    teamSizes: teamSizesOf(engine, options),
     teams: teamsOf(engine, row),
+    optionSummary: optionSummaryOf(engine, options),
     players: seats.map((s) => ({
       seat: s.seat,
       userId: s.user_id,
