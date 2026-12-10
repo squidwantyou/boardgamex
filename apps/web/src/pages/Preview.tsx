@@ -246,7 +246,7 @@ export function Preview() {
 
             <figure className="pv-suspect" aria-hidden>
               <span className="pv-suspect-tape" />
-              <img className="pv-suspect-img" src="/bgx/ji/portrait.jpg" alt="" loading="lazy" />
+              <img className="pv-suspect-img" src="/bgx/ji/v5/portrait.jpg" alt="" loading="lazy" />
               <figcaption className="pv-suspect-cap">
                 <span>SUBJECT 001</span>
                 <span>夜海目击者 · 在逃</span>
