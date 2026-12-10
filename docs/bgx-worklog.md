@@ -245,3 +245,13 @@
 - 14:43 · 接入 v5：`theme-ji.css` 换 cover/photo/stamp/board 四处背景，`Preview.tsx` 换 portrait；印章黑底改 `mix-blend-mode: screen`（0.18），`paper.jpg` 叠进棋种卡与房间卡；房间证据墙暗罩从 0.9/0.95 降到 0.72/0.88 让板子露出来；窄屏宝丽来从 64vw 缩到 `min(52vw,210px)` 并清掉继承的 `right/bottom` 负偏移（v4 移动端会被顶到左上），同时右对齐。
 - 14:45 · 验证：web build；本地 preview 桌面/手机/1440 与 paper/ink 回归，`errors: []`、无 4xx；SSR 1938 次 6.217ms（默认 6ms 不过，`SSR_BUDGET_MS=8`）。
 - 14:47 · 部署 `deploy-local.sh` 14:47:29，healthz OK，入口 **`index-DCZS3cCO.js`** / CSS **`index-PkLvidcv.css`**；线上六张素材均 200，双视口 Playwright `errors: []`，截图 `apps/web/shots/20261210-ji-v5/`。
+
+### 2026-12-10 18:16–18:27 新游戏：步步为营（Quoridor，2 人）
+
+- 18:16 · 新增协议/引擎/UI：`packages/protocol/src/games/quoridor.ts`（catalog、view、动作 Zod）、`apps/server/src/games/quoridor/engine.ts`（9×9、各 10 墙、直跳/斜跳、墙重叠/交叉、双向 BFS 防堵死）、`engine.test.ts` 9 例、`apps/web/src/games/quoridor/`（9×9 棋盘 + SVG 墙 + 横/竖墙锚点模式）。只新增游戏插件，未改 `types.ts`、`matches.ts`、`registry.ts`、`MatchPage` 等框架代码，loader/glob 自动发现。
+- 18:18 · 本地 e2e：`apps/web/scripts/e2e-quoridor.mjs` 20 项全过（建房/加入/开局、起手 `[76,4]`、合法走法 `[67,75,77]`、合法墙各 64、移动/非当前回合拒绝/放墙/重叠墙拒绝/终局）；Playwright 桌面与 390 宽移动端无 console/pageerror、无横向溢出，截图 `.local-test/quoridor-shots/`。
+- 18:20 · 本地小触手全链路：临时 config 开公开房 `#UlQ4bOgu`，真人加入自动开局；小触手先手 `76→67`，真人走一步后小触手再走 `67→58`，无 `bad_action`。离线 MCTS 基准（1500 模拟 vs 随机合法动作）3:0、0 非法。
+- 18:23 · 验证：`@bgx/server test` **19 文件 140 tests** 全过；`pnpm build` 三包通过；`npm test`（chushou）48/48。
+- 18:24 · 新增只读镜像 submodule：`bgx_quoridor`（本地独立 repo `a88f3c0` → `055b7cb`），按 BGX 原路径镜像协议/引擎/UI/e2e/文档；BGX 提交 `baf34ea`，指针提交 `d1a440b`。镜像真源仍是 BGX 主仓，`.gitmodules` 先写 `git@github.com:squidwantyou/bgx_quoridor.git`，远端尚未创建、推送待办。
+- 18:25 · 部署 `scripts/deploy-local.sh` 18:25:04 完成，healthz OK，线上 `/api/games` 已含 `quoridor`（2 人）；对生产 `https://thinktwice.top/bgx` 跑 e2e 20 项全过。前端入口 `index-DZahMquK.js` / `index-BTlDK4HM.css`。
+- 18:26 · 小触手生产：`bgx-chushou` 重启后恢复三桌并新开公开步步为营 `#CwaNYBct`；真人加入后自动开局，小触手第一步 `{"type":"move","to":67}`，玩家页无 console/pageerror。配置备份 `/home/squid/DSH_workspace/.archive/chushou-config-20261210-quoridor.json`（600）。
