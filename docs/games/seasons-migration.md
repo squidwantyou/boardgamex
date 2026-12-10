@@ -10,11 +10,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1442 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-10 04:04 修复 #146 并部署（轮抽显示「N 张正在被挑选」，按未选牌玩家数统计；入口 `index-D1H11pul.js` / CSS `index-CWqISwVJ.css`，1497 tests）。下一项：T9.2（#80 未复现）、T9.12（#100 未排期）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
+| 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
+| 当前任务 | 2026-12-10 23:15 修复 #149（远古药剂先 4 选 2 再定顺序）与 #151（减免水却扣土）并部署，入口 `index-BUqqCINP.js` / CSS `index-BCHLSvRq.css`，**1501 tests**。下一项：T9.2（#80 未复现）、T9.12（#100 未排期）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-09 13:41 |
+| 最后更新 | 2026-12-10 23:15 |
 
 ## 1. 目标与边界
 
@@ -231,6 +231,8 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [ ] T9.21 四季神经网络 AI（2026-12-09）：v0.2 裁定稿 `bgx_seasons/docs/games/seasons-ai-nn-design.md`；v0.3 架构深化 `bgx_seasons/docs/games/seasons-ai-nn-architecture.md`（实体注意力 base 224,852 参数、规则注入四层、候选生成器 v2 缺口清单）。已按主人裁定收敛：2p 先打透、对 Genome v3 ≥80%（不参与训练/教师）、人类 15,636 动作 + BGA 88,704 轮抽可训、对手已抽牌按推导显式入模、双方资源/特权/时间显式入特征、外部训练框架由我方设计。数据侧已完成：BGA DraftSample 4,928 局/88,704 pick（strict 68,242，`bgx-seasons-ai` bef38de）与动作适配器 546,152 条（6199cac）。**候选 v2 已完成**（`src/policy/candidates-v2.ts`，9166722）：11 动作 + 11 choice、组牌 84 组合、骸骨 C(n,3)、支付变体、otus/batch/reset；5 局 2p 人类动作 989 决策离线覆盖 **989/989=100%**（首轮 986/989；补 batch 配额与 element_alloc 均衡变体后清零），5 局自对弈 926 动作 0 非法。**全量审计**（118 局/15,636 动作，11,968 有快照）：exact 10,874=90.86%，action-level 11,839=98.92%，结构性缺口 67 个决策动作（resolve 59 / batch 7 / summon 1），其余 62 为 resign/console；根因见 `bgx-seasons-ai/docs/COVERAGE_AUDIT.md`。；`bgx_seasons` 1492 tests、`bgx-seasons-ai` 105 tests、web build 全过。协议死动作 `steadfast`/`badge-keep` 已删（6d61a59），engine.lock 已刷新；未部署。
 - [x] T9.22 反馈 #147（2026-12-09 23:08 部署，入口 `index-MYXA5cuO.js`）：手机/触屏无法查看骰子另外五个面。六面弹窗 `src/web/DiceReference.tsx` 本来就存在，但唯一入口是 `Panel.tsx` 骰子按钮的 `onContextMenu`（右键），触屏等于不可发现。改法：骰池每颗骰改由 `.ss-die-slot` 包裹，右上角加始终可见的「六」徽标按钮（`aria-label`「查看骰子 X 第 n 颗的六面」，`event.stopPropagation()` 不影响点骰选骰），与右键开同一弹窗；弹窗骰面 34→44px、当前面暖底高亮 + 左侧竖条、标题带「第 N 颗」、「朝上 · 推进」、`max-height: calc(100dvh - 24px); overflow:auto`，六行网格改 46px/58px。新增 `src/web/dice-faces.test.tsx` 2 例（SSR 徽标数与 aria；弹窗 6 行且恰 1 行高亮 + 文案），1494 tests。截图 `apps/web/shots/202612092308/play-desktop.png`、`play-mobile.png`（桌面 1280 / 手机 390 均有徽标），弹窗 `apps/web/shots/cage-log-20261204/dice-faces-1440.png`。详见 §12。
 - [x] T9.23 反馈 #146（2026-12-10 04:04 部署，入口 `index-D1H11pul.js` / CSS `index-CWqISwVJ.css`）：轮抽显示「N 张正在被挑选」。`Panel.tsx` 的 `waitingSeat` 在 draft 阶段原用 `game.currentPicker`（选骰字段、draft 恒为 0），会显示「等待 座位 1 行动」且可能指错人；现 draft 返回 null。新增 `draftPending = game.players.filter(p => !p.draftPicked).length`（本轮未选牌人数，即正在被挑的张数，不泄露牌面），顶部状态条显示「等待其他玩家 · 还有 N 张牌正在被挑选」，操作条「轮抽 · 第 X / 9 轮 · 还有 N 张正在被挑选」，轮抽面板 `.ss-draft-note`「轮到你选牌/等待其他玩家 · 还有 N 张牌正在被挑选」（`flex:1 0 100%`）。新增 `src/web/panel-draft.test.tsx` 3 例，1497 tests；截图 `apps/web/shots/20261210-0405-draft146/`。不改引擎、不阻塞出牌。
+- [x] T9.24 反馈 #151（2026-12-10 23:15 部署，入口 `index-BUqqCINP.js`，纯服务端）：「财富之手」给元素护符减免水元素，实际扣掉的是土元素。根因：`engine.ts` 的灵活费用召唤在有减免时走「按声明顺序截取 `declared.length - reduction` 个元素支付」——声明 `['water','earth']`、减免 water 时截取的是 `['water']`，于是把「减免」当成了「少付最后声明的一个」。改法：有 `discountedElements` 时按元素统计 `actualCost[element] = declared 数量 − 减免数量`，只扣这些、储备不足直接 `energy_low`；护符的 `paid` 仍记全部声明元素（规则复核 R05「减免后视为已支付」，见 `docs/audit/card-rules-fixes-2026-12-02.md:29`），所以水/土两个效果都会触发。新增 `engine.test.ts` 用例（减免水后 water=1、earth=0、+5 水晶且仍弹「水：选 2 能量」）。1501 tests。
+- [x] T9.25 反馈 #149（同次部署，入口 `index-BUqqCINP.js` / CSS `index-BCHLSvRq.css`）：远古药剂原本是「4 选 1 结算完再 3 选 1」，应改为先 4 选 2、再自选两者结算顺序。改法：`activation-handlers.ts` 的 `potion_of_the_ancients` 请求带 `pick: 2`；`ChoiceModal.tsx` 新增多选分支渲染（「已选 x / 2」，点满才启用确认，提交 `{ ids }`）；`engine.ts` 第一段校验两个不同效果后弹 `potion_of_the_ancients_order`（「先结算：…」「后结算：…」两个按钮），第二段把先选的效果立即结算、另一个包成 `potion_effect` 排进 `pendingQueue`，等前一个的摸牌/获得能量选择结算完再自动生效（所以「先获得能量再晶化」能晶化到新拿到的能量）。旧局的逐次 `{id}` 动作保留兼容；新增 `rework.test.ts` 引擎用例 + `src/web/choice-modal-potion.test.tsx` 两例（SSR 断言 4 个 aria-pressed 按钮、确认禁用/启用、顺序按钮文案）。截图 `apps/web/shots/potion-20261210/`（桌面 1440 / 手机 390，走真实引擎动作，`errors: []`、无横向溢出）。
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.7 **需框架班**：反馈 #104 聊天框增加「半展开」常驻模式（右下角，同时能看最新 log 与最新发言）。现状只有收起/全展开两态，代码在 `apps/web/src/pages/MatchPage.tsx` + `apps/web/src/styles/chat-drawer.css`
@@ -521,11 +523,17 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 部署 04:04:46，healthz `{"ok":true}`；线上双视口截图 `apps/web/shots/20261210-0405-draft146/{draft-desktop,draft-mobile}.png`（peak 542MB，`errors: []`），桌面 1280 / 手机 390 的状态条与操作条都显示「还有 2 张正在被挑选」且不挤出边界。
 - 台账 #146 改「已修复」并写入哈希与改法；统计 121 条（未处理 7→6）。未改框架代码，宿主仅文档。
 
+## 2026-12-10 · 反馈 #149/#151：远古药剂两段选择 + 减免颜色
+- #151 定位：`engine.ts` 灵活费用召唤的减免分支按**声明顺序**截取支付——`declared=['water','earth']`、`discountedElements=['water']` 时 `declared.slice(0, 2-1)` 先拿 water，于是「减免水」实际少付了土。改为按元素统计 `actualCost = declared 各元素 − 减免各元素` 再 `payElementSources`，不足报 `energy_low`。护符 `paid` 保持全部声明元素（`docs/audit/card-rules-fixes-2026-12-02.md:29` R05「减免后视为已支付」；`rules-audit.test.ts` 与 `payment-preflight.test.ts:77` 都锁这条语义，本轮先误改成实际付款导致 3 条回归，已回退）。
+- #149 改法：`ActivationRequest` 加 `pick?: number`；`potion_of_the_ancients` 请求 `pick: 2`。`ChoiceModal.tsx` 增加 `pickedBranches` 状态与多选分支渲染（`branchPick > 0 && !elementalBranch`），提示「选择 2 种效果（已选 x / 2），确认后再决定结算顺序」，点满才可确认。引擎第一段接受 `{ids:[a,b]}`（校验 2 个互异合法效果）后弹 `potion_of_the_ancients_order`：options 带 `effects`、`cardUid`、`actId`，branches 是 `{id:'0',label:'先结算：…'}`/`{id:'1',label:'后结算：…'}`；第二段 `ancientElixirEffect()` 结算先选的效果，另一个进 `pendingQueue`（`potion_effect`），`promoteQueued` 在队列里识别它并结算——这样先选「获得 4 能量」时，后选的「晶化」能晶化到刚拿到的能量。旧局旧动作（逐次 `{id}` → 再 `{id}`）仍走原逻辑。
+- 验证：`@bgx/seasons` **1501 tests**（新增 3 例）、`tsc -p tsconfig.web.json --noEmit`、`build`；`@bgx/server test` **19 文件 140 tests**；`@bgx/web build`；`SSR_BUDGET_MS=8` 冒烟 1938 次均 6.341ms / p95 18.588ms（默认 6ms 仍不过，T8.9 未变）。另用一次性 Vite+Playwright 脚本（临时文件，已删）走真实引擎动作：4 选 2 → 顺序 → 获得 4 能量 → 召唤等级 +2，桌面 1440 与手机 390 均通过，`document.scrollWidth` 无溢出；截图存 `apps/web/shots/potion-20261210/`（`potion-pick|picked|order|energy|done-{1440,390}.png`，gitignore 不入库）。
+- 部署 23:15:08，healthz `{"ok":true}`；线上入口 `index-BUqqCINP.js` / CSS `index-BCHLSvRq.css`，bundle 含「确认后再决定结算顺序」，`/opt/bgx/app/bgx_seasons/dist/server/engine.js` 含 `potion_of_the_ancients_order`。台账 #149/#151 改「已修复」并写哈希；统计 123 条（未处理 9→7，已修复 65→67）。因部署早于改台账，另把 `docs/` rsync 到 `/opt/bgx/app/bgx_seasons/docs/`（与 deploy 脚本同一步），复核 `/api/progress`：`done 129 / todo 8`，#149 状态已变「已修复」。
+
 ## 仍 open（截至 2026-12-10）
 - #80 背景图每操作一步放大一格（待确认；#92 自称无法复现，不据此关闭）。
 - #100「天命所归」跳过轮抽（未排期）；#102 远古药剂取回后再激活（待确认；#103 已按「离场清激活标记」修复）。
 - #87 暂离状态（未处理）。
-- #143 已于 2026-12-09 关闭（T9.19）；#147 于 2026-12-09 23:08 关闭（T9.22）；#146 于 2026-12-10 04:04 关闭（T9.23）。
+- #143 已于 2026-12-09 关闭（T9.19）；#147 于 2026-12-09 23:08 关闭（T9.22）；#146 于 2026-12-10 04:04 关闭（T9.23）；#149/#151 于 2026-12-10 23:15 关闭（T9.25/T9.24）。
 - #145 公开房过早从大厅消失：非四季插件，已转框架班 T8.13。
 - #129 聊天默认半展开、#134 等待房人数选择、#135 准备按钮/踢人：需框架班（T8.10/T8.11/T8.12）。
 - #37 认输入口：2 人按钮已在 `apps/web/src/pages/MatchPage.tsx:704`，多人局由 #94 放开，台账仍标「未处理」，确认后关闭。

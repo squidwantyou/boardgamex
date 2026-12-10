@@ -12,8 +12,8 @@
 | 项目 | 内容 |
 | --- | --- |
 | 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署（2026-12-04 23:06 含 #98 修复，入口 `index-DO5-WWIm.js`）；新牌桌 UI（`ss-table`/`TableCard`/`ReserveBank`/`table.css`）在线上，F1–F10 自研 UI 仍以交付版本为准 |
-| 当前任务 | 反馈 #138 魔藤/渡鸦标记已带来源（2026-12-09 04:09 部署，入口 `index-DNwf18Cy.js`）；下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 #110/#131 |
-| 最后更新 | 2026-12-09 04:14 |
+| 当前任务 | 反馈 #149 远古药剂改「先 4 选 2 再定顺序」（2026-12-10 23:15 部署，入口 `index-BUqqCINP.js`，`ChoiceModal` 多选分支）；下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
+| 最后更新 | 2026-12-10 23:15 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -513,3 +513,9 @@
 - UI：`Panel` 按 `printedId ?? i` 为 68/87 建 uid→`{badge: 座位号, title: 座位N·玩家「卡名」, sealed}` 映射，经 `CardMarkerSources` 传给 `TableCard`；每枚钢锁/乌鸦图标右下角显示来源座位号，来源牌本身被封印时加 `.ss-card-marker-sealed`（0.55 透明度）并在提示里注明「来源已封印，暂不生效」。整卡 `title`/`aria-label` 汇总所有标记来源；无新字段的老存档回退单枚 `lockedBy` + `ravenTokens` 个无徽章图标。
 - 样式：`score-controls.css` 加 `.ss-card-marker`/`.ss-card-marker-seat`（15px 圆章、白描边）。
 - 验证：1490 tests（`TableCard.test.tsx` 2 条 + `rework.test.ts` 视图断言）；web build `index-DNwf18Cy.js`；SSR 1938 次 6.063ms（默认 6ms 门槛仍差 0.06ms，转 §9 T8.9）；截图 `apps/web/shots/202612090409/` 8 张无 console error。随机开局没有魔藤/渡鸦，徽章本身由静态渲染测试覆盖。
+
+### 2026-12-10 23:15 · 反馈 #149 远古药剂：先 4 选 2，再定顺序
+
+- `ChoiceModal.tsx` 新增 `pickedBranches` 状态；当 `branch` 的 `options.pick > 0` 且不是四元素分支时，渲染 4 个可切换按钮（选中加 `ss-button-primary`/`aria-pressed`），提示「选择 N 种效果（已选 x / N），确认后再决定结算顺序」，确认按钮在选满前 disabled，提交 `{ ids }`。
+- 第二段仍是 `branch`，两个按钮文案由服务端给出（「先结算：…」「后结算：…」），点一下即提交 `{ id: '0'|'1' }`，不再需要多选计数。
+- 验证：`src/web/choice-modal-potion.test.tsx` 2 例（SSR 按钮数/aria、确认禁用、顺序文案）；一次性 Vite+Playwright 走真实动作，桌面 1440 / 手机 390 无横向溢出，截图 `apps/web/shots/potion-20261210/`。
