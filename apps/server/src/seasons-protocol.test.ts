@@ -16,18 +16,24 @@ describe('seasons catalog / options', () => {
     expect(seasonsCatalog.id).toBe('seasons');
     expect(seasonsCatalog.minPlayers).toBe(2);
     expect(seasonsCatalog.maxPlayers).toBe(4);
-    expect(seasonsCatalog.options).toHaveLength(4);
+    expect(seasonsCatalog.options).toHaveLength(5);
     const mode = seasonsCatalog.options[0]!;
     expect(mode.id).toBe('mode');
     expect(mode.type).toBe('select');
     expect(mode.default).toBe('solo');
     expect(mode.choices.map((c) => c.value)).toEqual(['solo', 'team']);
-    const pool = seasonsCatalog.options[1]!;
+    // 反馈 #100「天命所归」：跳轮抽直接 9 张；这是插件自有选项，宿主只做通用渲染。
+    const opening = seasonsCatalog.options[1]!;
+    expect(opening.id).toBe('opening');
+    expect(opening.type).toBe('select');
+    expect(opening.default).toBe('draft');
+    expect(opening.choices.map((c) => c.value)).toEqual(['draft', 'fate']);
+    const pool = seasonsCatalog.options[2]!;
     expect(pool.id).toBe('pool');
     expect(pool.type).toBe('select');
     expect(pool.default).toBe('standard');
     expect(pool.choices.map((c) => c.value)).toEqual(['standard', 'five_fortunes', 'dice_season']);
-    const consoleMode = seasonsCatalog.options[3]!;
+    const consoleMode = seasonsCatalog.options[4]!;
     expect(consoleMode.id).toBe('consoleMode');
     expect(consoleMode.type).toBe('multi');
     expect(consoleMode.default).toEqual([]);
@@ -53,6 +59,10 @@ describe('seasons catalog / options', () => {
     expect(seasonsOptionsSchema.safeParse({ pool: 'five_fortunes' }).success).toBe(true);
     expect(seasonsOptionsSchema.safeParse({ pool: 'dice_season' }).success).toBe(true);
     expect(seasonsOptionsSchema.safeParse({ pool: 'other' }).success).toBe(false);
+    // 开局方式：#100 天命所归
+    expect(seasonsOptionsSchema.safeParse({ opening: 'fate' }).success).toBe(true);
+    expect(seasonsOptionsSchema.safeParse({ opening: 'draft' }).success).toBe(true);
+    expect(seasonsOptionsSchema.safeParse({ opening: 'other' }).success).toBe(false);
     // 控制台：只在开房时显式勾选 enabled 才启用
     expect(seasonsOptionsSchema.safeParse({ consoleMode: ['enabled'] }).success).toBe(true);
     expect(seasonsOptionsSchema.safeParse({ consoleMode: [] }).success).toBe(true);

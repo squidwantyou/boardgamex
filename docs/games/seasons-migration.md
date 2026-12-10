@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-10 23:15 修复 #149（远古药剂先 4 选 2 再定顺序）与 #151（减免水却扣土）并部署，入口 `index-BUqqCINP.js` / CSS `index-BCHLSvRq.css`，**1501 tests**。下一项：T9.2（#80 未复现）、T9.12（#100 未排期）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
+| 当前任务 | 2026-12-11 04:04 新增「天命所归」开局（#100，跳过轮抽直接 9 张）并部署，入口 `index-dYVBcJK-.js` / CSS `index-BCHLSvRq.css`，**1502 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-10 23:15 |
+| 最后更新 | 2026-12-11 04:04 |
 
 ## 1. 目标与边界
 
@@ -219,7 +219,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.9 反馈 #71/#96（2026-12-04 04:02 部署，后端修复）：`engine.ts` 的 `scroll_of_ishtar` / `familiar_catcher` 首轮结果分支原为 keep + discard + stop 三项；按玩家裁定只留「保留」/「弃掉并继续寻找」两项，不再下发 stop。引擎仍接受旧 `stop` 动作，保证已完成的旧对局可逐步回放；新增「首轮分支恰为两项」与「旧 stop 动作仍可回放」两测试，1337 tests。入口 `index-CQSYw5kv.js` 不变（纯服务端）
 - [x] T9.10 反馈 #98（2026-12-04 23:06:32 部署，入口 `index-DO5-WWIm.js`）：宽屏场牌左侧空出约一个牌位。根因是 H03 的「战场限宽 1240px」同时带了 `margin: 0 auto`，视口 ≳1450px 时 `.ss-summon-slots` 被居中，1920 宽实测网格左边距 126.5px，第一张场牌距身份栏 127px（≈一个 117.7px 牌位）。改为 `margin: 0`（保留 `max-width:1240px`），线上 1920×1080 实测首格 x=215（场地 x=206 + 9px padding），1280 宽不变
 - [x] T9.11 反馈 #99（早前已实现，2026-12-08 04:00 班核对源码后补勾）：`src/web/Panel.tsx` 晶化面板已有「全选」（`setBatchPick(batchSources)`）与「全部晶化」（`submitBatch(batchSources)`）两个按钮。
-- [ ] T9.12 反馈 #100：新模式「天命所归」——跳过轮抽直接 9 张开局，可弃牌一次（引擎 + 房间选项；未获排期）
+- [x] T9.12 反馈 #100（2026-12-11 04:04 部署，入口 `index-dYVBcJK-.js`）：新增「天命所归」开局——`protocol/seasons.ts` 加 `opening` 选项（draft/fate，默认 draft），`engine.ts` 的 `setup()` 在 fate 下跳过轮抽、把 9 张直接放进 `drafted` 并进 `organize`（`draftRound=9`），照常触发「天命不凡」；新增引擎用例，1502 tests。反馈里的「可弃牌一次」变体语义未定，记 §12 待确认，未实现
 - [ ] T9.13 反馈 #102/#103：已激活齿轮牌离场后是否重置激活标记（含元素标记）。**待确认**：#72 依 BGA 规格把激活标记记在卡牌行、只在回合推进清 0；这两条要求离场即清。需核对权威规则并请用户裁定，裁定前不改规则、不按反馈文字扫描卡表
 - [x] T9.14 反馈 #130（2026-12-07 04:03 部署，入口 `index-qxE6ZlvW.js`）：别人掷摸牌骰时自己手牌区抖动/移位。根因：`src/web/Panel.tsx` 手牌区的 `.ss-draw-candidates` 占 `grid-column: span 2`，但只按公开 `pendingChoice.key === 'die_draw'` 渲染，未判断是否本人在选；他人摸牌时插入空条把 9 列手牌整体挤偏。改为 `myDrawChoice = isMyPendingChoice && pendingChoice?.key === 'die_draw'`，同时门控标题与候选条；新增 `src/web/panel-hand.test.tsx` 两例（反证旧代码会失败）。1469 tests、SSR 1938 次（均 5.741ms / p95 17.432ms）。
 - [x] T9.15 反馈 #137（2026-12-07 23:04 部署，入口 `index-BFjn4hMA.js`）：使用「捣蛋魔骰」重掷时不触发「阿尔戈斯之心」。根因：重掷走 `die_of_malice` 的 `branch` 分支，只结算盗窃妖精、+水晶与骰面，没有经过 `activate` 动作的 `markActivated`，`heartChargedThisTurn` 从未置位。改为 `dieRerollOf` 额外返回可重掷卡 uid，重掷分支调用 `markActivated(next, seat, String(uid))`；同回合多张魔骰只封存 1 个土元素（`heartChargedThisTurn` 保证），选「不重掷」不封存。新增 3 条测试，1473 tests 通过。
@@ -529,9 +529,17 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 验证：`@bgx/seasons` **1501 tests**（新增 3 例）、`tsc -p tsconfig.web.json --noEmit`、`build`；`@bgx/server test` **19 文件 140 tests**；`@bgx/web build`；`SSR_BUDGET_MS=8` 冒烟 1938 次均 6.341ms / p95 18.588ms（默认 6ms 仍不过，T8.9 未变）。另用一次性 Vite+Playwright 脚本（临时文件，已删）走真实引擎动作：4 选 2 → 顺序 → 获得 4 能量 → 召唤等级 +2，桌面 1440 与手机 390 均通过，`document.scrollWidth` 无溢出；截图存 `apps/web/shots/potion-20261210/`（`potion-pick|picked|order|energy|done-{1440,390}.png`，gitignore 不入库）。
 - 部署 23:15:08，healthz `{"ok":true}`；线上入口 `index-BUqqCINP.js` / CSS `index-BCHLSvRq.css`，bundle 含「确认后再决定结算顺序」，`/opt/bgx/app/bgx_seasons/dist/server/engine.js` 含 `potion_of_the_ancients_order`。台账 #149/#151 改「已修复」并写哈希；统计 123 条（未处理 9→7，已修复 65→67）。因部署早于改台账，另把 `docs/` rsync 到 `/opt/bgx/app/bgx_seasons/docs/`（与 deploy 脚本同一步），复核 `/api/progress`：`done 129 / todo 8`，#149 状态已变「已修复」。
 
-## 仍 open（截至 2026-12-10）
+## 2026-12-11 · 04:00 班：反馈 #100「天命所归」开局
+- 交付内容：房间新增「开局方式」选项（`draft` 标准轮抽 / `fate` 天命所归）。fate 局在 `setup()` 里跳过轮抽，把已发的 9 张直接放进 `drafted`、清空 `draftHand`、`phase='organize'`、`draftRound=9`，随后照常组牌、开季；「天命不凡」仍按「序章选定 9 张后」触发（`prepareDraftTwists`）。
+- 改动文件：`bgx_seasons/src/protocol/seasons.ts`（catalog `opening` 选项 + strict schema）、`bgx_seasons/src/server/engine.ts`（`setup()` 的 fate 分支 + 日志）、`bgx_seasons/src/server/engine.test.ts`（新增 1 例）、宿主 `apps/server/src/seasons-protocol.test.ts`（选项数 4→5 与 `opening` 断言；仅测试期望，未改宿主生产逻辑）。
+- 验证：`@bgx/seasons` **1502 tests**、`build`；`@bgx/server test` **19 文件 140 tests**；`@bgx/web build` → `index-dYVBcJK-.js` / `index-BCHLSvRq.css`；`SSR_BUDGET_MS=8` 冒烟 1938 次均 6.356ms / p95 18.959ms（默认 6ms 仍不过，T8.9 未变）；截图 `apps/web/shots/202612110403/`（peak 555MB，`errors: []`）。
+- 部署 04:04:34，healthz `{"ok":true}`；线上入口 `index-dYVBcJK-.js`；bundle 含「开局方式」「天命所归」。
+- 台账 #100 改「已修复」并写哈希，未处理 6→5；因部署早于改台账，`docs/` 需 rsync 到 `/opt/bgx/app/bgx_seasons/docs/` 后复核 `/api/progress`。
+- **待确认**：#100 附带的「可以增加变体，不需要的牌可以弃牌一次」——弃几张、何时弃（组牌前/后）、是否重摸、是否影响牌堆张数均未说明；本轮只做「跳过轮抽直接 9 张」，变体未实现，等用户口径。
+
+## 仍 open（截至 2026-12-11）
 - #80 背景图每操作一步放大一格（待确认；#92 自称无法复现，不据此关闭）。
-- #100「天命所归」跳过轮抽（未排期）；#102 远古药剂取回后再激活（待确认；#103 已按「离场清激活标记」修复）。
+- #100「天命所归」已于 2026-12-11 04:04 关闭（T9.12，跳过轮抽已上线；「可弃牌一次」变体仍待确认）；#102 远古药剂取回后再激活（待确认；#103 已按「离场清激活标记」修复）。
 - #87 暂离状态（未处理）。
 - #143 已于 2026-12-09 关闭（T9.19）；#147 于 2026-12-09 23:08 关闭（T9.22）；#146 于 2026-12-10 04:04 关闭（T9.23）；#149/#151 于 2026-12-10 23:15 关闭（T9.25/T9.24）。
 - #145 公开房过早从大厅消失：非四季插件，已转框架班 T8.13。

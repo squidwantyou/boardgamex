@@ -12,8 +12,8 @@
 | 项目 | 内容 |
 | --- | --- |
 | 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署（2026-12-04 23:06 含 #98 修复，入口 `index-DO5-WWIm.js`）；新牌桌 UI（`ss-table`/`TableCard`/`ReserveBank`/`table.css`）在线上，F1–F10 自研 UI 仍以交付版本为准 |
-| 当前任务 | 反馈 #149 远古药剂改「先 4 选 2 再定顺序」（2026-12-10 23:15 部署，入口 `index-BUqqCINP.js`，`ChoiceModal` 多选分支）；下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
-| 最后更新 | 2026-12-10 23:15 |
+| 当前任务 | 反馈 #100 新增房间选项「开局方式 / 天命所归」（2026-12-11 04:04 部署，入口 `index-dYVBcJK-.js`；通用 `GameOptions` 自动渲染，未改组件）；下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
+| 最后更新 | 2026-12-11 04:04 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |

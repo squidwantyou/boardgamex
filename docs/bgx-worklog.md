@@ -258,3 +258,13 @@
 - 20:24 · UI 按玩家视角旋转 + 木板堆：`Board.tsx` 对座位 1 做 180° 映射（格子 `80-cell`、墙锚点 `63-idx`），棋子/墙/走法点/放墙锚点/终点标签统一变换；观战默认蓝方视角。座位 1 看到橙方在下方、目标在上方，点击与放墙仍提交真实坐标。`index.tsx`/`styles.css` 去掉所有可见墙数（分数条、状态行、玩家徽标），改为棋盘左右两侧的 10 根木板堆（左侧=视角下方玩家，右侧=上方玩家），剩余数量随放墙减少。
 - 20:24 · 验证：`@bgx/web build` 通过；`@bgx/server` 19 文件 140 tests 全过；本地双浏览器断言座位 1 橙子底部/蓝子顶部、目标标签「我方终点/对方终点」、墙锚点与墙 180° 对应、木板 20→19、390 宽无横向溢出。生产私有房 `#kfoYGQ7z` 复验同一组断言，橙方在视角右下放墙成功映射到蓝方左上（`rect B (7,7.93)` / `rect A (0,0.93)`），无 pageerror。部署 20:23:21，提交 `1726299`、镜像 `f6d9fd8`、指针 `a474f9c`。
 - 20:25 · 修正旋转后的终点底色：座位 1 的顶部应显示橙方终点、底部蓝方终点（与棋子/标签一致）；观战者顶部/底部标签也改为「下方玩家的终点 / 上方玩家的终点」。本地与生产私有房均断言 seat1 首格 `q-goal-orange`、末格 `q-goal-blue`，无横向溢出。提交 `c7f941c`、镜像 `5a731ea`、指针 `d40b169`；部署 20:25:27。
+
+### 2026-12-11 04:00–04:12 四季班：反馈 #100「天命所归」（跳过轮抽）
+- 04:00 · 开工核查：已读 `docs/architecture/FILE-MAP.md` §0/§7、`README.md` §3.3/§4、`seasons-migration.md` §0/§9/§12、`TO_GPT.md` 全文；`TO_GPT.md` 实际是 144 行压缩版（无 prompt 所说的 §0.1/§3.1/§17），以仓库为准。TO_DS 回传/同文：`bgx_seasons/TO_DS.md` 不存在 → **同文/无回传**；宿主根 `TO_DS.md` 仍是 2026-12-04 版（控制台+公开日志、SSR 6ms 未过）。
+- 04:00 · 分支：`git -C bgx_seasons ls-remote` → main `eed61de`（= 本地 HEAD = origin/main）、Angel-develop `702bb3f`（已在 main 历史内，浅仓未重复取）→ **无新交付，本轮不整合**。
+- 04:00 · inbox 清空 **0 条**：`feedback` seasons max #151，台账已含 #99–#151；DB 与台账 id 双向无差。未处理仅剩 #37/#45/#87/#100/#135/#145。
+- 04:01–04:02 · 修 #100：`src/protocol/seasons.ts` 新增 `opening`（draft/fate，默认 draft）与 strict schema；`src/server/engine.ts` 的 `setup()` 在 fate 下把 9 张从 `draftHand` 移入 `drafted`、`phase='organize'`、`draftRound=9`，并调 `prepareDraftTwists`（天命不凡照常触发）；日志「天命所归：跳过轮抽…」。`engine.test.ts` 新增 1 例（各 9 张、牌堆 82、进组牌、可打完）。宿主 `apps/server/src/seasons-protocol.test.ts` 仅同步选项数 4→5 与 `opening` 断言（测试期望，不改生产逻辑）。
+- 04:02–04:04 · 验证：`@bgx/seasons` **1502 tests**、build；`@bgx/server test` **19 文件 140 tests**；`@bgx/web build` → `index-dYVBcJK-.js` / `index-BCHLSvRq.css`；`SSR_BUDGET_MS=8` 冒烟 1938 次均 6.356ms / p95 18.959ms（默认 6ms 仍不过，T8.9 未变）；`@bgx/web shots` → `apps/web/shots/202612110403/`（peak 555MB，8 张 `errors: []`）。
+- 04:04 · 部署 `deploy-local.sh` 04:04:34 完成，healthz ok，入口 `index-dYVBcJK-.js`；bundle 含「开局方式 / 天命所归」。
+- 04:05–04:10 · 文档：台账 #100 改「已修复」（哈希 + 改法），未处理 6→5；§9 T9.12 勾选、§0、§12 新增当日条目并把「仍 open」更新到 12-11；本 worklog；TO_GPT 记一段。
+- 遗留：#100 的「可弃牌一次」变体未实现（弃牌张数/时机/是否重摸未定），记 §12 待确认；SSR 默认 6ms 预算仍不过（T8.9）。
