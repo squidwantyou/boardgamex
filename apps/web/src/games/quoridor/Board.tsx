@@ -12,10 +12,23 @@ interface BoardProps {
 
 const SIZE = 9;
 const GRID = 8;
+const CELLS = SIZE * SIZE;
+const WALLS = GRID * GRID;
 const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+const SEAT_NAMES = ['蓝方', '橙方'] as const;
 
 function wallAnchor(idx: number): { row: number; col: number } {
   return { row: Math.floor(idx / GRID), col: idx % GRID };
+}
+
+/** 棋盘转 180°，让当前玩家永远在下方、目标在上方。 */
+function displayCell(cell: number, flip: boolean): number {
+  return flip ? CELLS - 1 - cell : cell;
+}
+
+/** 墙的锚点也在 8×8 网格里转 180°；横竖方向不变。 */
+function displayWall(idx: number, flip: boolean): number {
+  return flip ? WALLS - 1 - idx : idx;
 }
 
 function wallRect(
@@ -34,8 +47,15 @@ function isLastWall(action: QuoridorLastAction | null, orientation: 'h' | 'v', i
   return action.row !== undefined && action.col !== undefined && action.row * GRID + action.col === idx;
 }
 
+function goalClass(seat: number): string {
+  return seat === 0 ? 'q-goal-blue' : 'q-goal-orange';
+}
+
 export function Board({ view, seat, playable, wallMode, onMove, onWall }: BoardProps) {
   const [hover, setHover] = useState<number | null>(null);
+  const flip = seat === 1;
+  const bottomSeat = flip ? 1 : 0;
+  const topSeat = 1 - bottomSeat;
   const legalMoves = new Set(view.legalMoves);
   const anchors = wallMode
     ? wallMode === 'h'
@@ -47,30 +67,58 @@ export function Board({ view, seat, playable, wallMode, onMove, onWall }: BoardP
 
   return (
     <div className="q-board-shell">
-      <span className="q-goal-tag q-goal-tag-top">蓝方终点</span>
-      <span className="q-goal-tag q-goal-tag-bottom">橙方终点</span>
+      <span className="q-goal-tag q-goal-tag-top">
+        {seat >= 0 ? '我方终点' : `${SEAT_NAMES[topSeat]}终点`}
+      </span>
+      <span className="q-goal-tag q-goal-tag-bottom">
+        {seat >= 0 ? '对方终点' : `${SEAT_NAMES[bottomSeat]}终点`}
+      </span>
+
+      <div className="q-wall-racks" aria-label="双方剩余的木板">
+        {[bottomSeat, topSeat].map((rackSeat) => {
+          const remaining = view.wallsLeft[rackSeat] ?? 0;
+          return (
+            <div
+              key={rackSeat}
+              className={`q-wall-rack q-wall-rack-seat-${rackSeat}`}
+              title={`${SEAT_NAMES[rackSeat]}剩余的木板`}
+              role="img"
+              aria-label={`${SEAT_NAMES[rackSeat]}剩余 ${remaining} 块木板`}
+            >
+              <span className={`q-rack-token q-token-${rackSeat}`} aria-hidden />
+              <span className="q-wall-stack" aria-hidden>
+                {Array.from({ length: remaining }, (_, index) => (
+                  <span key={index} className="q-wall-piece" />
+                ))}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
       <div
         className={`q-board${wallMode ? ' q-board-wall-mode' : ''}`}
         role="grid"
         aria-label="步步为营棋盘"
       >
-        {Array.from({ length: SIZE * SIZE }, (_, cell) => {
-          const row = Math.floor(cell / SIZE);
-          const col = cell % SIZE;
+        {Array.from({ length: CELLS }, (_, shownCell) => {
+          const cell = displayCell(shownCell, flip);
+          const row = Math.floor(shownCell / SIZE);
+          const col = shownCell % SIZE;
           const pawnSeat = view.pawns.findIndex((position) => position === cell);
           const isLegal = playable && !wallMode && legalMoves.has(cell);
           const classes = ['q-cell'];
-          if (row === 0) classes.push('q-goal-blue');
-          if (row === SIZE - 1) classes.push('q-goal-orange');
+          if (row === 0) classes.push(goalClass(topSeat));
+          if (row === SIZE - 1) classes.push(goalClass(bottomSeat));
           if (isLegal) classes.push('q-legal');
           if (lastMoveCell === cell) classes.push('q-last');
           return (
             <button
-              key={cell}
+              key={shownCell}
               type="button"
               role="gridcell"
               className={classes.join(' ')}
-              aria-label={`${COLS[col]}${SIZE - row}${pawnSeat >= 0 ? `，${pawnSeat === 0 ? '蓝方' : '橙方'}棋子` : '，空'}${
+              aria-label={`${COLS[col]}${SIZE - row}${pawnSeat >= 0 ? `，${SEAT_NAMES[pawnSeat]}棋子` : '，空'}${
                 isLegal ? '，可以移动' : ''
               }`}
               disabled={!isLegal}
@@ -80,7 +128,13 @@ export function Board({ view, seat, playable, wallMode, onMove, onWall }: BoardP
                 <span
                   className={`q-pawn q-pawn-${pawnSeat}`}
                   aria-hidden
-                  title={pawnSeat === seat ? '你的棋子' : '对手棋子'}
+                  title={
+                    seat < 0
+                      ? `${SEAT_NAMES[pawnSeat]}棋子`
+                      : pawnSeat === seat
+                        ? '你的棋子'
+                        : '对手棋子'
+                  }
                 >
                   <span className="q-pawn-ring" />
                 </span>
@@ -92,7 +146,7 @@ export function Board({ view, seat, playable, wallMode, onMove, onWall }: BoardP
 
         <svg className="q-walls" viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden>
           {view.walls.horizontal.map((idx) => {
-            const { row, col } = wallAnchor(idx);
+            const { row, col } = wallAnchor(displayWall(idx, flip));
             const rect = wallRect('h', row, col);
             return (
               <rect
@@ -107,7 +161,7 @@ export function Board({ view, seat, playable, wallMode, onMove, onWall }: BoardP
             );
           })}
           {view.walls.vertical.map((idx) => {
-            const { row, col } = wallAnchor(idx);
+            const { row, col } = wallAnchor(displayWall(idx, flip));
             const rect = wallRect('v', row, col);
             return (
               <rect
@@ -123,7 +177,7 @@ export function Board({ view, seat, playable, wallMode, onMove, onWall }: BoardP
           })}
           {wallMode && hover !== null && (
             (() => {
-              const { row, col } = wallAnchor(hover);
+              const { row, col } = wallAnchor(displayWall(hover, flip));
               const rect = wallRect(wallMode, row, col);
               return (
                 <rect
@@ -141,24 +195,25 @@ export function Board({ view, seat, playable, wallMode, onMove, onWall }: BoardP
 
         {wallMode &&
           anchors.map((idx) => {
-            const { row, col } = wallAnchor(idx);
+            const actual = wallAnchor(idx);
+            const shown = wallAnchor(displayWall(idx, flip));
             return (
               <button
                 key={`anchor-${wallMode}-${idx}`}
                 type="button"
                 className="q-wall-anchor"
                 style={{
-                  left: `${((col + 1) / SIZE) * 100}%`,
-                  top: `${((row + 1) / SIZE) * 100}%`,
+                  left: `${((shown.col + 1) / SIZE) * 100}%`,
+                  top: `${((shown.row + 1) / SIZE) * 100}%`,
                 }}
-                aria-label={`${wallMode === 'h' ? '横墙' : '竖墙'}，第 ${row + 1} 行第 ${col + 1} 列`}
+                aria-label={`${wallMode === 'h' ? '横墙' : '竖墙'}，第 ${shown.row + 1} 行第 ${shown.col + 1} 列`}
                 onPointerEnter={() => setHover(idx)}
                 onPointerLeave={() => setHover((current) => (current === idx ? null : current))}
                 onFocus={() => setHover(idx)}
                 onBlur={() => setHover(null)}
                 onClick={() => {
                   setHover(null);
-                  onWall(wallMode, row, col);
+                  onWall(wallMode, actual.row, actual.col);
                 }}
               />
             );

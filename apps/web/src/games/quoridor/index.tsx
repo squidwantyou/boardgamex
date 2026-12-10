@@ -65,7 +65,7 @@ function Panel({ view, mySeat, disabled, onAction }: GamePanelProps<QuoridorGame
 
   return (
     <>
-      <div className="q-scoreboard" aria-label="双方剩余墙数">
+      <div className="q-scoreboard" aria-label="双方">
         {[0, 1].map((seat) => (
           <div
             key={seat}
@@ -75,9 +75,6 @@ function Panel({ view, mySeat, disabled, onAction }: GamePanelProps<QuoridorGame
             <span className="q-score-name">
               {nameOf(view, seat)}
               {mySeat === seat && <small>你</small>}
-            </span>
-            <span className="q-score-walls">
-              墙 <strong>{game.wallsLeft[seat]}</strong>
             </span>
           </div>
         ))}
@@ -153,16 +150,16 @@ export const plugin: GameUiPlugin<QuoridorGameView> = {
     const game = view.game;
     if (view.status === 'finished') return '本局已结束';
     const seat = view.currentSeat ?? game.turn;
-    return `第 ${game.moveCount + 1} 手 · ${nameOf(view, seat)}行动 · 蓝方剩 ${game.wallsLeft[0]} 墙 / 橙方剩 ${game.wallsLeft[1]} 墙`;
+    return `第 ${game.moveCount + 1} 手 · ${nameOf(view, seat)}行动`;
   },
   playerBadge(view, seat) {
     const game = view.game;
     if (game.finished) return (view.winner ?? game.winner) === seat ? '胜' : null;
     if (view.currentSeat === seat) return '行动中';
-    return `剩 ${game.wallsLeft[seat]} 墙`;
+    return null;
   },
   spectatorNote() {
-    return '你正在观战：双方棋子、墙和剩余墙数都可见。';
+    return '你正在观战：双方棋子、墙和剩余的木板都可见。';
   },
   eventMessage(event: GameEvent) {
     if (event.type === 'player_joined') return { text: '新玩家已入座，等待房主开始' };
