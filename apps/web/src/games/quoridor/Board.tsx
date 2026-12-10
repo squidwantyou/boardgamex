@@ -68,10 +68,10 @@ export function Board({ view, seat, playable, wallMode, onMove, onWall }: BoardP
   return (
     <div className="q-board-shell">
       <span className="q-goal-tag q-goal-tag-top">
-        {seat >= 0 ? '我方终点' : `${SEAT_NAMES[topSeat]}终点`}
+        {seat >= 0 ? '我方终点' : `${SEAT_NAMES[bottomSeat]}终点`}
       </span>
       <span className="q-goal-tag q-goal-tag-bottom">
-        {seat >= 0 ? '对方终点' : `${SEAT_NAMES[bottomSeat]}终点`}
+        {seat >= 0 ? '对方终点' : `${SEAT_NAMES[topSeat]}终点`}
       </span>
 
       <div className="q-wall-racks" aria-label="双方剩余的木板">
@@ -108,8 +108,9 @@ export function Board({ view, seat, playable, wallMode, onMove, onWall }: BoardP
           const pawnSeat = view.pawns.findIndex((position) => position === cell);
           const isLegal = playable && !wallMode && legalMoves.has(cell);
           const classes = ['q-cell'];
-          if (row === 0) classes.push(goalClass(topSeat));
-          if (row === SIZE - 1) classes.push(goalClass(bottomSeat));
+          // 下方玩家向顶部走，所以顶部是下方玩家的终点；底部是上方玩家的终点。
+          if (row === 0) classes.push(goalClass(bottomSeat));
+          if (row === SIZE - 1) classes.push(goalClass(topSeat));
           if (isLegal) classes.push('q-legal');
           if (lastMoveCell === cell) classes.push('q-last');
           return (
