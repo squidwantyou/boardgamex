@@ -255,3 +255,5 @@
 - 18:24 · 新增只读镜像 submodule：`bgx_quoridor`（本地独立 repo `a88f3c0` → `055b7cb`），按 BGX 原路径镜像协议/引擎/UI/e2e/文档；BGX 提交 `baf34ea`，指针提交 `d1a440b`。镜像真源仍是 BGX 主仓，`.gitmodules` 先写 `git@github.com:squidwantyou/bgx_quoridor.git`，远端尚未创建、推送待办。
 - 18:25 · 部署 `scripts/deploy-local.sh` 18:25:04 完成，healthz OK，线上 `/api/games` 已含 `quoridor`（2 人）；对生产 `https://thinktwice.top/bgx` 跑 e2e 20 项全过。前端入口 `index-DZahMquK.js` / `index-BTlDK4HM.css`。
 - 18:26 · 小触手生产：`bgx-chushou` 重启后恢复三桌并新开公开步步为营 `#CwaNYBct`；真人加入后自动开局，小触手第一步 `{"type":"move","to":67}`，玩家页无 console/pageerror。配置备份 `/home/squid/DSH_workspace/.archive/chushou-config-20261210-quoridor.json`（600）。
+- 20:24 · UI 按玩家视角旋转 + 木板堆：`Board.tsx` 对座位 1 做 180° 映射（格子 `80-cell`、墙锚点 `63-idx`），棋子/墙/走法点/放墙锚点/终点标签统一变换；观战默认蓝方视角。座位 1 看到橙方在下方、目标在上方，点击与放墙仍提交真实坐标。`index.tsx`/`styles.css` 去掉所有可见墙数（分数条、状态行、玩家徽标），改为棋盘左右两侧的 10 根木板堆（左侧=视角下方玩家，右侧=上方玩家），剩余数量随放墙减少。
+- 20:24 · 验证：`@bgx/web build` 通过；`@bgx/server` 19 文件 140 tests 全过；本地双浏览器断言座位 1 橙子底部/蓝子顶部、目标标签「我方终点/对方终点」、墙锚点与墙 180° 对应、木板 20→19、390 宽无横向溢出。生产私有房 `#kfoYGQ7z` 复验同一组断言，橙方在视角右下放墙成功映射到蓝方左上（`rect B (7,7.93)` / `rect A (0,0.93)`），无 pageerror。部署 20:23:21，提交 `1726299`、镜像 `f6d9fd8`、指针 `a474f9c`。
