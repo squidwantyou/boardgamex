@@ -1,0 +1,428 @@
+/* 步步为营：木质棋盘 + 深色墙；颜色只用于区分双方，不覆盖全局主题。 */
+
+.q-scoreboard {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.q-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-2);
+  font-size: 13px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.q-score-active {
+  border-color: color-mix(in oklab, var(--accent) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 10%, transparent);
+}
+
+.q-token {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.55);
+}
+
+.q-token-0 {
+  background: radial-gradient(circle at 35% 28%, #b9d7ff, #2563eb 58%, #12358f);
+  box-shadow: 0 2px 5px rgb(37 99 235 / 0.45);
+}
+
+.q-token-1 {
+  background: radial-gradient(circle at 35% 28%, #ffe0b0, #f97316 58%, #a63a05);
+  box-shadow: 0 2px 5px rgb(249 115 22 / 0.45);
+}
+
+.q-score-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.q-score-name small {
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.q-score-walls {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.q-score-walls strong {
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.q-board-shell {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 0 26px;
+}
+
+.q-goal-tag {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.q-goal-tag-top {
+  top: 2px;
+}
+
+.q-goal-tag-bottom {
+  bottom: 3px;
+}
+
+.q-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-template-rows: repeat(9, minmax(0, 1fr));
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 6px solid #3b2a1b;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 18% 12%, rgb(255 255 255 / 0.24), transparent 32%),
+    repeating-linear-gradient(92deg, rgb(120 70 24 / 0.08) 0 2px, transparent 2px 26px),
+    linear-gradient(145deg, #e4c79a, #d3ad78 56%, #c49a64);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.28),
+    inset 0 12px 30px rgb(94 55 18 / 0.16),
+    0 18px 40px rgb(0 0 0 / 0.32);
+  touch-action: manipulation;
+}
+
+.q-cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: inset -1px -1px 0 rgb(91 55 20 / 0.18);
+  cursor: default;
+}
+
+.q-cell:nth-child(9n) {
+  box-shadow: inset 0 -1px 0 rgb(91 55 20 / 0.18);
+}
+
+.q-cell:nth-child(n + 73) {
+  box-shadow: inset -1px 0 0 rgb(91 55 20 / 0.18);
+}
+
+.q-cell:nth-child(81) {
+  box-shadow: none;
+}
+
+.q-goal-blue {
+  background: rgb(37 99 235 / 0.12);
+}
+
+.q-goal-orange {
+  background: rgb(249 115 22 / 0.12);
+}
+
+.q-legal {
+  cursor: pointer;
+}
+
+.q-legal:hover {
+  background: rgb(255 255 255 / 0.25);
+}
+
+.q-goal-blue.q-legal:hover {
+  background: rgb(37 99 235 / 0.24);
+}
+
+.q-goal-orange.q-legal:hover {
+  background: rgb(249 115 22 / 0.24);
+}
+
+.q-last {
+  box-shadow: inset 0 0 0 2px rgb(251 191 36 / 0.9);
+}
+
+.q-pawn {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 74%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.55);
+  animation: q-pawn-pop 0.18s ease-out;
+}
+
+.q-pawn-0 {
+  background:
+    radial-gradient(circle at 34% 25%, #e6f1ff 0%, #7eb0ff 18%, #2563eb 56%, #12358f 100%);
+  box-shadow:
+    inset 0 -4px 7px rgb(7 25 72 / 0.5),
+    inset 0 2px 3px rgb(255 255 255 / 0.45),
+    0 4px 8px rgb(18 53 143 / 0.45);
+}
+
+.q-pawn-1 {
+  background:
+    radial-gradient(circle at 34% 25%, #fff3df 0%, #ffc06e 18%, #f97316 56%, #a63a05 100%);
+  box-shadow:
+    inset 0 -4px 7px rgb(92 31 0 / 0.48),
+    inset 0 2px 3px rgb(255 255 255 / 0.45),
+    0 4px 8px rgb(166 58 5 / 0.45);
+}
+
+.q-pawn-ring {
+  width: 48%;
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 255 255 / 0.42);
+  border-radius: 50%;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.18);
+}
+
+@keyframes q-pawn-pop {
+  from {
+    transform: scale(0.62);
+    opacity: 0.3;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.q-move-dot {
+  position: absolute;
+  width: 20%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(30 64 175 / 0.55);
+  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.28), 0 0 10px rgb(30 64 175 / 0.4);
+  animation: q-breathe 1.8s ease-in-out infinite;
+}
+
+@keyframes q-breathe {
+  0%,
+  100% {
+    transform: scale(0.82);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+.q-walls {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.q-wall {
+  fill: #2b1c10;
+  stroke: #f1dcc0;
+  stroke-width: 0.035;
+  filter: drop-shadow(0 0.035px 0.045px rgb(0 0 0 / 0.5));
+}
+
+.q-wall-last {
+  fill: #b45309;
+  stroke: #ffedd5;
+}
+
+.q-wall-ghost {
+  fill: #1d4ed8;
+  opacity: 0.55;
+  stroke: #dbeafe;
+  stroke-width: 0.035;
+  stroke-dasharray: 0.08 0.05;
+}
+
+.q-wall-anchor {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 10.8%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: transparent;
+  cursor: pointer;
+}
+
+.q-wall-anchor::after {
+  content: '';
+  width: 30%;
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 255 255 / 0.8);
+  border-radius: 50%;
+  background: rgb(30 64 175 / 0.62);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.28);
+  transition: transform 0.12s ease, opacity 0.12s ease;
+  opacity: 0.62;
+}
+
+.q-wall-anchor:hover::after,
+.q-wall-anchor:focus-visible::after {
+  transform: scale(1.45);
+  opacity: 1;
+}
+
+.q-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.q-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.q-turn-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.q-move-count {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.q-wall-buttons {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.q-wall-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+.q-wall-button:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--accent) 50%, transparent);
+}
+
+.q-wall-button-active {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 14%, var(--panel-2));
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 12%, transparent);
+}
+
+.q-wall-button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.q-wall-icon {
+  display: block;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.q-wall-icon-h {
+  width: 18px;
+  height: 5px;
+}
+
+.q-wall-icon-v {
+  width: 5px;
+  height: 18px;
+}
+
+.q-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+@media (max-width: 520px) {
+  .q-board-shell {
+    padding: 21px 0 23px;
+  }
+
+  .q-board {
+    border-width: 4px;
+    border-radius: 10px;
+  }
+
+  .q-score {
+    padding: 5px 9px 5px 7px;
+    gap: 7px;
+  }
+
+  .q-score-name {
+    max-width: 100px;
+  }
+
+  .q-score-walls {
+    font-size: 11px;
+  }
+
+  .q-controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .q-wall-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .q-wall-button {
+    justify-content: center;
+  }
+}

@@ -1,3 +1,6 @@
 [submodule "bgx_yatzy"]
 	path = bgx_yatzy
 	url = git@github.com:squidwantyou/bgx_yatzy.git
+[submodule "bgx_quoridor"]
+	path = bgx_quoridor
+	url = git@github.com:squidwantyou/bgx_quoridor.git

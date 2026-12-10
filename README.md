@@ -35,6 +35,7 @@ apps/
       plane-bomb/   炸飞机：engine.ts + index.ts + engine.test.ts
       seasons/      四季物语：engine.ts + rules/ + cards/ + 测试
       yatzy/        骰戏（Yatzy，1–4 人）：engine.ts + ai.ts + index.ts + 测试
+      quoridor/     步步为营（Quoridor，2 人）：engine.ts + index.ts + 测试
     assets/         yatzy-scandinavian.f32.yzt.gz（AI 精确价值表）
   web/           React SPA；只渲染服务端下发的 view
     src/games/
@@ -44,6 +45,7 @@ apps/
       plane-bomb/   炸飞机 UI 插件
       seasons/      四季物语 UI 插件 + 卡图/骰面资源
       yatzy/        骰戏（Yatzy，1–4 人）UI 插件 + 标签页/实况/计分表/战绩图
+      quoridor/     步步为营 UI 插件（9×9 棋盘 + 放墙模式）
 packages/
   protocol/
     src/index.ts        与游戏无关的传输/对局结构
@@ -93,6 +95,7 @@ docs/
 - `docs/games/plane-bomb-interface.md` — 炸飞机技术接口（引擎 / 协议 / 视图 / 测试）
 - `docs/games/plane-bomb-one-pager.md` — 炸飞机一图流玩法（PNG）
 - `docs/games/yatzy.md` — 骰戏（Yatzy / 快艇骰子，1–4 人同时行动）规则、计分与框架接入
+- `docs/games/quoridor.md` — 步步为营（Quoridor，2 人）规则、坐标、引擎与 UI
 - `docs/games/developing-games.md` — **新游戏开发指南**（含单人 / 同时行动多人接入）
 - `docs/architecture/README.md` — BGX 架构全貌（分层、接口、链路、数据模型）
 
@@ -150,6 +153,7 @@ pnpm smoke        # 线上端到端冒烟（默认 https://thinktwice.top/bgx，
 node apps/web/scripts/e2e-plane-bomb.mjs   # 炸飞机线上端到端
 node apps/web/scripts/e2e-yatzy.mjs        # 骰戏（Yatzy）1–4 人同时行动端到端（默认本地 8790）
 node apps/web/scripts/e2e-yatzy-ai.mjs     # 骰戏 AI 对手：建房、自动行动、15 轮终局
+node apps/web/scripts/e2e-quoridor.mjs    # 步步为营：移动、放墙、非法墙、终局（默认本地 5173）
 ```
 
 服务端环境变量：
