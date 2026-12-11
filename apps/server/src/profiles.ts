@@ -2,6 +2,8 @@ import type { PlayerProfile, ProfileMatch, ProfileResult, Visibility } from '@bg
 import { db } from './db.js';
 import { AppError } from './errors.js';
 import { getGame } from './games/registry.js';
+import { relationOf } from './friends.js';
+import { isUserOnline } from './presence.js';
 import { listRatings, ratingChangesForUser } from './ratings.js';
 
 interface UserProfileRow {
@@ -196,6 +198,10 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
     else if (match.result === 'playing') stats.active += 1;
   }
 
+  const relation = relationOf(viewerId, userId);
+  // 在线状态只给本人和好友看；访客/陌生人恒为 false。
+  const online = (relation === 'self' || relation === 'friends') && isUserOnline(userId);
+
   return {
     user: {
       id: String(user.id),
@@ -207,5 +213,7 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
     stats,
     ratings: listRatings(userId),
     matches,
+    relation,
+    online,
   };
 }

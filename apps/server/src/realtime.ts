@@ -3,6 +3,7 @@ import { clientMessageSchema, type GameEvent } from '@bgx/protocol';
 import { userFromCookieHeader } from './auth.js';
 import * as matches from './matches.js';
 import { AppError } from './errors.js';
+import { addUserSocket, removeUserSocket } from './presence.js';
 
 const roomOf = (matchId: string) => `match:${matchId}`;
 
@@ -20,6 +21,9 @@ export function attachRealtime(io: Server): void {
   io.on('connection', (socket: Socket) => {
     socket.data.joinedMatch = null as string | null;
     socket.data.lastChatAt = 0;
+    // 好友列表的在线状态按连接计数；这里只登记，不对外广播（刷新列表时再查）。
+    const userId = socket.data.userId as string;
+    addUserSocket(userId);
 
     socket.on('join', (raw: unknown) => {
       const msg = clientMessageSchema.safeParse(raw);
@@ -113,6 +117,7 @@ export function attachRealtime(io: Server): void {
     });
 
     socket.on('disconnect', () => {
+      removeUserSocket(userId);
       const joined = socket.data.joinedMatch as string | null;
       if (!joined) return;
       socket.data.joinedMatch = null;

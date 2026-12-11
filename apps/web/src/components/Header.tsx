@@ -87,6 +87,11 @@ export function Header() {
           ) : (
             <span className="user-name muted">连接中…</span>
           )}
+          {me && !inRoom && (
+            <Link to="/friends" className="btn btn-ghost btn-sm nav-friends">
+              好友
+            </Link>
+          )}
           {!inRoom && (
             <Link to="/" className="btn btn-ghost btn-sm nav-lobby">
               大厅

@@ -6,6 +6,8 @@ import type {
   MatchView,
   MatchReplay,
   PlayerProfile,
+  FriendLists,
+  FriendRelation,
 } from '@bgx/protocol';
 
 export class ApiError extends Error {
@@ -82,6 +84,24 @@ export const api = {
   games: () => request<{ games: GameMeta[] }>('/games'),
   profile: (userId: string) =>
     request<PlayerProfile>(`/users/${encodeURIComponent(userId)}`),
+  friends: () => request<FriendLists>('/friends'),
+  requestFriend: (userId: string) =>
+    request<{ relation: FriendRelation }>('/friends/request', {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    }),
+  acceptFriend: (userId: string) =>
+    request<{ relation: FriendRelation }>('/friends/accept', {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    }),
+  declineFriend: (userId: string) =>
+    request<{ ok: true }>('/friends/decline', {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    }),
+  removeFriend: (userId: string) =>
+    request<{ ok: true }>(`/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
   matches: () => request<{ matches: MatchSummary[] }>('/matches'),
   match: (id: string) => request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}`),
   replay: <V,>(id: string, step: number, seat: number) =>
@@ -202,4 +222,13 @@ export function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export type { ChatMessage, GameMeta, GameOptionValues, MatchSummary, MatchView, PlayerProfile };
+export type {
+  ChatMessage,
+  FriendLists,
+  FriendRelation,
+  GameMeta,
+  GameOptionValues,
+  MatchSummary,
+  MatchView,
+  PlayerProfile,
+};

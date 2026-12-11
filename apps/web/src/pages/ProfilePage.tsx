@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { ProfileMatch, ProfileResult, PlayerProfile } from '@bgx/protocol';
+import type { FriendRelation, ProfileMatch, ProfileResult, PlayerProfile } from '@bgx/protocol';
 import { api, ApiError, errorMessage, setCachedMe } from '../lib/api';
 import { useMe } from '../hooks/useMe';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -161,6 +161,9 @@ export function ProfilePage() {
   const [bioValue, setBioValue] = useState('');
   const [savingBio, setSavingBio] = useState(false);
   const [bioError, setBioError] = useState('');
+  const [relation, setRelation] = useState<FriendRelation>('none');
+  const [friendBusy, setFriendBusy] = useState(false);
+  const [friendError, setFriendError] = useState('');
 
   useEffect(() => {
     let alive = true;
@@ -169,7 +172,9 @@ export function ProfilePage() {
     api
       .profile(userId)
       .then((data) => {
-        if (alive) setProfile(data);
+        if (!alive) return;
+        setProfile(data);
+        setRelation(data.relation);
       })
       .catch((err: unknown) => {
         if (!alive) return;
@@ -294,6 +299,32 @@ export function ProfilePage() {
   const stats = profile.stats;
   const groups = groupHistory(profile.matches);
 
+  async function actFriend(action: 'request' | 'accept' | 'decline' | 'remove') {
+    if (!me || friendBusy) return;
+    if (action === 'remove' && !window.confirm(`解除与 ${profile!.user.name} 的好友关系？`)) return;
+    setFriendBusy(true);
+    setFriendError('');
+    try {
+      if (action === 'request') {
+        const res = await api.requestFriend(profile!.user.id);
+        setRelation(res.relation);
+      } else if (action === 'accept') {
+        const res = await api.acceptFriend(profile!.user.id);
+        setRelation(res.relation);
+      } else if (action === 'decline') {
+        await api.declineFriend(profile!.user.id);
+        setRelation('none');
+      } else {
+        await api.removeFriend(profile!.user.id);
+        setRelation('none');
+      }
+    } catch (err) {
+      setFriendError(errorMessage(err));
+    } finally {
+      setFriendBusy(false);
+    }
+  }
+
   return (
     <div className="page profile-page">
       <Link to="/" className="back-link">
@@ -320,6 +351,17 @@ export function ProfilePage() {
               ·
             </span>
             加入于 {timeAgo(profile.user.createdAt)}
+            {profile.online && (
+              <>
+                <span className="footer-dot" aria-hidden>
+                  ·
+                </span>
+                <span className="online-tag">
+                  <span className="online-dot" aria-hidden />
+                  在线
+                </span>
+              </>
+            )}
           </p>
           <p className={`profile-bio${profile.user.bio ? '' : ' is-empty'}`}>
             {profile.user.bio ??
@@ -341,6 +383,64 @@ export function ProfilePage() {
               >
                 编辑简介
               </button>
+              <Link to="/friends" className="btn btn-ghost btn-sm profile-rename">
+                我的好友
+              </Link>
+            </div>
+          )}
+          {!isMe && me && (
+            <div className="profile-identity-actions friend-actions">
+              {relation === 'friends' && (
+                <span className="friend-badge">
+                  <span className="online-dot" aria-hidden />
+                  好友
+                </span>
+              )}
+              {relation === 'none' && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => void actFriend('request')}
+                  disabled={friendBusy}
+                >
+                  {friendBusy ? '发送中…' : '加为好友'}
+                </button>
+              )}
+              {relation === 'outgoing' && (
+                <span className="friend-hint">好友申请已发出，等对方回应</span>
+              )}
+              {relation === 'incoming' && (
+                <>
+                  <span className="friend-hint">对方想加你为好友</span>
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    onClick={() => void actFriend('accept')}
+                    disabled={friendBusy}
+                  >
+                    接受
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm profile-rename"
+                    onClick={() => void actFriend('decline')}
+                    disabled={friendBusy}
+                  >
+                    拒绝
+                  </button>
+                </>
+              )}
+              {relation === 'friends' && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm profile-rename"
+                  onClick={() => void actFriend('remove')}
+                  disabled={friendBusy}
+                >
+                  解除好友
+                </button>
+              )}
+              {friendError && <span className="friend-error">{friendError}</span>}
             </div>
           )}
         </div>

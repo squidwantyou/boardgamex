@@ -152,6 +152,11 @@ export function Preview() {
                 公开房间
               </a>
               {me && (
+                <Link to="/friends" className="pv-nav-keep">
+                  好友
+                </Link>
+              )}
+              {me && (
                 <Link to={`/p/${me.id}`} className="pv-nav-keep pv-me">
                   <span className="pv-me-dot" aria-hidden />
                   {me.name}

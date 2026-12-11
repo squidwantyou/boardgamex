@@ -146,6 +146,24 @@ CREATE TABLE IF NOT EXISTS match_rating_changes (
   PRIMARY KEY (match_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_rating_changes_user ON match_rating_changes(user_id, match_id);
+
+-- 好友：接受后存两条有向边（A→B 与 B→A），查询「我的好友」只需一次索引扫描。
+-- 未接受前只占 friend_requests 一行，不写 friends。
+CREATE TABLE IF NOT EXISTS friends (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  friend_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, friend_id)
+);
+CREATE INDEX IF NOT EXISTS idx_friends_user ON friends(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS friend_requests (
+  from_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  to_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (from_id, to_id)
+);
+CREATE INDEX IF NOT EXISTS idx_friend_requests_to ON friend_requests(to_id, created_at DESC);
 `);
 
 // —— 迁移：为旧库补上账号字段（全部可重复执行） ——

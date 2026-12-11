@@ -163,6 +163,22 @@ try {
   for (const c of [A, B]) {
     const r = await c.api('/api/me');
     if (r.status !== 200) throw new Error(`${c.label} 会话失败 ${r.status}`);
+    c.userId = r.body.user.id;
+  }
+
+  // 好友页：A 申请 B、B 接受，再以 A 的视角截图（会留下一对测试游客好友，无对局副作用）
+  if (ONLY.includes('friends') || ONLY.includes('profile-friend')) {
+    await A.api('/api/friends/request', {
+      method: 'POST',
+      body: JSON.stringify({ userId: B.userId }),
+    });
+    await B.api('/api/friends/accept', {
+      method: 'POST',
+      body: JSON.stringify({ userId: A.userId }),
+    });
+    await shot('friends', BASE + '/friends', A.cookie, 'desktop');
+    await shot('friends', BASE + '/friends', A.cookie, 'mobile');
+    await shot('profile-friend', BASE + '/p/' + B.userId, A.cookie, 'desktop');
   }
 
   // 大厅（未登录态）

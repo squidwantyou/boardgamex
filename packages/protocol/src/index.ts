@@ -326,6 +326,41 @@ export interface PlayerProfile {
   /** 每个玩过的游戏的 Elo；按最近结算时间倒序 */
   ratings: GameRating[];
   matches: ProfileMatch[];
+  /** 当前登录者与被查看玩家的好友关系；未登录恒为 none */
+  relation: FriendRelation;
+  /** 此刻是否有任一 socket 连着；只有自己或好友可见，其他人恒为 false */
+  online: boolean;
+}
+
+/* ------------------------------------------------------------------ */
+/* 好友                                                                 */
+/* ------------------------------------------------------------------ */
+
+/** 当前登录者与目标玩家的关系。incoming = 对方申请了我，outgoing = 我已申请对方。 */
+export type FriendRelation = 'self' | 'friends' | 'incoming' | 'outgoing' | 'none';
+
+export interface FriendEntry {
+  id: string;
+  name: string;
+  bio: string | null;
+  /** 已注册账号；游客也能加好友，这里只用于展示 */
+  registered: boolean;
+  online: boolean;
+  /** 成为好友的时间（毫秒时间戳） */
+  since: number;
+}
+
+export interface FriendRequestEntry {
+  id: string;
+  name: string;
+  createdAt: number;
+}
+
+/** `GET /api/friends`：好友 + 收到/发出的申请，只返回当前登录者自己的数据。 */
+export interface FriendLists {
+  friends: FriendEntry[];
+  incoming: FriendRequestEntry[];
+  outgoing: FriendRequestEntry[];
 }
 
 export interface GameEvent {

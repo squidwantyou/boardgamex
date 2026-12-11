@@ -29,12 +29,23 @@ import {
 import { hashPassword, verifyPassword } from './password.js';
 import { config } from './config.js';
 import { getPlayerProfile } from './profiles.js';
+import {
+  acceptFriendRequest,
+  declineFriendRequest,
+  listFriends,
+  removeFriend,
+  sendFriendRequest,
+} from './friends.js';
 import { attachInbox, buildProgress, readRecentFeedback } from './progress.js';
 
 const createMatchBody = z.object({
   gameId: z.string().min(1).max(32),
   visibility: z.enum(['public', 'private']).default('public'),
   options: z.record(z.union([z.string(), z.array(z.string())])).optional(),
+});
+
+const friendTargetBody = z.object({
+  userId: z.string().min(1).max(64),
 });
 
 const feedbackBody = z.object({
@@ -259,6 +270,39 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     const viewer = userFromCookieHeader(request.headers.cookie);
     return getPlayerProfile(id, viewer?.id ?? null);
+  });
+
+  /* ------------------------------ 好友 ------------------------------ */
+
+  app.get('/api/friends', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    return listFriends(user.id);
+  });
+
+  app.post('/api/friends/request', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const body = friendTargetBody.parse(request.body ?? {});
+    return { relation: sendFriendRequest(user.id, body.userId) };
+  });
+
+  app.post('/api/friends/accept', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const body = friendTargetBody.parse(request.body ?? {});
+    return { relation: acceptFriendRequest(user.id, body.userId) };
+  });
+
+  app.post('/api/friends/decline', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const body = friendTargetBody.parse(request.body ?? {});
+    declineFriendRequest(user.id, body.userId);
+    return { ok: true };
+  });
+
+  app.delete('/api/friends/:userId', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const { userId } = request.params as { userId: string };
+    removeFriend(user.id, userId);
+    return { ok: true };
   });
 
   app.get('/api/matches', async (request) => {

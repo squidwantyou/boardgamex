@@ -1,0 +1,156 @@
+.friends-page {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 30px 24px 64px;
+}
+
+.friends-head {
+  margin: 18px 0 22px;
+}
+
+.friends-head h1 {
+  margin: 4px 0 8px;
+  font-family: var(--serif);
+  font-size: clamp(28px, 4vw, 38px);
+  letter-spacing: 0.02em;
+}
+
+.friends-head .muted {
+  max-width: 60ch;
+  line-height: 1.65;
+  font-size: 13.5px;
+}
+
+.friends-page .panel {
+  padding: 20px 22px;
+  margin-bottom: 18px;
+}
+
+.friends-page .panel-head {
+  margin: 0 0 8px;
+}
+
+.friends-page .friends-empty,
+.friends-page .friends-placeholder {
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.friends-page .friends-error {
+  margin: 0 0 14px;
+}
+
+.friend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.friend-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 13px 2px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.friend-row:first-child {
+  border-top: 0;
+}
+
+.friend-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.friend-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.friend-name:hover {
+  color: var(--accent);
+}
+
+.friend-sub {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.friend-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.online-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.online-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ok) 18%, transparent);
+}
+
+.friend-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in oklab, var(--ok) 38%, transparent);
+  border-radius: 999px;
+  color: var(--ok);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.friend-hint {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.friend-error {
+  color: var(--danger);
+  font-size: 12.5px;
+}
+
+.friend-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .friends-page {
+    padding: 20px 16px 48px;
+  }
+
+  .friends-page .panel {
+    padding: 16px;
+  }
+
+  .friend-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .friend-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}

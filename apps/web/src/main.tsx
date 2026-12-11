@@ -6,6 +6,7 @@ import './styles/theme.css';
 import './styles.css';
 import './styles/waiting-paper.css';
 import './styles/profile.css';
+import './styles/friends.css';
 import './styles/chat-drawer.css';
 import './styles/chat-compose.css';
 import './styles/theme-ji.css';
