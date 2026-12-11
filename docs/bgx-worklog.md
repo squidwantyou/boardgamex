@@ -288,3 +288,12 @@
 - 23:01–23:03 · 修 #152：`engine.ts` 自身牺牲分支对复活药剂 + 盾替代改记 `deferredShield`（先不弃盾/不加水晶/不写牺牲日志），候选池只取原弃牌堆顶 5 张；`pendingChoice.options.deferredShieldUid` 带到 `resolve-choice`，在「其余 N 张沉底」后 `sacrificeShieldAfterEffect()` 再让盾离场、进弃牌堆、+10 水晶并写日志；弃牌区空发分支同样后结算。新增 `resolution-v2.test.ts` 回归（候选不含盾、盾未离场/水晶未变、结算后弃牌堆序与 +10、日志顺序）。
 - 23:04 · 验证与部署：`@bgx/seasons` **1503 tests** 全过、build；纯服务端改动，未动协议/宿主接缝，故未重跑 `@bgx/server`；`deploy-local.sh` 23:04:39 完成、healthz OK，入口 `index-CpYffrlO.js` / CSS `index-pHP_hvJh.css` 不变（bundle 未变）。
 - 23:08–23:10 · 文档：台账 #152/#153 行、§9 T9.26 勾选/T9.27 待确认、§0、§12 新增当日条目与「仍 open」、本 worklog、TO_GPT；`bgx_seasons/docs/` rsync 到 `/opt/bgx/app/bgx_seasons/docs/` 后复核 `/api/progress`。
+
+### 2026-12-12 04:00–04:1x 四季班：反馈 #153 随机先手（T9.27）
+- 04:00 · 开工核查：`free -m` available 1223MB；已读 `FILE-MAP.md` §0/§7、`architecture/README.md` §3.3/§4、`seasons-migration.md` §0/§9/§12、`TO_GPT.md` §0.1/§3.1/§4/§17、根 `TO_DS.md` 全文（2026-12-04 版）。**已读 TO_DS.md：结论 = `702bb3f` 控制台交付已在 main 历史内，无新交付；待办 = §6 回执由 12-03/12-04 班完成，无四季新增项。**
+- 04:00 · TO_DS 回传/同文：`bgx_seasons/TO_DS.md` 不存在（同级包目录）→ **无回传、同文**。
+- 04:01 · 分支：`git -C bgx_seasons ls-remote --heads origin main Angel-develop` → main `e319271`（= 本地 HEAD）、Angel-develop `702bb3f`（`merge-base --is-ancestor` 通过）→ **无新交付，本轮不整合**。
+- 04:01 · inbox 清空 **0 条**（`feedback` 表 125 条 / 最新 #153 与台账双向差集为空，上一班已补入）。
+- 04:04 · 修 #153（T9.27）：`engine.ts` `setup()` 在抽完 `seed` 后 `const startSeat = rng.int(playerCount)`，写进 `startPlayer`/`currentPicker`（全部座位均匀，2v2 整桌 4 座位、不按队各抽一人——先手只是顺序起点，不影响分队与轮抽），开局日志追加「；随机先手：座位 N」。测试：`engine.test.ts` 加 `pinStart()` 把关心结算的老用例固定回座位 0、`teamActionPhase` 改按 `currentPicker` 选骰、2v2 长回归固定先手；新增 4 条随机先手用例（同 seed 稳定、40 seed 覆盖两座、日志座位号、非先手 `not_your_turn`、60 seed 覆盖 2v2 四座）。
+- 04:04 · 验证与部署：`@bgx/seasons` **1507 tests** 全过、`build`；纯服务端改动，另跑 `@bgx/server test` **20 文件 145 tests** 全过；`deploy-local.sh` 04:04:41 完成、healthz `{"ok":true}`，入口 `index-CpYffrlO.js` / CSS `index-pHP_hvJh.css` 不变；`/opt/bgx/app/bgx_seasons/dist/server/engine.js` 含「随机先手」。
+- 04:10 · 文档：台账 #153 改「已修复」并写哈希/改法（统计 125 条：已修复 70→71、未处理 6→5）、§9 T9.27 勾选、§0、§12 新增当日条目并把「待确认」改成已裁定、`TO_GPT.md` §2/§5、本 worklog；`docs/` rsync 到 `/opt/bgx/app/bgx_seasons/docs/` 后复核 `/api/progress`。
