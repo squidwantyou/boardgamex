@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-11 04:04 新增「天命所归」开局（#100，跳过轮抽直接 9 张）并部署，入口 `index-dYVBcJK-.js` / CSS `index-BCHLSvRq.css`，**1502 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
+| 当前任务 | 2026-12-11 23:04 修复 #152「复活药剂 + 泽拉神盾」结算顺序（纯服务端，入口 `index-CpYffrlO.js` / CSS `index-pHP_hvJh.css` 不变），**1503 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）、T9.27（#153 随机先手，2v2 待确认）；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-11 04:04 |
+| 最后更新 | 2026-12-11 23:10 |
 
 ## 1. 目标与边界
 
@@ -233,6 +233,8 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.23 反馈 #146（2026-12-10 04:04 部署，入口 `index-D1H11pul.js` / CSS `index-CWqISwVJ.css`）：轮抽显示「N 张正在被挑选」。`Panel.tsx` 的 `waitingSeat` 在 draft 阶段原用 `game.currentPicker`（选骰字段、draft 恒为 0），会显示「等待 座位 1 行动」且可能指错人；现 draft 返回 null。新增 `draftPending = game.players.filter(p => !p.draftPicked).length`（本轮未选牌人数，即正在被挑的张数，不泄露牌面），顶部状态条显示「等待其他玩家 · 还有 N 张牌正在被挑选」，操作条「轮抽 · 第 X / 9 轮 · 还有 N 张正在被挑选」，轮抽面板 `.ss-draft-note`「轮到你选牌/等待其他玩家 · 还有 N 张牌正在被挑选」（`flex:1 0 100%`）。新增 `src/web/panel-draft.test.tsx` 3 例，1497 tests；截图 `apps/web/shots/20261210-0405-draft146/`。不改引擎、不阻塞出牌。
 - [x] T9.24 反馈 #151（2026-12-10 23:15 部署，入口 `index-BUqqCINP.js`，纯服务端）：「财富之手」给元素护符减免水元素，实际扣掉的是土元素。根因：`engine.ts` 的灵活费用召唤在有减免时走「按声明顺序截取 `declared.length - reduction` 个元素支付」——声明 `['water','earth']`、减免 water 时截取的是 `['water']`，于是把「减免」当成了「少付最后声明的一个」。改法：有 `discountedElements` 时按元素统计 `actualCost[element] = declared 数量 − 减免数量`，只扣这些、储备不足直接 `energy_low`；护符的 `paid` 仍记全部声明元素（规则复核 R05「减免后视为已支付」，见 `docs/audit/card-rules-fixes-2026-12-02.md:29`），所以水/土两个效果都会触发。新增 `engine.test.ts` 用例（减免水后 water=1、earth=0、+5 水晶且仍弹「水：选 2 能量」）。1501 tests。
 - [x] T9.25 反馈 #149（同次部署，入口 `index-BUqqCINP.js` / CSS `index-BCHLSvRq.css`）：远古药剂原本是「4 选 1 结算完再 3 选 1」，应改为先 4 选 2、再自选两者结算顺序。改法：`activation-handlers.ts` 的 `potion_of_the_ancients` 请求带 `pick: 2`；`ChoiceModal.tsx` 新增多选分支渲染（「已选 x / 2」，点满才启用确认，提交 `{ ids }`）；`engine.ts` 第一段校验两个不同效果后弹 `potion_of_the_ancients_order`（「先结算：…」「后结算：…」两个按钮），第二段把先选的效果立即结算、另一个包成 `potion_effect` 排进 `pendingQueue`，等前一个的摸牌/获得能量选择结算完再自动生效（所以「先获得能量再晶化」能晶化到新拿到的能量）。旧局的逐次 `{id}` 动作保留兼容；新增 `rework.test.ts` 引擎用例 + `src/web/choice-modal-potion.test.tsx` 两例（SSR 断言 4 个 aria-pressed 按钮、确认禁用/启用、顺序按钮文案）。截图 `apps/web/shots/potion-20261210/`（桌面 1440 / 手机 390，走真实引擎动作，`errors: []`、无横向溢出）。
+- [x] T9.26 反馈 #152（2026-12-11 23:04 部署，纯服务端，入口 `index-CpYffrlO.js` 不变）：「复活药剂」用泽拉神盾代替牺牲时，引擎在 `activationRequest()` 之前就把盾追加进 `costed.discard`，药剂取 `discard.slice(-5)` 候选时会包含刚牺牲的盾，能被挖回。改法：`engine.ts` 的自身牺牲分支对复活药剂 + 盾替代记 `deferredShield`（不弃盾、不加水晶、不写牺牲日志），候选池只取原弃牌堆顶 5 张；`pendingChoice.options.deferredShieldUid` 传到 `resolve-choice`，在「其余 N 张按原顺序沉底」之后调用 `sacrificeShieldAfterEffect()`（盾离场 → 进弃牌堆 → +10 水晶 → 日志「牺牲「泽拉神盾」代替本次牺牲的代价」）；弃牌区为空而药剂空发的分支同样在效果日志后结算盾。新增 `resolution-v2.test.ts` 回归（候选不含盾、选牌前盾仍在场且水晶 100、结算后弃牌堆序 rest→盾且水晶 110、日志顺序）。1503 tests。
+- [ ] T9.27 反馈 #153：开局随机玩家先开始。现 `setup()` 固定 `startPlayer: 0` / `currentPicker: 0`，2 人局恒为座位 1 先选骰。改法（下轮）：`setup()` 用 `rng` 在活跃座位中抽 `startPlayer` 并写开局日志。**待确认**：2v2 组队局「先手」是队内随机还是整桌随机、是否影响轮抽顺序；裁定前不改。
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.7 **需框架班**：反馈 #104 聊天框增加「半展开」常驻模式（右下角，同时能看最新 log 与最新发言）。现状只有收起/全展开两态，代码在 `apps/web/src/pages/MatchPage.tsx` + `apps/web/src/styles/chat-drawer.css`
@@ -537,8 +539,17 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 台账 #100 改「已修复」并写哈希，未处理 6→5；因部署早于改台账，`docs/` 需 rsync 到 `/opt/bgx/app/bgx_seasons/docs/` 后复核 `/api/progress`。
 - **待确认**：#100 附带的「可以增加变体，不需要的牌可以弃牌一次」——弃几张、何时弃（组牌前/后）、是否重摸、是否影响牌堆张数均未说明；本轮只做「跳过轮抽直接 9 张」，变体未实现，等用户口径。
 
+## 2026-12-11 · 23:00 班：反馈 #152「复活药剂」与泽拉神盾的结算顺序
+- #152（主人自写，优先处理）：复活药剂 + 盾的组合，结算时先把盾放进弃牌堆，导致药剂的弃牌堆顶 5 选 1 能把刚牺牲的盾挖回来。应「先结算完复活药剂，再牺牲盾」。
+- 根因：`bgx_seasons/src/server/engine.ts` 的自身牺牲分支（`activate()` 内 `activationHandler?.sacrifice`）先 `discard: [...costed.discard, removed]` + `played` 移除，之后才 `activationRequest()`；`potion_of_resurrection.request` 取 `state.discard.filter(u !== cardUid).slice(-5).reverse()`，盾已在其中。
+- 改法：复活药剂 + `sacrificeUid !== cardUid` 时只记 `deferredShield = removed`，不弃盾/不加水晶/不写「牺牲」日志，候选池因此只有原弃牌堆顶 5 张；`pendingChoice.options.deferredShieldUid` 随 `pendingCards` 传给 `resolve-choice`，在 `potion_of_resurrection` 分支「其余 N 张按原顺序置于弃牌堆底」之后调用新增的 `sacrificeShieldAfterEffect()`：盾从 `played` 移除（`cardSacrificed`）→ 进弃牌堆顶 → `gainCrystals(+10)` → 日志「牺牲「泽拉神盾」代替本次牺牲的代价」。弃牌区为空时 6848 行的空发分支也在「弃牌区内没有任何卡牌」之后结算盾。其它自牺牲药剂（知识/生命/梦境/力量/远古）行为不变，盾替代仍先离场（它们不读弃牌堆）。
+- 验证：新增 `src/server/resolution-v2.test.ts` 回归（候选恰为原弃牌堆顶 4 张且不含盾、选牌前盾仍在场/水晶未变、结算后弃牌堆序 `rest→盾` 且水晶 +10、日志顺序在药剂之后）；`@bgx/seasons` **1503 tests** 全过、`build`；纯服务端改动，入口 `index-CpYffrlO.js` / CSS `index-pHP_hvJh.css` 不变。
+- 部署 23:04:39 `deploy-local.sh` 完成、healthz `{"ok":true}`；台账 #152 补「已修复」（# 号 = feedback.id），#153 补「未处理」；统计 125 条（已修复 67→68、未处理 7→8）。
+- **待确认（T9.27）**：反馈 #153「开局随机玩家先开始」——2 人局语义清楚（现在固定座位 1 先选骰）；2v2 组队局先手归属、是否影响轮抽顺序未定义，裁定后再改 `setup()`。
+
 ## 仍 open（截至 2026-12-11）
 - #80 背景图每操作一步放大一格（待确认；#92 自称无法复现，不据此关闭）。
+- #153 开局随机先开始（2026-12-11 新收 idea，T9.27；2v2 先手归属待确认）。
 - #100「天命所归」已于 2026-12-11 04:04 关闭（T9.12，跳过轮抽已上线；「可弃牌一次」变体仍待确认）；#102 远古药剂取回后再激活（待确认；#103 已按「离场清激活标记」修复）。
 - #87 暂离状态（未处理）。
 - #143 已于 2026-12-09 关闭（T9.19）；#147 于 2026-12-09 23:08 关闭（T9.22）；#146 于 2026-12-10 04:04 关闭（T9.23）；#149/#151 于 2026-12-10 23:15 关闭（T9.25/T9.24）。

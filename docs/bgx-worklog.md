@@ -279,3 +279,12 @@
 - 06:03 · 部署 `deploy-local.sh` 06:03:00 完成，healthz ok，线上入口 **`index-CpYffrlO.js` / `index-pHP_hvJh.css`**；`/api/progress` totals `done 130 / partial 9 / todo 7`（台账更新前）。
 - 06:04 · 线上验收：游客公开房 `naQ6Gr7C`（天命+五福+双扩展）`optionSummary` 三标签正确；截图 `apps/web/shots/202612110603/lobby-rooms-{desktop,mobile}.png`（scroll 到房间区，peak 505MB，`errors: []`），移动端单行内换行不溢出；拍完已解散该房。
 - 06:05 · 文档：台账 #144 改已修复、#150 补齐；计划 §1 新增 B27、旧 B11 占位补勾；本 worklog；TO_GPT 记本轮。`git status` 见提交。
+
+### 2026-12-11 23:00–23:12 四季班：反馈 #152 复活药剂与盾的顺序
+- 23:00 · 开工核查：`free -m` available 1618MB；已读 `FILE-MAP.md` §0/§7、`architecture/README.md` §3.3/§4、`seasons-migration.md` §0/§9/§12、`TO_GPT.md` 全文、根 `TO_DS.md` 全文（仍是 2026-12-04 版）。**已读 TO_DS.md：结论 = 控制台 `702bb3f` 已在 main 历史内，无新交付；待办 = §6 回执已由 12-03/12-04 班完成，无四季新增项。**
+- 23:00 · TO_DS 回传/同文：`cmp` 前置 `bgx_seasons/TO_DS.md` 不存在（同级包目录）→ **无回传、同文**。
+- 23:00 · 分支：`git -C bgx_seasons ls-remote --heads origin main Angel-develop` → main `9784de0`（= 本地 HEAD = origin/main）、Angel-develop `702bb3f`（`merge-base --is-ancestor` 通过）→ **无新交付，本轮不整合**。
+- 23:00 · inbox 清空 **2 条（id 152、153）**：#152（主人自写 `secret_priority=1`）复活药剂+盾结算顺序；#153 idea 开局随机先手。两条按 feedback.id 补入 `bgx_seasons/docs/games/seasons-feedback-triage.md`（#152 同班修复关闭、#153 未处理记 T9.27），统计 125 条。
+- 23:01–23:03 · 修 #152：`engine.ts` 自身牺牲分支对复活药剂 + 盾替代改记 `deferredShield`（先不弃盾/不加水晶/不写牺牲日志），候选池只取原弃牌堆顶 5 张；`pendingChoice.options.deferredShieldUid` 带到 `resolve-choice`，在「其余 N 张沉底」后 `sacrificeShieldAfterEffect()` 再让盾离场、进弃牌堆、+10 水晶并写日志；弃牌区空发分支同样后结算。新增 `resolution-v2.test.ts` 回归（候选不含盾、盾未离场/水晶未变、结算后弃牌堆序与 +10、日志顺序）。
+- 23:04 · 验证与部署：`@bgx/seasons` **1503 tests** 全过、build；纯服务端改动，未动协议/宿主接缝，故未重跑 `@bgx/server`；`deploy-local.sh` 23:04:39 完成、healthz OK，入口 `index-CpYffrlO.js` / CSS `index-pHP_hvJh.css` 不变（bundle 未变）。
+- 23:08–23:10 · 文档：台账 #152/#153 行、§9 T9.26 勾选/T9.27 待确认、§0、§12 新增当日条目与「仍 open」、本 worklog、TO_GPT；`bgx_seasons/docs/` rsync 到 `/opt/bgx/app/bgx_seasons/docs/` 后复核 `/api/progress`。
