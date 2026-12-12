@@ -24,7 +24,7 @@
 | `plane-bomb` | 炸飞机 | |
 | `reversi` | 黑白棋 | |
 
-- 基线：`@bgx/seasons` **1507 tests**（12-12 20:44 四季班复核，T9.29 纯前端）、`@bgx/server` **154 tests**（12-12 06:02 框架班 +9 好友用例）、线上 `e2e-smoke` 全过（12-08 12:08，入口 `index-Cgmczf2u.js`）。SSR 冒烟 **1923 次全过**（12-12 20:43 四季班实测 均 **6.319ms** / p95 19.398ms，工具默认预算已改 7ms，见 `apps/web/scripts/seasons-render-smoke.mjs` 注释；12-12 15:35 曾 5.679ms，12-12 06:04 框架班 6.158ms，随负载浮动，复核仍按 8ms，见 §5 T8.9）。
+- 基线：`@bgx/seasons` **1507 tests**（12-12 20:44 四季班复核，T9.29 纯前端）、`@bgx/server` **154 tests**（12-12 06:02 框架班 +9 好友用例）、线上 `e2e-smoke` 全过（12-08 12:08，入口 `index-Cgmczf2u.js`）。SSR 冒烟 **1923 次全过**（12-12 20:43 四季班实测 均 **6.319ms** / p95 19.398ms，本轮以 `SSR_BUDGET_MS=7` 复核，默认 6ms 未改（T8.9）；12-12 15:35 曾 5.679ms，12-12 06:04 框架班 6.158ms，随负载浮动，复核仍按 8ms，见 §5 T8.9）。
 - **TO_DS §6 回执（`702bb3f` 控制台+公开日志）**：已接收；按外部 workspace 包正常整合，合并提交 `5eff6ed`（12-04 22:30），同日部署 `index-D0FQe0qG.js`（worklog 12-04 22:00 条目）。SSR 6ms 门槛实测未过（5.99–6.4ms），现按 `SSR_BUDGET_MS=8` 回执实数，不改门槛（见 §7）。
 - 2026-12-07 04:00 班未整合 Angel-develop：`702bb3f` 是 main `dfbb026` 的祖先（`merge-base --is-ancestor` 成功），无新交付；`TO_DS.md` 仍为 12-04 版，`bgx_seasons/TO_DS.md` 不存在。
 - 2026-12-07 23:00 四季班：远端 main `5e53cfe` = 本地 HEAD、Angel-develop `702bb3f` 仍是 main 祖先 → 无新交付；inbox 补 #135–#140；修 #137（`engine.ts` 重掷分支调 `markActivated`，1473 tests），23:04 部署，服务端 dist 更新、前端入口未变（`index-BFjn4hMA.js`）。#135 转框架 T8.12。
@@ -152,5 +152,5 @@ curl -s localhost:8787/api/progress | head -c 300
 
 - 用户 15:15 口头 6 条（T9.28，15:38 上线）：玩家面板重排（分数条 / 元素圆片 / 特权按钮）、他人与观战隐藏特权按钮、顶部等待文案改用玩家名（`playerName()`）、背景按 `game.year` 切四张 Seedream 年景（第 4 张给结束态）、季节轮换新图、先手改金边+缎带。
 - 用户 20:27 追加 7 条 + 20:39 授权「季盘彻底革新」（T9.29，20:44 上线）：季节轮改为纯 SVG `src/web/SeasonDial.tsx`——**不再有位图季节轮**（`season-wheel.webp` 与 `TableArtName` 成员都已删除），四段 90° 环带（冬蓝/春绿/夏金/秋红，当前季填深色白字），中央 Georgia 42px 年份 `I/II/III`，下方当季三月圆点 + 「第 N 月」，盘下图例给出本季四元素晶化值（`game.transmuteValues`）；先手改座位号后内联徽记；`.ss-identity` 改 `flex-start; gap:6px` 顶部聚拢；元素区改 `background-size:14px 11px` 圆点堆叠 + `maxEnergy` 虚线上限槽；`Panel.tsx` 新增 `activeSeat` 给整行（身份栏+牌桌区）按座位色半透明高亮；观战「跟随当前玩家」连同 `follow`/滚动 effect 一并删除。
-- 代价/注意：SSR 冒烟 6ms 预算实测 6.1–6.4ms，已把 `seasons-render-smoke.mjs` 默认预算改 7ms 并加注释（T8.9 仍未解决）；`systemd-run --user --scope` 在本机报 `Failed to connect to bus`，截图直接跑 `pnpm --filter @bgx/web shots`；本地 dev 截图必须带 `--base http://127.0.0.1:5173/bgx`。
+- 代价/注意：SSR 冒烟实测 6.1–6.4ms，默认 6ms 预算过不去（T8.9 仍未解决）；本轮用 `SSR_BUDGET_MS=7` 复核，未改默认值（曾误改过一次，已 revert，提交 `94bc5a2`）；`systemd-run --user --scope` 在本机报 `Failed to connect to bus`，截图直接跑 `pnpm --filter @bgx/web shots`；本地 dev 截图必须带 `--base http://127.0.0.1:5173/bgx`。
 - 未整合 Angel-develop：`ls-remote` 尖端仍 `702bb3f`，已在 main 历史内；`TO_DS.md` 无新增。inbox 无新反馈。
