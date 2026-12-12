@@ -181,3 +181,15 @@ curl -s localhost:8787/api/progress | head -c 300
 - 给你留两个约束：①`apps/web/scripts/seasons-render-smoke.mjs` 硬断言「到你选择季节骰子」（反馈 #84），选骰分支文案不能改，改了就 smoke 失败；②`myTurn` 三元里直接比较 `game.phase` 会触发 TS2367（分支收窄），文案先算成常量再用。
 - 验证：`@bgx/seasons` 1509 tests（新增 `src/web/player-identity-energy.test.tsx` 2 例）、`@bgx/web` build、smoke 6.054ms（`SSR_BUDGET_MS=7`）；线上截图 `apps/web/shots/202612122223|2224|2225/play-{desktop,mobile}.png`（`errors: []`）。
 - 未整合 Angel-develop（`ls-remote` 尖端未变）；`TO_DS.md` 无新增；inbox 无新反馈。
+
+## 14. 2026-12-12 23:21 四季班交接（T9.32 → T9.33）
+
+- 反馈 #155（2026/12/12 21:00，建议）：「轮抽完分牌，别再逐年选，要三年同时分派并且可以调整，最后按确认键锁定。」旧流程是 `organize` 第 1 年 → `organize` 第 2 年（引擎自动把剩 3 张补第 3 年），不能回头也不能跨年换牌。
+- 协议：`src/protocol/seasons.ts` 的 action union 新增 `organize-all`，`years` 为 `[[uid,uid,uid],[uid,uid,uid],[uid,uid,uid]]`（zod 三段 tuple）；旧 `organize` / `organize-reset` 保留，旧局回放与旧客户端不受影响。宿主若做动作白名单/类型收窄，需要放行新 type。
+- 引擎：`engine.ts` 新增 `organizeAll(state, seat, years)`。入口一次校验 phase=`organize`、座位未 done、9 个 uid 不重复且全部来自 `drafted`；按「第 1 年 3 张 → hand，第 2 年 3 张 → library2，第 3 年 3 张 → library3」原子落位，置 `organizeDone`，写「完成组牌」日志和 `organize_complete` 事件；所有未认输座位都完成后才 `startTournament`。少牌/多牌/重复/外来 uid 全部拒绝，不会部分生效。
+- 前端：`Panel.tsx` 删掉旧的逐段 `organizePicked`，新增 `OrganizeBoard`（三个年份 lane + 待分派池）。点池中牌或槽内牌选中 → 点空槽放入；点已占用槽把原牌换到手上再落位，因此满三年之间也能直接互换；「全部重分」只清本地槽位、不发服务端 reset；「确认锁定三年」在 9/9 前禁用、一次提交三年。纯逻辑在 `src/web/organize-plan.ts`（`initialOrganizeSlots`/`placeOrganizeCard`/`organizeYears`/`organizePool`），便于单测和 SSR。
+- 布局：桌面 `.ss-organize-board` `max-width:820px` 居中——默认展开的聊天抽屉从 x≈940 起，900px 时第 3 年最后一列会被盖住；手机 lane 单列、槽位 `repeat(3,minmax(0,1fr))`（约 100px，原 56px 看不清牌名），操作行居中（`flex-end` 会让确认键落到聊天抽屉下面）。截图在 1280×800 / 390×844×2 下均无横向溢出。
+- 验证：`engine.test.ts` +2（原子落位并进 play；重复/外来/已完成拒绝）、`organize-plan.test.ts` +3；`@bgx/seasons` **1514 tests** 全绿 + build；宿主 `@bgx/server` **154 tests**；`@bgx/web build` 入口 `index-B-yZBWMB.js` / CSS `index-AK5-nuk0.css`；SSR smoke **5.810ms / p95 17.607ms / 1923 次**。Playwright E2E 真实页面：两人轮抽→A 点满 9 槽（池 0）→跨年互换→确认（`organizeDone=true`）→B 提交→phase=`play`，`errors: []`。
+- 截图：`apps/web/shots/202612122310/organize-filled-{desktop,mobile}.png`（填满状态）、`apps/web/shots/202612122322/organize-{desktop,mobile}.png`（空盘）。
+- 遗留：9 张池里有 2 张卡面空白（`cardArt(printedId)` 无映射），是既有素材覆盖问题、与本反馈无关；后续安排一次 94 张卡图与 `printedId` 全量对照。组牌 UI 若要更紧凑，可把「待分派」池改成横向滚动单行。
+- 未整合 Angel-develop：`ls-remote` 尖端仍 `702bb3f`，是本地 `main 33b2859` 的祖先，无新交付；`TO_DS.md` 无新增（2026-12-04 版，所述 702bb3f 控制台已在 main 内）；inbox 新 1 条 #155 已修复关闭。

@@ -12,8 +12,8 @@
 | 项目 | 内容 |
 | --- | --- |
 | 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署；牌桌 UI 于 2026-12-12 15:38 做视觉重做（身份栏布局、逐年背景、新季节轮、先手样式），入口 `index-DRntM30s.js` / CSS `index-D3lwrzZm.css` |
-| 当前任务 | 牌桌视觉第五轮（T9.32，用户 2026-12-12 22:16）：元素槽真实元素图、自己的回合固定「你的回合行动」、骰池/手牌分隔并删手牌筛选；2026-12-12 22:23 部署 `index-DaRbh-Rm.js` / `index-rcp2A6wV.css`。上一轮（T9.31，用户 2026-12-12 21:27）：左上恢复官方四季盘（`702bb3f` 原图，含四季色带与元素晶化值）+ 顶部年份/季节/月胶囊 + 盘心 SVG 大号罗马数字；删四季晶化卡。2026-12-12 21:44 部署 `index-Da-Anj5P.js` / `index-BKgCFL8-.css`。下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
-| 最后更新 | 2026-12-12 22:26 |
+| 当前任务 | 组牌交互（T9.33，反馈 #155，2026-12-12 23:21）：`OrganizeBoard` 三年同时分派——3 个年份 lane + 待分派池，点空位放入、点已有牌跨年交换、「全部重分」只清本地、「确认锁定三年」一次提交；协议 `organize-all`、引擎 `organizeAll`。部署 `index-B-yZBWMB.js` / `index-AK5-nuk0.css`，1514 tests。上一轮 T9.32 元素真图/回合文案/手牌分隔，再上一轮 T9.31 官方四季盘。下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
+| 最后更新 | 2026-12-12 23:26 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -562,3 +562,12 @@
 - 状态条：`myTurnLabel` 常量（你的回合行动 / 请选牌 / 请组牌 / 请完成选择），选骰分支保留「到你选择季节骰子」（宿主冒烟断言），末尾兜底「等待其他玩家行动」。
 - 手牌区：`.ss-hand` 加 `border-top` + 顶部渐隐阴影，删「全部类型 / 原始顺序」两个 select 与 `handFilter/handSort/sortedHand`。
 - 测试：新增 `player-identity-energy.test.tsx`（1509 tests）；构建 + smoke 6.054ms；截图 `apps/web/shots/202612122223|2224|2225/`。
+
+## 2026-12-12 23:21 · 组牌三年同时分派（T9.33 / #155）
+- 触发：反馈 #155「轮抽完分牌，别再逐年选，要三年同时分派并且可以调整，最后按确认键锁定」。旧 UI 是第 1 年提交 → 第 2 年提交时引擎自动补第 3 年，不能回头/换位。
+- 结构：`Panel.tsx` 删 `organizePicked` 与两段提交，新增 `OrganizeBoard`（`src/web/OrganizeBoard` 组件在 Panel 同文件内）——三列年份 lane（第 1 年「起始手牌」、第 2/3 年「牌库」，右上 x/3）+ 底部「待分派 n 张」池。
+- 交互：点池中/槽内牌选中 → 点空槽落位；点已占用槽把原牌换到手上再落位，因此满三年之间可直接交换；再点已选中的同一张取消；「全部重分」只把本地 `slots` 清空，不调服务端 reset；「确认锁定三年」在 9/9 前 `disabled`，一次发 `organize-all`。
+- 纯函数：`organize-plan.ts` 的 `emptyOrganizeSlots`、`initialOrganizeSlots(year1,year2,year3,done)`、`placeOrganizeCard(slots,selected,year,index)`、`removeOrganizeCard`、`organizeYears`（行优先展平）、`organizePool`（drafted 去掉已落位）；`OrganizeBoard` 只负责渲染与选中态。
+- 布局：`.ss-organize-lanes` 桌面 3 列、≤900px 单列；`.ss-organize-board` max-width 820（聊天抽屉从 940 起，900 会盖住第 3 年最后一列）；手机槽位 `repeat(3,minmax(0,1fr))`（约 100px），操作行居中。
+- 无障碍/可测：空槽 `aria-label="第 N 年 第 n 格"`，选中卡 `aria-pressed`，确认/重分按钮按 `已分派 n/9` 门控；`organize-plan.test.ts` 覆盖初始/落位/换位/重分。
+- 验证：1514 tests、build、宿主 154 tests、web build + smoke 5.810ms、Playwright 真实点击 E2E；截图 `apps/web/shots/202612122310/organize-filled-{desktop,mobile}.png` 与 `202612122322/organize-{desktop,mobile}.png`。

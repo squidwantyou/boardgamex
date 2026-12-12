@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-12 22:23 牌桌视觉第五轮（用户 22:16 追加 3 条，T9.32）已上线：面板元素槽改**真实元素图**（`elementArt` 水/火/土/风，22px，空槽仍是虚线圆），自己的回合状态条固定显示「你的回合行动」（不再有空状态），骰池与手牌之间加分隔线并删掉手牌区「全部类型 / 原始顺序」两个筛选；入口 `index-DaRbh-Rm.js` / CSS `index-rcp2A6wV.css`，**1509 tests**。上一轮 T9.31（用户 21:27 追加，T9.31）：左上**恢复官方四季盘**（`702bb3f` 的 400² 原图：四色季节环、12 个月份数字、内圈元素晶化值），顶部保留「I · 第 N 年 · X季 · 第 M 月」胶囊，盘心用 SVG 圆盘覆盖原图的年份章并显示大号 Georgia `I/II/III`，月份金环按 `game.month` 走；删掉 T9.30 的四季晶化卡（`SeasonBoard.tsx` + 四张季节图）；手机顶栏改单列（盘 → 状态 → 按钮）。入口 `index-Da-Anj5P.js` / CSS `index-BKgCFL8-.css`，**1507 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
+| 当前任务 | 2026-12-12 23:21 反馈 #155（T9.33）已上线：组牌改为**三年同时分派 + 可调整 + 确认锁定**，不再逐年两步。协议新增 `organize-all`，引擎 `organizeAll` 校验 9 张不重不漏、双方都完成才 `startTournament`；前端改 3×3 固定槽位 + 待分派区（点空位放入、点已有牌交换、全部重分、确认锁定），纯逻辑在 `src/web/organize-plan.ts`。入口 `index-B-yZBWMB.js` / CSS `index-AK5-nuk0.css`，**1514 tests**（engine 2 + organize-plan 3 新增）、宿主 154 tests、web build + smoke，Playwright E2E 实点填满/互换/确认后进 play。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-12 22:26 |
+| 最后更新 | 2026-12-12 23:25 |
 
 ## 1. 目标与边界
 
@@ -257,6 +257,16 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
   - 骰池/手牌分隔：`.ss-hand` 加 `border-top: 1px solid #c3b08c` + 顶部 8px 渐隐阴影；删手牌区两个 `<select>`（类型筛选/排序）与 `handFilter`/`handSort`/`sortedHand`，手牌始终按 `handCards` 原序。
   - 坑：宿主冒烟脚本 `apps/web/scripts/seasons-render-smoke.mjs` 硬断言「到你选择季节骰子」（反馈 #84），所以选骰分支文案**不能改**；改 `myTurn` 分支时还撞过 TS2367（branch 收窄后比较 `'draft'`）——把标签提成 `myTurnLabel` 常量解决。
   - 1507→1509 tests、`@bgx/web` build、smoke 6.054ms（`SSR_BUDGET_MS=7`）；截图 `apps/web/shots/202612122223|2224|2225/play-{desktop,mobile}.png`。
+
+- [x] T9.33 反馈 #155（2026-12-12 23:21 部署，入口 `index-B-yZBWMB.js` / CSS `index-AK5-nuk0.css`）：组牌由「先第 1 年、再第 2 年并自动补第 3 年」改为**三年同时分派、确认前可任意调整、最后一次锁定**。
+  - 根因：旧 UI 只有 `organize`（第 1 年）与 `organize-reset`，第 2 年提交时把剩余 3 张直接写第 3 年，没有回退、跨年互换或整盘预览；玩家反馈「别再逐年选」。
+  - 协议：`src/protocol/seasons.ts` 的 action union 加 `organize-all`，payload `years: [[number,number,number],[number,number,number],[number,number,number]]`，zod 用三段长度 3 的 tuple 校验；旧 `organize`/`organize-reset` 保留（旧局回放、旧客户端兼容）。
+  - 引擎：`src/server/engine.ts` 新增 `organizeAll(state, seat, years)` —— 校验 phase=`organize`、座位未 done、9 张扁平后不重复且全部来自 `drafted`；按槽位顺序写 `hand`（第 1 年）、`library2`（第 2 年）、`library3`（第 3 年），置 `organizeDone`、写「完成组牌」日志与 `organize_complete` 事件；所有未认输座位完成才 `startTournament`。旧 `organize` 的 year2 仍自动补 year3，行为不变。
+  - 前端：`Panel.tsx` 删 `organizePicked` 单卡暂存与逐段提交，新增 `OrganizeBoard`（3 个年份 lane + 「待分派」池）；点牌选中→点空槽放入，点已占用槽把该牌换到手上再落位，点池中牌把槽内牌退回池；「全部重分」只清本地槽位，不发 reset；「确认锁定三年」一次发 `organize-all`。纯函数 `src/web/organize-plan.ts`：`emptyOrganizeSlots`/`initialOrganizeSlots`/`placeOrganizeCard`/`removeOrganizeCard`/`organizeYears`/`organizePool`。
+  - 布局：`.ss-organize-board` 桌面 `max-width:820px` 居中（默认展开的聊天抽屉盖住 x≥940，900px 时第 3 年最后一张被遮）；手机 lane 单列、槽位 `repeat(3,minmax(0,1fr))`（约 100px/张，原 56px 太小）；操作行居中，避免确认键落到聊天抽屉下。`全部重分` 在 0/9 时禁用，`确认锁定三年` 在未满 9 张时禁用。
+  - 验证：`engine.test.ts` 新增 2 例（原子落位与开局、重复/外来/已完成拒绝）；`organize-plan.test.ts` 3 例（初始/落位换位/重分）；`@bgx/seasons` **1514 tests**（1509→1514），`@bgx/seasons build`；宿主 `@bgx/server` **154 tests**；`@bgx/web build` + smoke **5.810ms / p95 17.607ms / 1923 次**。
+  - E2E：`/tmp/seasons-e2e/e2e.mjs`（Playwright，真实页面点击）——两人建房→轮抽 9 张→A 页面点满 9 槽（池 0、已分派 9/9）→跨年点牌互换→「确认锁定三年」→ A `organizeDone=true`→B 用 `organize-all` 完成→phase=`play`，`errors: []`。截图 `apps/web/shots/202612122310/organize-filled-{desktop,mobile}.png`（填满状态）与 `apps/web/shots/202612122322/organize-{desktop,mobile}.png`（空盘）。
+  - 遗留：截图中 9 张池有 2 张卡面空白（`cardArt(printedId)` 无映射），是既有素材覆盖缺口、与本反馈无关，未在本轮修；记入 §12 供后续卡图审计。
 
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
@@ -647,3 +657,15 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 契约：宿主冒烟硬断言「到你选择季节骰子」不能改；新增 `player-identity-energy.test.tsx` 防回退。
 - 验证：1509 tests、build、smoke 6.054ms；22:23:29 部署；截图 `apps/web/shots/202612122223|2224|2225/`。
 - 下次：空槽是否也要淡化到几乎不可见（现在虚线圆略抢眼）待用户看；元素图 22px 时 8 槽刚好占满 206px，再加大就要换两行了。
+
+## 2026-12-12 · 23:21 组牌三年同时分派（T9.33 / #155）
+- 反馈 #155（2026/12/12 21:00，建议）：「轮抽完分牌，别再逐年选，要三年同时分派并且可以调整，最后按确认键锁定。」旧流程 `organize` 分两步：先第 1 年，再第 2 年时把剩下 3 张自动补进第 3 年；中间不能回头、不能跨年换牌，确认前也看不到完整三年。
+- 协议：action union 加 `organize-all`，`years` 为 3×3 tuple（三段各 3 个 uid）。旧 `organize`/`organize-reset` 保留，已完成的旧局回放不受影响。
+- 引擎：`engine.ts` 新增 `organizeAll()`。校验集中在入口：phase 必须是 organize、该座位未 done、9 个 uid 不能重复且每个都在 `drafted` 里；按 `[第1年 3 张][第2年 3 张][第3年 3 张]` 写 `hand/library2/library3`，置 `organizeDone`、写「完成组牌」日志与 `organize_complete` 事件；`allOrganized` 才 `startTournament`。错误码复用 `not_organize`/`already_organized`/`invalid_organize`（新增文案见引擎），不接受少牌、多牌或外来 uid。
+- 前端：`Panel.tsx` 的旧 `organizePicked` 单卡高亮与两段提交整体删除，新增 `OrganizeBoard`：三列年份 lane（标题「第 1 年 / 起始手牌」「第 2/3 年 / 牌库」、右侧 x/3）+ 底部「待分派」池。交互是「点池中或槽内的牌选中 → 点空槽落位；点已占用槽把原牌换到手上再落位；点池中牌把该槽退回池」；满三年之间可直接互换。「全部重分」只清本地槽位（不发服务端 reset），「确认锁定三年」在 9/9 前禁用、一次提交全部三年。纯逻辑抽到 `src/web/organize-plan.ts`，便于 SSR/单测。
+- 布局：桌面 `max-width:820px` 居中——默认展开的聊天抽屉从 x≈940 起，900px 时第 3 年最后一列会被盖住；手机 lane 单列、槽位改 `minmax(0,1fr)`（约 100px，原 56px 看不清牌名），操作行居中（`flex-end` 会把确认键塞到聊天抽屉下面）。截图核对桌面/手机均无横向溢出。
+- 验证：`engine.test.ts` +2（按序原子落位并进 play；重复 uid/外来 uid/已完成座位被拒），`organize-plan.test.ts` +3（初始槽位、落位与换位、重分），`@bgx/seasons` **1514 tests** 全绿；`@bgx/seasons build`；宿主 `@bgx/server` **154 tests**；`@bgx/web build`（`index-B-yZWBMB.js` / `index-AK5-nuk0.css`）；SSR smoke **5.810ms / p95 17.607ms / 1923 次**。
+- 真机路径 E2E：Playwright 建 2 人房、轮抽 9 张，A 在页面上逐张点满 9 槽（池 0、已分派 9/9），跨年点牌互换，点「确认锁定三年」→ `organizeDone=true`；B 用 `organize-all` 完成 → phase=`play`，`errors: []`。截图 `apps/web/shots/202612122310/organize-filled-{desktop,mobile}.png`。
+- 部署：23:21:56 `deploy-local.sh` 完成，healthz `{"ok":true}`，`/bgx/` 入口 `index-B-yZBWMB.js` / `index-AK5-nuk0.css`；此前 23:07、23:09 两次为布局微调（确认键被聊天遮挡、手机槽位过小），最终以 23:21 这一版为准。
+- 遗留：E2E 池里 9 张有 2 张卡面空白（`cardArt()` 对这两个印刷 id 无映射），属既有素材覆盖问题，与本反馈无关；后续做一次 94 张卡图与 `printedId` 全量对照。
+- 下次从哪继续：#155 已关闭；§9 下一项 T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#145/#135/#129/#134 需框架班。组牌 UI 若还要更紧凑，可把「待分派」池改成横向滚动单行。
