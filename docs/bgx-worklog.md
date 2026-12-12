@@ -329,3 +329,12 @@
 - 23:21 · 验证与部署：新增 `engine.test.ts` 2 例、`organize-plan.test.ts` 3 例；`@bgx/seasons` **1514 tests** 全绿 + build；宿主 `@bgx/server` **154 tests**；`@bgx/web build` + smoke **5.810ms / p95 17.607ms / 1923 次**。Playwright E2E（`/tmp/seasons-e2e/e2e.mjs`）两人轮抽→A 页面上点满 9 槽→跨年互换→确认→B 提交→phase=`play`，`errors: []`。`deploy-local.sh` 23:21:56 完成、healthz `{"ok":true}`，入口 `index-B-yZBWMB.js` / CSS `index-AK5-nuk0.css`。
 - 23:25 · 截图：`apps/web/shots/202612122310/organize-filled-{desktop,mobile}.png`、`apps/web/shots/202612122322/organize-{desktop,mobile}.png`（`errors: []`）；发现池里 2 张卡面空白（`cardArt(printedId)` 无映射），既有素材缺口、与本反馈无关，记入 §12 待后续全量对照。
 - 23:26 · 文档：台账 #155「已修复」+ 入口/改法/测试/截图；`seasons-migration.md` §0 当前任务/最后更新、§9 T9.33、§12 当日条目；`TO_GPT.md` §14 交接；本 worklog。`bgx_seasons` 与宿主分别提交推送（A5 已拆掉 `bgx_seasons` gitlink，无子模块指针）；收工 QQ 私聊。
+
+- 04:00 · 四季班开工：`free -m` available ~1.1GB；已读 `FILE-MAP.md` §0/§7、`docs/architecture/README.md` §3.3/§4、`seasons-migration.md` §0/§9/§12、`TO_GPT.md` §0.1/§3.1/§4/§17。**已读 TO_DS.md：结论 = 2026-12-04 版（`702bb3f` 控制台）已在 main 历史内，四季待办为空；待办 = 无。**
+- 04:00 · TO_DS 回传/同文：`bgx_seasons/TO_DS.md` 不存在 → **同文、无回传**。
+- 04:00 · 分支：`ls-remote --heads origin main Angel-develop` → main `7d42ca3`、Angel-develop `702bb3f`（main 祖先）→ **无新 GPT 交付，本轮不整合**。
+- 04:00 · inbox 清空 **0 条**：`feedback` 126 条与 `seasons-feedback-triage.md` 的 id 集合一致（最新 #155 已由 23:00 班关闭）。
+- 04:02 · T9.21 全量审计重跑：dump 208 局到 `/tmp/cov-all`（191MB），`scripts/audit-coverage.ts` 20s 跑完；基线 exact 18,437/20,138=91.55%，含 loose 99.09%，`transmute-batch` exact 恒 0（人类 500/560 带 `paidSources`）。
+- 04:06 · 实现：`bgx-seasons-ai/src/policy/candidates-v2.ts` 给 `transmute-batch` 逐槽生成 `paidSources`（储备区→`reserve_slot` 卡），单枚能量补槽位等价候选；复测 exact **93.48%**、含 loose **99.09%**，batch exact 0→389/560、loose 447→58。新增 1 例测试；105/106（v1 snapshot 失败在 clean HEAD 同样存在）。
+- 04:10 · 顺手核实 23:00 班「2 张卡面空白」：满盘截图 9 张卡图齐全、94 张素材无缺、`<img>` 无 lazy，判定为截图解码时序，非素材缺口，§12 记明关闭。
+- 04:12 · 文档与提交：`bgx-seasons-ai` `d1a437c` 已推 main（COVERAGE_AUDIT/WORKLOG 更新）；本仓库 `seasons-migration.md` §0/§9/§12（§15）、本 worklog、`TO_GPT.md` §15。无前端/引擎改动 → 未跑 seasons/server/web 测试，未部署。收工 QQ 私聊。

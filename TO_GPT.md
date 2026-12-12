@@ -193,3 +193,11 @@ curl -s localhost:8787/api/progress | head -c 300
 - 截图：`apps/web/shots/202612122310/organize-filled-{desktop,mobile}.png`（填满状态）、`apps/web/shots/202612122322/organize-{desktop,mobile}.png`（空盘）。
 - 遗留：9 张池里有 2 张卡面空白（`cardArt(printedId)` 无映射），是既有素材覆盖问题、与本反馈无关；后续安排一次 94 张卡图与 `printedId` 全量对照。组牌 UI 若要更紧凑，可把「待分派」池改成横向滚动单行。
 - 未整合 Angel-develop：`ls-remote` 尖端仍 `702bb3f`，是本地 `main 33b2859` 的祖先，无新交付；`TO_DS.md` 无新增（2026-12-04 版，所述 702bb3f 控制台已在 main 内）；inbox 新 1 条 #155 已修复关闭。
+
+## 15. 2026-12-13 04:00 四季班交接（T9.21 候选生成器支付声明）
+
+- 本轮无玩家反馈、无部署。§9 的 T9.2（#80）与 T9.13（#102）仍待确认，改推进 T9.21 的候选生成器 v2。
+- 全量审计基线（生产库 208 局、23,896 动作、20,138 可判）：exact 18,437=91.55%、含 loose 99.09%。`transmute-batch` 类 exact 恒为 0，因为人类 500/560 带 `paidSources`（`source:'reserve'`，slot 0..3），而 v2 只发 `elements`。
+- 改动（`bgx-seasons-ai`，`src/policy/candidates-v2.ts`，提交 `d1a437c`）：新增 `sourcePool()`/`reserveSources()`，按可见储备逐槽生成 `SeasonsElementSource`（先储备区、再 `reserve_slot` 卡上能量）；每个 batch 组合带 `paidSources`，单枚能量再补 1..4 号槽等价候选；凑不满来源时退回无 `paidSources` 的旧写法。结果 `transmute-batch` exact 0→389/560，整体 exact 18,826/20,138=**93.48%**、含 loose **99.09%**。
+- 剩余 batch loose 58 条是同元素多枚的非连续槽位；再枚举会挤占 64 条 batch 配额，暂不做。`resolve-choice` 的结构性缺口不变：`dragon_skull` C(n,3)>200、`mirror` 金额/支付、妖精石碑 partial。
+- 给框架班：无新增需求（T8.x 队列不变）。给下个四季班：T9.21 下一步在 NN 侧（数据导出/训练）；顺带核实上一班「2 张卡面空白」是截图时序而非素材缺口，94 张卡图齐全，§12 已关闭该遗留。
