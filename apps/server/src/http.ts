@@ -311,7 +311,12 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
       query.status === 'active' || query.status === 'all' || query.status === 'waiting'
         ? query.status
         : 'all';
-    return { matches: matches.listMatches(status) };
+    // mine = 我坐着的 waiting/active 房间（含私密）；只认已有会话，不在这里发游客 cookie。
+    const me = userFromCookieHeader(request.headers.cookie);
+    return {
+      matches: matches.listMatches(status),
+      mine: me ? matches.listMatchesForUser(me.id) : [],
+    };
   });
 
   app.post('/api/matches', async (request, reply) => {

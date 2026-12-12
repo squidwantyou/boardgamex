@@ -1384,6 +1384,27 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
 }
 
 /**
+ * 「你的对局」：我坐着的 waiting/active 房间，**含私密房**。
+ * 大厅只列公开房，私密房关掉标签页就只剩分享链接能回去；这里按 user_id 反查座位。
+ */
+export function listMatchesForUser(userId: string, limit = 12): MatchSummary[] {
+  const rows = db
+    .prepare(
+      `SELECT m.id, m.game_id, m.host_id, m.status, m.visibility, m.created_at, m.started_at, m.ended_at,
+              m.expected_players, m.options, m.teams
+         FROM matches m
+         JOIN match_seats s ON s.match_id = m.id
+        WHERE s.user_id = ? AND m.status IN ('waiting', 'active')
+        GROUP BY m.id
+        ORDER BY CASE m.status WHEN 'active' THEN 0 ELSE 1 END, m.created_at DESC
+        LIMIT ?`,
+    )
+    .all(userId, limit) as unknown as SummaryRow[];
+  const seats = seatsForMatches(rows.map((row) => row.id));
+  return rows.map((row) => summaryOf(row, seats.get(row.id) ?? []));
+}
+
+/**
  * 老库补数据：把已结束对局的 winner 落到列上，主页就不必逐局 JSON.parse state。
  * 平局也写 winner_known=1（winner_seat 留 NULL），避免每次读取都重新解析大 state。
  */

@@ -80,6 +80,7 @@ export function Preview() {
   const {
     me,
     sorted,
+    mine,
     loaded,
     pollError,
     refresh,
@@ -314,6 +315,34 @@ export function Preview() {
               )}
             </div>
           </details>
+
+          {mine.length > 0 && (
+            <section className="pv-mine" aria-labelledby="pv-mine-title">
+              <p className="pv-label" id="pv-mine-title">
+                你的对局
+                <span className="pv-mine-hint">关掉页面也能从这里回去</span>
+              </p>
+              <ul className="pv-mine-list">
+                {mine.map((match) => {
+                  const waiting = match.status === 'waiting';
+                  const names = match.players.map((p) => p.name).join(' · ');
+                  return (
+                    <li key={match.id}>
+                      <Link to={`/m/${match.id}`} className="pv-mine-chip" title={names || undefined}>
+                        <i className={`pv-dot${waiting ? '' : ' is-live'}`} aria-hidden />
+                        <b>{match.gameName}</b>
+                        <span>
+                          {waiting ? `等人 ${match.playerCount}/${match.expectedPlayers}` : '进行中'}
+                          {match.visibility === 'private' ? ' · 私密' : ''}
+                        </span>
+                        <em>{waiting ? '回到房间 ↗' : '回到对局 ↗'}</em>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
 
           <section className="pv-rooms pv-reveal" id="pv-rooms" aria-labelledby="pv-rooms-title">
             <div className="pv-rooms-head">

@@ -623,6 +623,64 @@ body.pv-body {
   cursor: default;
 }
 
+/* ---------- 你的对局（私密房关掉页面也能回来） ---------- */
+.pv-mine {
+  padding: 34px 0 0;
+}
+.pv-mine-hint {
+  margin-left: 12px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--pv-muted);
+}
+.pv-mine-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pv-mine-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--pv-line-strong);
+  font-size: 12.5px;
+  color: var(--pv-ink);
+  text-decoration: none;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+.pv-mine-chip:hover,
+.pv-mine-chip:focus-visible {
+  border-color: var(--pv-accent);
+  color: var(--pv-accent);
+}
+.pv-mine-chip:focus-visible {
+  outline: 1px solid var(--pv-accent);
+  outline-offset: 2px;
+}
+.pv-mine-chip b {
+  font-family: var(--pv-serif);
+  font-weight: 400;
+  font-size: 14px;
+}
+.pv-mine-chip span {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--pv-muted);
+}
+.pv-mine-chip em {
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--pv-accent);
+}
+.pv-mine-chip .pv-dot.is-live {
+  background: var(--pv-ink-soft);
+}
+
 /* ---------- 房间 ---------- */
 .pv-rooms {
   padding: 52px 0 26px;

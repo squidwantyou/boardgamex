@@ -26,6 +26,7 @@ export function useLobby() {
     defaultOptionValues(gameUis[0]?.meta.options ?? []),
   );
   const [matches, setMatches] = useState<MatchSummary[]>([]);
+  const [mine, setMine] = useState<MatchSummary[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [pollError, setPollError] = useState('');
   const [creating, setCreating] = useState<'public' | 'private' | null>(null);
@@ -37,6 +38,8 @@ export function useLobby() {
     try {
       const res = await api.matches();
       setMatches(res.matches);
+      // 旧缓存/旧服务端可能没有 mine 字段，防御性兜底，避免大厅整块崩掉。
+      setMine(res.mine ?? []);
       setPollError('');
     } catch (err) {
       setPollError(errorMessage(err));
@@ -68,6 +71,11 @@ export function useLobby() {
       window.removeEventListener('focus', onFocus);
     };
   }, [refresh]);
+
+  // 登录/改名后 me 会换人，立刻再拉一次，免得「你的对局」等下一轮轮询才更新。
+  useEffect(() => {
+    if (me) void refresh();
+  }, [me, refresh]);
 
   async function create(visibility: 'public' | 'private') {
     if (creating) return;
@@ -141,6 +149,7 @@ export function useLobby() {
     gameUis,
     games,
     sorted,
+    mine,
     loaded,
     pollError,
     refresh,

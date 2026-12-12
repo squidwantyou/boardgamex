@@ -102,7 +102,7 @@ export const api = {
     }),
   removeFriend: (userId: string) =>
     request<{ ok: true }>(`/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
-  matches: () => request<{ matches: MatchSummary[] }>('/matches'),
+  matches: () => request<{ matches: MatchSummary[]; mine: MatchSummary[] }>('/matches'),
   match: (id: string) => request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}`),
   replay: <V,>(id: string, step: number, seat: number) =>
     request<MatchReplay<V>>(`/matches/${encodeURIComponent(id)}/replay?step=${step}&seat=${seat}`),
