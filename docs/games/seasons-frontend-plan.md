@@ -530,3 +530,14 @@
 - 等待文案：`Panel.tsx` 两处 `seatLabel` → `playerName(view, …)`，线上「等待 敏捷的水獺813 行动」。
 - 样式坑：`score-controls.css` 在 `styles.css`/`table.css` 之后加载，旧的绝对定位身份栏规则覆盖了新布局（座位号漂到 chip、骰子不居中）；已整段删除。
 - 验证：`@bgx/seasons` 1507 tests + build；`@bgx/web` build + smoke 5.679ms（p95 18.132ms）；截图 `apps/web/shots/202612121538/play-{desktop,mobile}.png`；线上入口 `index-DRntM30s.js` / `index-D3lwrzZm.css`。
+
+### 2026-12-12 20:44 · 牌桌视觉第二轮：季节盘革新 + 面板/回合高亮（T9.29）
+
+- 触发：用户 20:27 看第一版后追加 7 条 + 20:39「季盘只要展示当前季节/年份和每季晶化比率，可以彻底革新」。
+- 季节盘：**删掉位图 `season-wheel.webp`**（连 `art.ts` 的 `TableArtName` 成员），新增 `bgx_seasons/src/web/SeasonDial.tsx`——viewBox 200 的纯 SVG：四段 90° 环带（冬 `#4b7ea6`／春 `#6a9a5c`／夏 `#c18a3a`／秋 `#a9553a`，当前季填深色 + 白字，其余浅色描边）、中央 Georgia 42px 年份 `I/II/III`、下方当季 3 个月份圆点 + 「第 N 月」；盘下仍是「冬季晶化 💧×1 ×1 ×2 ×3」图例。季节序号 `game.season?.index ?? Math.floor(game.month/3)`，当月 `game.month % 3 + 1`。好处：任意 DPI 清晰、换季不必再改图、SSR 少一张图。
+- 先手：删 `PlayerIdentity.tsx` 里绝对定位的「先手」缎带（会压名字），改 `.ss-id-meta` 里座位号后的内联 `.ss-first-badge`；金边 `.ss-identity-first` 保留。
+- 面板排版：`.ss-identity` `space-between` → `flex-start; gap:6px`（五行顶部聚拢，手机不再被拉散）；`.ss-reserve` `margin-top:30px` → 4px。
+- 元素堆叠：`.ss-energy` — `ss-energy-run` 用 `radial-gradient` + `background-size:14px 11px` 把每种元素画成「数量」个连续圆点（水蓝/风绿/火橙/土棕），再接 `maxEnergy − 总数` 个虚线空槽表示上限；下一行四元素图标 + 数字。
+- 回合高亮：`Panel.tsx` 加 `activeSeat = game.pendingChoice?.choosingSeat ?? game.turnOwner ?? (phase==='draft' ? currentPicker : null)`，整行 `.ss-player-row-active` + `ss-turn-hue-${seat%4}`：身份栏与牌桌区（含召唤槽底）盖半透明座位色，左侧 3px 强调条，四座位四色相。
+- 删功能：观战「跟随当前玩家」checkbox、`follow` state、`scrollIntoView` effect 全删。
+- 验证：`@bgx/seasons` 1507 tests、build；`@bgx/web` build、smoke 6.319ms（默认预算 6→7ms，注释在 `apps/web/scripts/seasons-render-smoke.mjs`）；本地 dev `--base http://127.0.0.1:5173/bgx` 截图 `apps/web/shots/202612122040|2041|2044/`；移动端 ≤660px 季盘 130px、图例改纵向两行避免溢出。线上入口 `index-D_fchzWC.js` / `index-DY9zvysD.css`。

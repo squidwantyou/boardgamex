@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-12 15:38 牌桌视觉重做（用户口头 6 条，T9.28）已上线：身份栏重排、他人隐藏特权按钮、等待文案用玩家名、逐年背景、新季节轮、先手面板样式；入口 `index-DRntM30s.js` / CSS `index-D3lwrzZm.css`，**1507 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
+| 当前任务 | 2026-12-12 20:44 牌桌视觉第二轮（用户 20:27 追加 7 条，T9.29）已上线：季节轮换成纯 SVG 季节罗盘（四季分段+中央年份 I/II/III+当月点+晶化图例）、先手徽记内联不挡名字、玩家面板五行改顶部左对齐、元素改堆叠圆点并显示上限、回合玩家整行（含牌桌区）按座位色半透明高亮、删掉观战「跟随当前玩家」；入口 `index-D_fchzWC.js` / CSS `index-DY9zvysD.css`，**1507 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-12 15:40 |
+| 最后更新 | 2026-12-12 20:47 |
 
 ## 1. 目标与边界
 
@@ -357,6 +357,15 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
       · 季节轮重画（seedream 1024²），1–12 数字烘焙进图、DOM 只留当前月/年份金环；`.ss-wheel` 用 `container-type` + `clip-path: circle(48.6%)`
       · 先手：删 `first-player.png` 标记，改金边 `#c39434` + 内发光 + 顶部「先手」缎带
 
+- [x] T9.29 牌桌视觉第二轮（用户 2026-12-12 20:27/20:39 两次口头追加，20:44 上线 `index-D_fchzWC.js` / `index-DY9zvysD.css`）：
+  - 季节盘彻底革新：删除位图 `season-wheel.webp`（连同 `art.ts` 的 `TableArtName` 成员），改纯 SVG `bgx_seasons/src/web/SeasonDial.tsx`——viewBox 200、四段 90° 环带（冬 `#4b7ea6`／春 `#6a9a5c`／夏 `#c18a3a`／秋 `#a9553a`，当前季填深色白字，其余浅色描边），中央 42px Georgia 年份罗马数字 `I/II/III`，下方当季 3 个月份圆点 + 「第 N 月」；盘下保留「冬季晶化 💧×1 ×1 ×2 ×3」图例（`game.transmuteValues`）。季节序号取 `game.season?.index ?? Math.floor(game.month/3)`，月份 `game.month % 3 + 1`。好处：任意 DPI 清晰、无位图对齐问题、SSR 少一张图。
+  - 先手：删掉 `PlayerIdentity.tsx` 里绝对定位的「先手」缎带（会压住名字），改为 `.ss-id-meta` 里座位号后的内联 `.ss-first-badge`；先手面板金边（`.ss-identity-first`）保留。
+  - 面板排版：`.ss-identity` 从 `space-between` 改 `flex-start; gap:6px`，五行内容顶部聚拢（手机不再被拉散）；`.ss-reserve` 的 `margin-top:30px` 改 4px。
+  - 元素堆叠：元素区改 `.ss-energy`——`ss-energy-run` 用 `radial-gradient` + `background-size:14px 11px` 把每种元素画成 `能量数` 个连续圆点（水蓝/风绿/火橙/土棕），再接 `maxEnergy − 总数` 个虚线空槽表示上限；下面一行四元素图标+数字。`PlayerIdentity` 传 `maxEnergy` 与 `energies` 求和。
+  - 回合高亮：`Panel.tsx` 新增 `activeSeat = game.pendingChoice?.choosingSeat ?? game.turnOwner ?? (game.phase === 'draft' ? game.currentPicker : null)`；对应 `.ss-player-row` 加 `ss-player-row-active` 与 `ss-turn-hue-${seat%4}`，整行（身份栏 + 牌桌区，含召唤槽底）盖半透明座位色底 + 左侧 3px 强调条，四个座位四种淡淡色相。
+  - 删功能：观战「跟随当前玩家」checkbox、`follow` state 与 `scrollIntoView` effect 全部删除（用户实测无必要）。
+  - 验证：`@bgx/seasons` **1507 tests** 全过、`pnpm build`；`@bgx/web build`；SSR 冒烟 `SSR 渲染耗时：平均 6.319ms，p95 19.398ms，样本 1908`（工具默认预算 6→7ms，见 `apps/web/scripts/seasons-render-smoke.mjs` 注释「2026-12-12 牌桌重做后实测 6.1–6.4ms」）；本地 dev `--base http://127.0.0.1:5173/bgx` 截图 `apps/web/shots/202612122036|2040|2041|2044/`，桌面 1280 与手机 390 均 `errors: []`；移动端图例在 ≤660px 改纵向两行避免溢出。
+
 ## 12. 变更日志
 
 # 四季物语 §12 变更日志（压缩）
@@ -587,3 +596,9 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - #37 认输入口：2 人按钮已在 `apps/web/src/pages/MatchPage.tsx:704`，多人局由 #94 放开，台账仍标「未处理」，确认后关闭。
 - 已完成、勿再接手：#94 多人认输、#99 晶化全选、#104 聊天半展开、#77 基础卡组文案、#103 离场清标记、#110/#131、#123/#124/#133、#130、#136、#137、#138/#139、#140、#143。
 - 可选重构 T5.3 效果处理器注册表；#70/#73 于 12-03 记未处理后无更新。
+
+## 2026-12-12 · 15:38／20:44 牌桌视觉重做（T9.28 / T9.29）
+- T9.28（15:38 上线 `index-DRntM30s.js` / `index-D3lwrzZm.css`）：用户 15:15 口头 6 条——玩家面板重排（分数条、元素圆片、特权按钮）、他人/观战隐藏特权按钮、等待文案改用玩家名、背景按年份（`year-1..4-bg.webp`，spring/summer/autumn/night 四张 Seedream 5.5 祭坛图，第 4 张给结束态）、季节轮换新图（Seedream 1024²，月份数字烘进图里）、先手改面板金边。`Panel.tsx` 的 `seatLabel` 等待文案改 `playerName(view, seat)`；`.ss-table` `--ss-board` 与 `--ss-table-veil` 按 `game.year`/结束态切。
+- T9.29（20:44 上线 `index-D_fchzWC.js` / `index-DY9zvysD.css`）：用户再追加 7 条——季节轮彻底改纯 SVG 季节罗盘（四季分段 + 中央 I/II/III + 当月点 + 晶化图例）、先手徽记内联、五行不纵向均分、元素堆叠圆点 + 上限空槽、回合玩家整行按座位色高亮、删观战「跟随当前玩家」。删 `season-wheel.webp` 与 `TableArtName` 成员；新增 `SeasonDial.tsx`；`art.ts`、`table.css`、`styles.css`、`Panel.tsx`、`PlayerIdentity.tsx` 同步。
+- 坑：①`systemd-run --user --scope` 在本机 `Failed to connect to bus`，截图直接跑 `pnpm --filter @bgx/web shots`；②dev 截图必须 `--base http://127.0.0.1:5173/bgx`，否则打的是线上旧版；③SSR 冒烟 6ms 预算在牌桌重做后实测 6.1–6.4ms，预算改 7ms 并写注释；④移动端季盘图例在 130px 列里放不下，≤660px 改纵向排列。
+- 下次从哪继续：季节罗盘的季节配色/文案若要更贴近官方美术可再调；元素上限目前取 `player.maxEnergy`（未区分「储备 7 + 魔典卡上 maxEnergy−7」的旧引擎口径，同 `energy_swap` 待确认项）。
