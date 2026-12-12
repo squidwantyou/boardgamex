@@ -173,3 +173,11 @@ curl -s localhost:8787/api/progress | head -c 300
 - 事故与教训：本轮一次「按行首前缀过滤 `table.css`」的脚本把 `.ss-identity/.ss-id-*` 整块连带删掉，线上身份栏裸奔约 7 分钟（黑图标巨图、无布局）；用 `git checkout HEAD -- src/web/table.css` 还原后只重加 `.ss-wheel/.ss-month-ring/.ss-year-face` 与移动端两行。**改 CSS 不要用前缀过滤，按行号 + 括号计数校验**。
 - 验证：`@bgx/seasons` 1507 tests + build；`@bgx/web` build、smoke OK（`SSR_BUDGET_MS=7`）；线上截图 `apps/web/shots/202612122144/play-{desktop,mobile}.png`（`errors: []`）。
 - 未整合 Angel-develop（`ls-remote` 尖端未变）；`TO_DS.md` 无新增；inbox 无新反馈。
+
+## 13. 2026-12-12 22:23 四季班交接（T9.31 → T9.32）
+
+- 用户 22:16 三条（22:23 上线，入口 `index-DaRbh-Rm.js` / CSS `index-rcp2A6wV.css`）：①面板元素放大并用正规元素图案（水/火/土/风）；②自己的回合状态条要显示「你的回合行动」而不是空白；③骰子区与手牌区分隔，删掉手牌区右侧两个筛选。
+- 实现：`PlayerIdentity.tsx` 元素槽用 `<img className="ss-energy-token" src={elementArt(element)}>`（22px，空槽 20px 虚线圆，手机 17/15px）；`Panel.tsx` 把「你的回合」文案提成 `myTurnLabel`（你的回合行动 / 请选牌 / 请组牌 / 请完成选择），尾部补「等待其他玩家行动」兜底；`.ss-hand` 加 `border-top` + 顶部渐隐，删除两个 `<select>` 和 `handFilter/handSort/sortedHand`。
+- 给你留两个约束：①`apps/web/scripts/seasons-render-smoke.mjs` 硬断言「到你选择季节骰子」（反馈 #84），选骰分支文案不能改，改了就 smoke 失败；②`myTurn` 三元里直接比较 `game.phase` 会触发 TS2367（分支收窄），文案先算成常量再用。
+- 验证：`@bgx/seasons` 1509 tests（新增 `src/web/player-identity-energy.test.tsx` 2 例）、`@bgx/web` build、smoke 6.054ms（`SSR_BUDGET_MS=7`）；线上截图 `apps/web/shots/202612122223|2224|2225/play-{desktop,mobile}.png`（`errors: []`）。
+- 未整合 Angel-develop（`ls-remote` 尖端未变）；`TO_DS.md` 无新增；inbox 无新反馈。

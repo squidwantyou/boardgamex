@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-12 21:44 牌桌视觉第四轮（用户 21:27 追加，T9.31）已上线：左上**恢复官方四季盘**（`702bb3f` 的 400² 原图：四色季节环、12 个月份数字、内圈元素晶化值），顶部保留「I · 第 N 年 · X季 · 第 M 月」胶囊，盘心用 SVG 圆盘覆盖原图的年份章并显示大号 Georgia `I/II/III`，月份金环按 `game.month` 走；删掉 T9.30 的四季晶化卡（`SeasonBoard.tsx` + 四张季节图）；手机顶栏改单列（盘 → 状态 → 按钮）。入口 `index-Da-Anj5P.js` / CSS `index-BKgCFL8-.css`，**1507 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
+| 当前任务 | 2026-12-12 22:23 牌桌视觉第五轮（用户 22:16 追加 3 条，T9.32）已上线：面板元素槽改**真实元素图**（`elementArt` 水/火/土/风，22px，空槽仍是虚线圆），自己的回合状态条固定显示「你的回合行动」（不再有空状态），骰池与手牌之间加分隔线并删掉手牌区「全部类型 / 原始顺序」两个筛选；入口 `index-DaRbh-Rm.js` / CSS `index-rcp2A6wV.css`，**1509 tests**。上一轮 T9.31（用户 21:27 追加，T9.31）：左上**恢复官方四季盘**（`702bb3f` 的 400² 原图：四色季节环、12 个月份数字、内圈元素晶化值），顶部保留「I · 第 N 年 · X季 · 第 M 月」胶囊，盘心用 SVG 圆盘覆盖原图的年份章并显示大号 Georgia `I/II/III`，月份金环按 `game.month` 走；删掉 T9.30 的四季晶化卡（`SeasonBoard.tsx` + 四张季节图）；手机顶栏改单列（盘 → 状态 → 按钮）。入口 `index-Da-Anj5P.js` / CSS `index-BKgCFL8-.css`，**1507 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-12 21:44 |
+| 最后更新 | 2026-12-12 22:26 |
 
 ## 1. 目标与边界
 
@@ -250,6 +250,13 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
   - `table.css`：`.ss-wheel` 226px、`container-type: inline-size`、`img { clip-path: circle(50%) }`（官方图四角是暗底）；`.ss-month-ring` 9.4%；`.ss-year-face { position:absolute; inset:0 }`；`.ss-seasons-*` 只留胶囊三件套；≤660px 顶栏 `grid-template-columns: minmax(0,1fr)`、盘 210px、状态整行。
   - 事故复盘：一次按行首前缀过滤 CSS 把 `table.css` 的 `.ss-identity/.ss-id-*` 整块连带删掉，线上身份栏裸奔（黑图标巨图 + 无布局）约 7 分钟；`git checkout HEAD -- src/web/table.css` 还原后只重加 `.ss-wheel/.ss-month-ring/.ss-year-face` 与移动端两行，**教训：不要用前缀过滤改 CSS，改块要按行号 + 括号平衡断言**。
   - 1507 tests、`@bgx/web` build、smoke OK（`SSR_BUDGET_MS=7`）；截图 `apps/web/shots/202612122144/play-{desktop,mobile}.png`（`errors: []`）。
+
+- [x] T9.32 牌桌视觉第五轮（用户 2026-12-12 22:16 追加 3 条；22:23 上线 `index-DaRbh-Rm.js` / `index-rcp2A6wV.css`）：
+  - 面板元素槽：`.ss-energy-pip` 色块圆点 → `.ss-energy-token`（`elementArt(element)` 真实元素图，22px，手机 17px），空槽用 1.5px 虚线圆圈；新增 `src/web/player-identity-energy.test.tsx` 两例锁契约（有能量时按 `ELEMENTS` 顺序铺图、空槽 = `maxEnergy − 总数`、无能量时不出现元素图），1509 tests。
+  - 自己的回合状态条：branch 顺序恢复为「选骰 → 我的回合 → 轮抽等待 → 等待座位 → 兜底」，`myTurn` 时按阶段显示「你的回合行动 / 你的回合 · 请选牌 / 你的回合 · 请组牌 / 你的回合 · 请完成选择」，末尾补「等待其他玩家行动」兜底，不再出现状态条空白。
+  - 骰池/手牌分隔：`.ss-hand` 加 `border-top: 1px solid #c3b08c` + 顶部 8px 渐隐阴影；删手牌区两个 `<select>`（类型筛选/排序）与 `handFilter`/`handSort`/`sortedHand`，手牌始终按 `handCards` 原序。
+  - 坑：宿主冒烟脚本 `apps/web/scripts/seasons-render-smoke.mjs` 硬断言「到你选择季节骰子」（反馈 #84），所以选骰分支文案**不能改**；改 `myTurn` 分支时还撞过 TS2367（branch 收窄后比较 `'draft'`）——把标签提成 `myTurnLabel` 常量解决。
+  - 1507→1509 tests、`@bgx/web` build、smoke 6.054ms（`SSR_BUDGET_MS=7`）；截图 `apps/web/shots/202612122223|2224|2225/play-{desktop,mobile}.png`。
 
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
@@ -633,3 +640,10 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 结果：素材取 `git show 702bb3f:src/web/assets/seasons/table/season-wheel.webp`（T9.28 之前的主线版本），季节区分与「当季元素晶化值」都由官方图本身承担；胶囊沿用 `SeasonCapsule`；盘心 SVG 圆 + Georgia 罗马数字，`r=53` 时正好盖住原章的 I/II/III 且不露不均匀金边；月份金环按 `MONTH_PLACEMENT` 百分比定位。
 - 坑：①`aspect-ratio` + `container-type` 的 CSS 圆盘会渲染成椭圆（`height` 被内容撑开），改用内联 SVG `circle` 才是真圆；②`r=48` 露原章金边，`r=53` 才干净；③按行首前缀过滤 `table.css` 误删身份栏整块 → 线上裸奔 7 分钟，`git checkout` 还原后只补 wheel 规则；④手机顶栏原来两列，盘 `grid-column: 1/-1` 后状态栏被挤进 130px 列，改单列。
 - 下次从哪继续：月份金环相对官方数字仍有 ±2–3px 的视觉偏差（12 个坐标是硬编码的），要更准可以按官方图逐点标一次；盘心数字是否要加「第 N 年」小字待用户定。
+
+## 2026-12-12 · 22:23 元素真图 + 回合文案 + 手牌区（T9.32）
+- 用户 22:16 三条：①面板元素放大 + 用正规元素图案（水火土风）；②自己回合顶部要显示「你的回合行动」而不是空着；③骰子区和手牌区要分隔，删掉手牌右侧两个筛选。
+- 实现：`PlayerIdentity` 元素槽 `<img className="ss-energy-token" src={elementArt(el)}>`（22px / 手机 17px），空槽虚线圆；`Panel` 状态条 myTurn 文案改「你的回合行动」并补兜底；`.ss-hand` 加上边框 + 渐隐 + 删两个 `<select>` 与相关 state。
+- 契约：宿主冒烟硬断言「到你选择季节骰子」不能改；新增 `player-identity-energy.test.tsx` 防回退。
+- 验证：1509 tests、build、smoke 6.054ms；22:23:29 部署；截图 `apps/web/shots/202612122223|2224|2225/`。
+- 下次：空槽是否也要淡化到几乎不可见（现在虚线圆略抢眼）待用户看；元素图 22px 时 8 槽刚好占满 206px，再加大就要换两行了。
