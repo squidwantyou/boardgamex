@@ -10,11 +10,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-12 04:04 修复 #153「开局随机先手」（纯服务端，入口 `index-CpYffrlO.js` / CSS `index-pHP_hvJh.css` 不变），**1507 tests**；2v2 先手裁定为整桌均匀抽取。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
+| 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
+| 当前任务 | 2026-12-12 15:38 牌桌视觉重做（用户口头 6 条，T9.28）已上线：身份栏重排、他人隐藏特权按钮、等待文案用玩家名、逐年背景、新季节轮、先手面板样式；入口 `index-DRntM30s.js` / CSS `index-D3lwrzZm.css`，**1507 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-12 04:12 |
+| 最后更新 | 2026-12-12 15:40 |
 
 ## 1. 目标与边界
 
@@ -349,6 +349,14 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 5. 更新 §9 勾选、§0 的"当前任务/最后更新"，在 §12 追加一条日志（日期、做了什么、遇到的问题、下次从哪继续）。
 6. 不要跨阶段抢跑；不要在没有更新文档的情况下结束运行。
 
+- [x] T9.28 牌桌视觉重做（用户 2026-12-12 15:15 口头 6 条，15:38 上线 `index-DRntM30s.js` / `index-D3lwrzZm.css`）：
+      · 身份栏：去 7 个白框槽位，元素改「图标+数量」圆片（按元素配色、0 个半透明），分数改「水晶/牌面图标 + 数字」+ `≈总分`，座位号回名字下方；`table.css` flex + `space-between` 填满 240–252px
+      · 他人面板隐藏 4 个特权按钮（仅 `isMe` 渲染；旁观探测两个 `.ss-badge-grid` 计数 0）
+      · 顶部「等待 座位 N 行动」改玩家名（`Panel.tsx` 两处 `seatLabel`→`playerName`）
+      · 背景按年：`year-1..3-bg` 随 `game.year`、结束态用 `year-4-bg`（春/夏/秋/冬夜 1536×1024 → 1280 webp）；遮罩 0.28→0.16/0.08/0.2
+      · 季节轮重画（seedream 1024²），1–12 数字烘焙进图、DOM 只留当前月/年份金环；`.ss-wheel` 用 `container-type` + `clip-path: circle(48.6%)`
+      · 先手：删 `first-player.png` 标记，改金边 `#c39434` + 内发光 + 顶部「先手」缎带
+
 ## 12. 变更日志
 
 # 四季物语 §12 变更日志（压缩）
@@ -554,6 +562,19 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 测试：`engine.test.ts` 老夹具大量假定「座位 1 先选骰」，一次性直接改会让 46 条新红；新增 `pinStart(state, seat = 0)` 把关心结算的老用例固定回座位 0（并注释说明先手随机由专门用例覆盖），`teamActionPhase` 改成按 `next.currentPicker` 选骰 + `season.dice.findIndex(die => die.pickedBy === null)`，2v2 长回归「自动打到 36 个月」固定先手以保确定性。新增 4 条用例：同 seed 先手稳定且 40 个 seed 覆盖两个座位、日志写出座位号、进入对局后仅随机先手可选骰（其他人 `not_your_turn`、选后轮转）、2v2 60 个 seed 覆盖全部 4 个座位且手牌 9 张/牌库 62 张不变。`@bgx/seasons` **1507 tests** 全绿。
 - 部署：`deploy-local.sh` 04:04:41 完成、healthz `{"ok":true}`，入口 `index-CpYffrlO.js` / CSS `index-pHP_hvJh.css` 不变（纯服务端）；`/opt/bgx/app/bgx_seasons/dist/server/engine.js` 含「随机先手」。因部署早于改台账，`docs/` rsync 到 `/opt/bgx/app/bgx_seasons/docs/` 后复核 `/api/progress`。
 - **待确认（可选口径）**：2v2 是否要「每队各抽一名先手」（本轮取整桌均匀）；若要，`setup()` 改成 `rng`
+
+## 2026-12-12 · 15:15 班：身份栏重做 / 年份背景 / 新年份轮（用户口头）
+- 需求（用户 15:15 私聊，非 feedback id）：①玩家面板元素堆叠杂乱、风格不统一、元素下白框不好看，重新设计；②非本人面板不显示 4 个特权按钮；③顶部「等待 座位 N 行动」用玩家名；④背景大图按年份区分（15:20 更正：游戏有 **3 个年份**，第 4 张给结束态）；⑤左上季节轮重画（用 dsh-image-gen / Seedream 5.5）；⑥取消先手玩家标记图，改先手面板不同样式。
+- ① 身份栏：`bgx_seasons/src/web/PlayerIdentity.tsx` 重写为「先手缎带 → 头像+名字+座位 → 分数条 → 4 个元素圆片 → 骰子 → ⭐唤能/手牌/徽章罚分 → 特权按钮 → 年份 pips」；不再用 `ReserveBank` 的 7 个白框槽位，元素改「图标+数量」23px 圆片（水/风/火/土淡色底，0 个 `.ss-element-empty` 45% 透明）；分数条改成「水晶图标 0 牌面图标 0 … ≈-15」。`table.css` 的 `.ss-identity` 用 `flex` + `justify-content:space-between` 填满 240–252px，`score-controls.css` 删掉旧的 `.ss-identity{padding-top:48px}`、`position:absolute` 座位号/名字/骰子规则——它加载在 `styles.css`/`table.css` 之后，正是「座位号漂到元素 chip 上」「骰子不居中」的原因。
+- ② 特权按钮（徽章 1–4）只在 `isMe` 时渲染；旁观/对手面板不再出现（无 cookie 旁站探测：两个 `.ss-player-row` 的 `.ss-badge-grid` 计数都是 0）。
+- ③ `Panel.tsx` 状态栏两处 `seatLabel(...)` → `playerName(view, ...)`；线上实见「等待 敏捷的水獺813 行动」。日志里的「座位 N」映射上一班已做，未动。
+- ④ `art.ts` 增 `TableArtName` 与 `year-1-bg..year-4-bg`；`boardArt = game.phase === 'ended' ? year-4-bg : year-{clamp(game.year,1,3)}-bg`，经 `--ss-board` 生效；四张 1536×1024 Seedream 生成（同一祭坛、春/夏/秋/冬夜四种氛围）→ 1280 宽 webp 70–105KB；`.ss-table` 遮罩从 `0.28/0.20/0.26` 降到 `0.16/0.08/0.2`，年景可见且文字仍可读。
+- ⑤ 季节轮：Seedream 生成 1024² 圆盘（12 个象牙月牌槽、四季色带、中央三块年牌），1–12 数字**烘焙进 webp**（`/tmp/gen/wheelnum2.html`：640×640、圆心 318.4、半径 240.8、Georgia 25px + 白描边），DOM 只留 `.ss-month-ring`（当前月金环）与 `.ss-year-highlight`（当前年金环）；`MONTH_PLACEMENT` 改按 `WHEEL_BASIS=400 / WHEEL_CENTER=199 / WHEEL_MONTH_RADIUS=150.5` 计算（-90°+15° 起步、每 30°），`YEAR_PLACEMENT=[181,200,219]`、`y=196`。`.ss-wheel` 加 `container-type:inline-size`、`> img` 加 `clip-path: circle(48.6% at 50% 50%)` 去方角。
+- ⑥ 删 `<img className="ss-first-player" src={markerArt('first-player')}>`；`.ss-identity-first` 改 `border: 2px solid #c39434` + `inset 0 0 12px #d8ae4a44` 内发光，`.ss-first-tag` 顶部居中金缎带「先手」。
+- 验证：`@bgx/seasons` build + **1507 tests**；`@bgx/web build`、`smoke` **5.679ms**（p95 18.132ms，1923 次，默认 6ms 门槛通过）；截图 `apps/web/shots/202612121532/`、`202612121538/play-{desktop,mobile}.png`（1280×800 / 390×844×2，errors 空）；线上 `/bgx/` 入口 `index-DRntM30s.js` / `index-D3lwrzZm.css`，`/bgx/api/progress` totals `done 136 / todo 5`。
+- 部署：15:35:25 首次（`index-VBCtrFl8.js` / `index-CM8dASiu.css`）→ 15:37:03 调分数条（`index-Vdpr48_i.js`）→ 15:38:07 再调分数条为「图标+数字」（`index-DRntM30s.js` / `index-D3lwrzZm.css`），healthz 均 `{"ok":true}`。
+- 坑与教训：①冒烟 6ms 预算很紧——首版「12 个月份 span + 3 个年份 span」实测 6.12/6.21/6.28ms 超预算，改成数字烘焙进图、DOM 只剩两个环后 5.68–5.81ms；②`pnpm --filter @bgx/web shots` 默认打线上，改本地代码后要 `--base http://127.0.0.1:5173/bgx` 并先起 `pnpm --filter @bgx/web dev`（8787 宿主在跑即可）；③`systemd-run --user --scope -p MemoryMax=1G` 在本机报 `Failed to connect to bus: No medium found`，改直接跑，shots 峰值约 550MB；④季节轮象限色带与「冬 1–3 / 春 4–6 / 夏 7–9 / 秋 10–12」不完全对位（生成图装饰性色带）——数字按月序、标题栏明示季节，本轮不重生成；若要对位可把月份标签整体转 2 格（label = slot − 2）。
+- **待确认**：面板仍 206px 宽，窄屏 4 个元素 chip 刚好一行；用户若想更大可拆两行（需改 `.ss-player-row` 栅格宽度）。
 
 ## 仍 open（截至 2026-12-12）
 - #80 背景图每操作一步放大一格（待确认；#92 自称无法复现，不据此关闭）。

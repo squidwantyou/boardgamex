@@ -11,9 +11,9 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署（2026-12-04 23:06 含 #98 修复，入口 `index-DO5-WWIm.js`）；新牌桌 UI（`ss-table`/`TableCard`/`ReserveBank`/`table.css`）在线上，F1–F10 自研 UI 仍以交付版本为准 |
-| 当前任务 | 反馈 #100 新增房间选项「开局方式 / 天命所归」（2026-12-11 04:04 部署，入口 `index-dYVBcJK-.js`；通用 `GameOptions` 自动渲染，未改组件）；下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
-| 最后更新 | 2026-12-11 04:04 |
+| 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署；牌桌 UI 于 2026-12-12 15:38 做视觉重做（身份栏布局、逐年背景、新季节轮、先手样式），入口 `index-DRntM30s.js` / CSS `index-D3lwrzZm.css` |
+| 当前任务 | 牌桌视觉重做（T9.28，用户 2026-12-12 15:15 口头 6 条）：身份栏重排 / 他人隐藏特权按钮 / 等待文案用玩家名 / 逐年背景 / 新季节轮 / 先手面板样式；2026-12-12 15:38 部署 `index-DRntM30s.js` / `index-D3lwrzZm.css`。下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
+| 最后更新 | 2026-12-12 15:40 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -519,3 +519,14 @@
 - `ChoiceModal.tsx` 新增 `pickedBranches` 状态；当 `branch` 的 `options.pick > 0` 且不是四元素分支时，渲染 4 个可切换按钮（选中加 `ss-button-primary`/`aria-pressed`），提示「选择 N 种效果（已选 x / N），确认后再决定结算顺序」，确认按钮在选满前 disabled，提交 `{ ids }`。
 - 第二段仍是 `branch`，两个按钮文案由服务端给出（「先结算：…」「后结算：…」），点一下即提交 `{ id: '0'|'1' }`，不再需要多选计数。
 - 验证：`src/web/choice-modal-potion.test.tsx` 2 例（SSR 按钮数/aria、确认禁用、顺序文案）；一次性 Vite+Playwright 走真实动作，桌面 1440 / 手机 390 无横向溢出，截图 `apps/web/shots/potion-20261210/`。
+
+### 2026-12-12 15:38 · 牌桌视觉重做（用户口头 6 条，T9.28）
+
+- 触发：用户 15:15 私聊——面板元素堆叠杂乱、风格不统一、元素下白框难看；他人面板不该有特权按钮；等待文案要玩家名；背景按年份换（共 3 年 + 结束态）；季节轮重画；先手别用标记图。
+- 身份栏（`bgx_seasons/src/web/PlayerIdentity.tsx`）：一行头像+名字+「座位 N」→ 分数条（水晶图标+数、牌面图标+数、右侧 `≈总分`）→ 4 个元素圆片（图标+数量、按元素淡色底、0 个半透明）→ 选中骰（可选）→ ⭐唤能 / 手牌 / 徽章罚分 → 本人才显示 4 个特权按钮 → 年份 pips。`ReserveBank` 的 7 个白框槽位不再出现在身份栏。
+- 先手：删除 `first-player.png` 标记，改 `.ss-identity-first` 金边 + 内发光 + 顶部「先手」缎带；`isFirst={game.startPlayer === player.seat}` 不变。
+- 年份背景：`art.ts` 增 `year-1..4-bg`；`game.year` 选 1–3、`phase==='ended'` 用第 4 张（冬夜祭坛）；四张 Seedream 5.5 生成、1280 宽 webp；`.ss-table` 遮罩 0.28→0.16/0.08/0.2。
+- 季节轮：Seedream 1024² 圆盘；1–12 数字烘焙进 webp（冒烟 6ms 预算容不下 12 个 DOM 月牌 + 3 个年牌），DOM 只留当前月金环与年份金环；`MONTH_PLACEMENT`/`YEAR_PLACEMENT` 按 400 基准重算（圆心 199、r=150.5、-90°+15° 起步）。
+- 等待文案：`Panel.tsx` 两处 `seatLabel` → `playerName(view, …)`，线上「等待 敏捷的水獺813 行动」。
+- 样式坑：`score-controls.css` 在 `styles.css`/`table.css` 之后加载，旧的绝对定位身份栏规则覆盖了新布局（座位号漂到 chip、骰子不居中）；已整段删除。
+- 验证：`@bgx/seasons` 1507 tests + build；`@bgx/web` build + smoke 5.679ms（p95 18.132ms）；截图 `apps/web/shots/202612121538/play-{desktop,mobile}.png`；线上入口 `index-DRntM30s.js` / `index-D3lwrzZm.css`。
