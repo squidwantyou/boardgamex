@@ -410,10 +410,9 @@ try {
 
   const avg = durs.reduce((sum, value) => sum + value, 0) / Math.max(1, durs.length);
   const p95 = durs[Math.floor(durs.length * 0.95)] ?? 0;
-  // 预算默认 7ms（本机基线约 3ms）。12-12 牌桌重做（季节轮/身份栏/回合高亮）后整盘 SSR
-  // 从 ~5.7ms 升到 6.1–6.4ms，故 6→7ms；宿主机负载高时可临时 `SSR_BUDGET_MS=8 pnpm ...` 放宽，
+  // 预算默认 6ms（本机基线约 3ms）；宿主机负载高时可临时 `SSR_BUDGET_MS=8 pnpm ...` 放宽，
   // 但放宽必须记进 docs/bgx-framework-plan.md §3 待复核，别把它当默认值。
-  const budget = Number(process.env.SSR_BUDGET_MS ?? 7);
+  const budget = Number(process.env.SSR_BUDGET_MS ?? 6);
   if (avg > budget) {
     throw new Error(
       `SSR 单次渲染平均 ${avg.toFixed(2)}ms，超过 ${budget}ms 预算（本地 SSR 基线约 3ms）`,
