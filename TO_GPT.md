@@ -154,3 +154,13 @@ curl -s localhost:8787/api/progress | head -c 300
 - 用户 20:27 追加 7 条 + 20:39 授权「季盘彻底革新」（T9.29，20:44 上线）：季节轮改为纯 SVG `src/web/SeasonDial.tsx`——**不再有位图季节轮**（`season-wheel.webp` 与 `TableArtName` 成员都已删除），四段 90° 环带（冬蓝/春绿/夏金/秋红，当前季填深色白字），中央 Georgia 42px 年份 `I/II/III`，下方当季三月圆点 + 「第 N 月」，盘下图例给出本季四元素晶化值（`game.transmuteValues`）；先手改座位号后内联徽记；`.ss-identity` 改 `flex-start; gap:6px` 顶部聚拢；元素区改 `background-size:14px 11px` 圆点堆叠 + `maxEnergy` 虚线上限槽；`Panel.tsx` 新增 `activeSeat` 给整行（身份栏+牌桌区）按座位色半透明高亮；观战「跟随当前玩家」连同 `follow`/滚动 effect 一并删除。
 - 代价/注意：SSR 冒烟实测 6.1–6.4ms，默认 6ms 预算过不去（T8.9 仍未解决）；本轮用 `SSR_BUDGET_MS=7` 复核，未改默认值（曾误改过一次，已 revert，提交 `94bc5a2`）；`systemd-run --user --scope` 在本机报 `Failed to connect to bus`，截图直接跑 `pnpm --filter @bgx/web shots`；本地 dev 截图必须带 `--base http://127.0.0.1:5173/bgx`。
 - 未整合 Angel-develop：`ls-remote` 尖端仍 `702bb3f`，已在 main 历史内；`TO_DS.md` 无新增。inbox 无新反馈。
+
+## 11. 2026-12-12 21:14 四季班交接（T9.29 → T9.30）
+
+- 用户 20:55 追加 3 条（T9.30，21:14 上线，入口 `index-BgaN0-Sc.js` / `index-BxnXs3d0.css`）：
+  1. 左上角「季节罗盘」被判定太粗糙、没体现四季与当季晶化价值 → **删掉 SVG `SeasonDial.tsx`**，改 `src/web/SeasonBoard.tsx`：顶部胶囊（年份 `I/II/III/IV` + 「第 N 年 · X季 · 第 M 月」）+ 2×2 四张 Seedream 5.5 手绘季节卡，每卡底部一行四元素「图标 + 晶化值」，当前季金框。数值镜像 `src/server/rules/const.ts` 的 `TRANSMUTE_VALUE`；素材 `season-{winter,spring,summer,autumn}.webp`（320²）。
+  2. 玩家面板元素区「不要数字，用 OOOXXX」→ `.ss-energy-pips` 纯圆点：先按 `energies` 铺实心点（水蓝/风绿/火橙/土棕），再补 `maxEnergy − 总数` 个空心槽表示上限；图标计数与 `0 / 7` 全部删除。
+  3. 当前回合玩家加半透明底板、颜色要紫色 → `.ss-player-row-active` 行 `#7255b33d`、牌桌区 `#7255b32e`、身份栏 `#ece2fa→#dbccf2`、左 3px `#6a49ad`；删掉 T9.29 的 `ss-turn-hue-*` 四种座位色相。
+- 另外修掉一个老问题：`styles.css` 里遗留的 legacy `.ss-identity` 网格（`grid-template-rows:38px 43px …`）、absolute `.ss-identity-dice`、`.ss-identity-name` 的 38/35px 内边距，会和 `table.css` 的 flex 布局按加载顺序打架，导致面板五行被均匀拉开。这些规则已整段删除，身份栏布局只由 `table.css` 决定。改样式时请只用 `table.css`，别再往 `styles.css` 加身份栏规则。
+- 验证：`@bgx/seasons` 1507 tests + build；`@bgx/web` build、smoke 6.033ms（`SSR_BUDGET_MS=7`，默认 6ms 仍是你方的 T8.9）；21:14:49 部署，线上截图 `apps/web/shots/202612122114/play-{desktop,mobile}.png`（`errors: []`）。
+- 未整合 Angel-develop（`ls-remote` 尖端未变，仍在 main 历史内）；`TO_DS.md` 无新增；inbox 无新反馈。
