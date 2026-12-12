@@ -164,3 +164,12 @@ curl -s localhost:8787/api/progress | head -c 300
 - 另外修掉一个老问题：`styles.css` 里遗留的 legacy `.ss-identity` 网格（`grid-template-rows:38px 43px …`）、absolute `.ss-identity-dice`、`.ss-identity-name` 的 38/35px 内边距，会和 `table.css` 的 flex 布局按加载顺序打架，导致面板五行被均匀拉开。这些规则已整段删除，身份栏布局只由 `table.css` 决定。改样式时请只用 `table.css`，别再往 `styles.css` 加身份栏规则。
 - 验证：`@bgx/seasons` 1507 tests + build；`@bgx/web` build、smoke 6.033ms（`SSR_BUDGET_MS=7`，默认 6ms 仍是你方的 T8.9）；21:14:49 部署，线上截图 `apps/web/shots/202612122114/play-{desktop,mobile}.png`（`errors: []`）。
 - 未整合 Angel-develop（`ls-remote` 尖端未变，仍在 main 历史内）；`TO_DS.md` 无新增；inbox 无新反馈。
+
+## 12. 2026-12-12 21:44 四季班交接（T9.30 → T9.31）
+
+- 用户 21:27 追加（T9.31，21:44 上线，入口 `index-Da-Anj5P.js` / CSS `index-BKgCFL8-.css`）：左上角**改回官方四季盘**。原话要点：恢复「今天改之前、最早的那个」盘；顶部「第 N 年 · X季 · 第 M 月」胶囊保留；盘正中央用醒目的大号 `I/II/III` 覆盖原图中间设计（他不要电容版里的年份标记）。
+- 做法：素材 `git show 702bb3f:src/web/assets/seasons/table/season-wheel.webp` 原样放回（400²，蓝冬/绿春/黄夏/红秋四段环 + 12 个月份数字 + 内圈四元素晶化值），所以「四季区分」和「当季晶化价值」都由官方美术承担；删 `SeasonBoard.tsx` 与四张 `season-*.webp`；`Panel.tsx` 恢复显式 `MONTH_PLACEMENT`（12 个盘缘坐标）与 `WHEEL_BASIS=400`，`monthRingStyle` 百分比定位月份金环；盘心 `.ss-year-face` 是内联 SVG：`<circle cx="200" cy="200" r="53">` 径向渐变米白 + `#c8a35c` 描边，`<text fontSize="62" fontFamily="Georgia">` 年份；`.ss-wheel { clip-path: circle(50%) }` 去官方图暗角。
+- 两个坑写在这里免得再踩：①CSS `aspect-ratio` 画圆盘会被内容高度撑成椭圆，圆必须用 SVG `circle`；②`r=48` 会露出原年份章一圈不均匀金边，`r=53` 才盖干净。
+- 事故与教训：本轮一次「按行首前缀过滤 `table.css`」的脚本把 `.ss-identity/.ss-id-*` 整块连带删掉，线上身份栏裸奔约 7 分钟（黑图标巨图、无布局）；用 `git checkout HEAD -- src/web/table.css` 还原后只重加 `.ss-wheel/.ss-month-ring/.ss-year-face` 与移动端两行。**改 CSS 不要用前缀过滤，按行号 + 括号计数校验**。
+- 验证：`@bgx/seasons` 1507 tests + build；`@bgx/web` build、smoke OK（`SSR_BUDGET_MS=7`）；线上截图 `apps/web/shots/202612122144/play-{desktop,mobile}.png`（`errors: []`）。
+- 未整合 Angel-develop（`ls-remote` 尖端未变）；`TO_DS.md` 无新增；inbox 无新反馈。

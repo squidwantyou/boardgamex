@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-12 21:14 牌桌视觉第三轮（用户 20:55 追加 3 条，T9.30）已上线：左上改「四季晶化卡」（四张 Seedream 季节画 + 顶部年份/季节/月份胶囊 + 每卡底部四元素晶化值）、玩家面板元素改纯圆点堆叠（实心=已有、空心=上限，不显示数字）、当前回合玩家整行改紫色半透明蒙板（身份栏浅紫渐变 + 左 3px 紫条），并清掉 `styles.css` 里打架的 legacy 身份栏网格规则；入口 `index-BgaN0-Sc.js` / CSS `index-BxnXs3d0.css`，**1507 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
+| 当前任务 | 2026-12-12 21:44 牌桌视觉第四轮（用户 21:27 追加，T9.31）已上线：左上**恢复官方四季盘**（`702bb3f` 的 400² 原图：四色季节环、12 个月份数字、内圈元素晶化值），顶部保留「I · 第 N 年 · X季 · 第 M 月」胶囊，盘心用 SVG 圆盘覆盖原图的年份章并显示大号 Georgia `I/II/III`，月份金环按 `game.month` 走；删掉 T9.30 的四季晶化卡（`SeasonBoard.tsx` + 四张季节图）；手机顶栏改单列（盘 → 状态 → 按钮）。入口 `index-Da-Anj5P.js` / CSS `index-BKgCFL8-.css`，**1507 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-12 20:47 |
+| 最后更新 | 2026-12-12 21:44 |
 
 ## 1. 目标与边界
 
@@ -242,6 +242,14 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
   - 修掉「面板五行被均匀拉开」的真因：`styles.css` 里遗留的 legacy `.ss-identity { display:grid; grid-template-rows:38px 43px … }`、absolute `.ss-identity-dice`、`.ss-identity-name` 的 38/35px 内边距、`.ss-identity-crystal/points` 及媒体查询网格定位会与 `table.css` 的 flex 布局打架（dev 下 HMR 注入顺序不同就会覆盖），已整段删除，布局只由 `table.css` 负责。
   - 一次 Python 整段替换误删了 `table.css` 的 `.ss-player-row`/`.ss-identity`/`.ss-id-*` 整块（界面裸奔），用 `git checkout` 还原后按行号逐段重打并校验括号平衡（308/308）。
   - 1507 tests、`@bgx/web` build、smoke 6.033ms（`SSR_BUDGET_MS=7`，默认 6ms 仍属框架 T8.9）；线上截图 `apps/web/shots/202612122114/play-{desktop,mobile}.png`（`errors: []`）。
+
+- [x] T9.31 牌桌视觉第四轮（用户 2026-12-12 21:27 追加：左上恢复「最原始」官方四季盘、保留年份/季节/月胶囊、盘心用大号罗马数字覆盖原年份章；21:44 上线 `index-Da-Anj5P.js` / `index-BKgCFL8-.css`）：
+  - 素材回到 `702bb3f` 的官方盘（400²，蓝冬绿春黄夏红秋、12 个月份数字、内圈四元素晶化值），删 `SeasonBoard.tsx` 与 `season-{winter,spring,summer,autumn}.webp`；`art.ts` 的 `TableArtName` 只留 `'season-wheel'`。
+  - `Panel.tsx`：恢复显式 `MONTH_PLACEMENT`（12 个盘缘坐标，1 月约 1 点钟）、`WHEEL_BASIS = 400`、`monthRingStyle`（百分比定位）、`yearNumeral`；插槽改为 `SeasonCapsule` + `.ss-wheel`（`<img tableArt('season-wheel')>` + `.ss-month-ring` + 内联 SVG `.ss-year-face`）。
+  - 盘心：SVG `viewBox 0 0 400 400`，`<circle cx="200" cy="200" r="53">`（径向渐变米白 + `#c8a35c` 描边）覆盖原图的 I/II/III 章，`<text fontSize="62" fontFamily="Georgia">` 显示年份；`r=48` 版会让原章外圈露出一圈不均匀金边，`r=53` 才刚好盖满。
+  - `table.css`：`.ss-wheel` 226px、`container-type: inline-size`、`img { clip-path: circle(50%) }`（官方图四角是暗底）；`.ss-month-ring` 9.4%；`.ss-year-face { position:absolute; inset:0 }`；`.ss-seasons-*` 只留胶囊三件套；≤660px 顶栏 `grid-template-columns: minmax(0,1fr)`、盘 210px、状态整行。
+  - 事故复盘：一次按行首前缀过滤 CSS 把 `table.css` 的 `.ss-identity/.ss-id-*` 整块连带删掉，线上身份栏裸奔（黑图标巨图 + 无布局）约 7 分钟；`git checkout HEAD -- src/web/table.css` 还原后只重加 `.ss-wheel/.ss-month-ring/.ss-year-face` 与移动端两行，**教训：不要用前缀过滤改 CSS，改块要按行号 + 括号平衡断言**。
+  - 1507 tests、`@bgx/web` build、smoke OK（`SSR_BUDGET_MS=7`）；截图 `apps/web/shots/202612122144/play-{desktop,mobile}.png`（`errors: []`）。
 
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
@@ -619,3 +627,9 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 根因（前两轮「五行被均匀拉开」）：`styles.css` 遗留 legacy `.ss-identity` 网格（`grid-template-rows:38px 43px`）、absolute `.ss-identity-dice`、`.ss-identity-name` 左右 38/35px 内边距、媒体查询网格定位与 `table.css` 的 flex 打架；已整段清除，身份栏布局只由 `table.css` 负责。
 - 验证：1507 tests、web build、smoke 6.033ms（`SSR_BUDGET_MS=7`）；21:14:49 部署，入口 `index-BgaN0-Sc.js` / `index-BxnXs3d0.css`；截图 `apps/web/shots/202612122114/play-{desktop,mobile}.png`（桌面四卡齐全、手机圆点单行）。
 - 待确认/下次：晶化卡能否补一张「四季同框」的总览美术（当前四张独立图，季节辨识靠画面+圆牌）；元素上限仍按 `player.maxEnergy`；回合紫色是否要更淡/更浓可一次调到位。
+
+## 2026-12-12 · 21:44 官方四季盘回归（T9.31）
+- 用户 21:27 原话大意：左上改回「今天改之前、最早的那个」四季盘，保留上面「II · 第 2 年 · 冬季 · 第 3 月」那一条，并在**盘正中央**用醒目的 `I/II/III` 覆盖原图中间设计；随后两次纠正「不是这一版」「中间那个圆都不圆」「不在正中央」。
+- 结果：素材取 `git show 702bb3f:src/web/assets/seasons/table/season-wheel.webp`（T9.28 之前的主线版本），季节区分与「当季元素晶化值」都由官方图本身承担；胶囊沿用 `SeasonCapsule`；盘心 SVG 圆 + Georgia 罗马数字，`r=53` 时正好盖住原章的 I/II/III 且不露不均匀金边；月份金环按 `MONTH_PLACEMENT` 百分比定位。
+- 坑：①`aspect-ratio` + `container-type` 的 CSS 圆盘会渲染成椭圆（`height` 被内容撑开），改用内联 SVG `circle` 才是真圆；②`r=48` 露原章金边，`r=53` 才干净；③按行首前缀过滤 `table.css` 误删身份栏整块 → 线上裸奔 7 分钟，`git checkout` 还原后只补 wheel 规则；④手机顶栏原来两列，盘 `grid-column: 1/-1` 后状态栏被挤进 130px 列，改单列。
+- 下次从哪继续：月份金环相对官方数字仍有 ±2–3px 的视觉偏差（12 个坐标是硬编码的），要更准可以按官方图逐点标一次；盘心数字是否要加「第 N 年」小字待用户定。

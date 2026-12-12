@@ -12,8 +12,8 @@
 | 项目 | 内容 |
 | --- | --- |
 | 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署；牌桌 UI 于 2026-12-12 15:38 做视觉重做（身份栏布局、逐年背景、新季节轮、先手样式），入口 `index-DRntM30s.js` / CSS `index-D3lwrzZm.css` |
-| 当前任务 | 牌桌视觉重做（T9.28，用户 2026-12-12 15:15 口头 6 条）：身份栏重排 / 他人隐藏特权按钮 / 等待文案用玩家名 / 逐年背景 / 新季节轮 / 先手面板样式；2026-12-12 15:38 部署 `index-DRntM30s.js` / `index-D3lwrzZm.css`。下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
-| 最后更新 | 2026-12-12 15:40 |
+| 当前任务 | 牌桌视觉第四轮（T9.31，用户 2026-12-12 21:27）：左上恢复官方四季盘（`702bb3f` 原图，含四季色带与元素晶化值）+ 顶部年份/季节/月胶囊 + 盘心 SVG 大号罗马数字；删四季晶化卡。2026-12-12 21:44 部署 `index-Da-Anj5P.js` / `index-BKgCFL8-.css`。下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
+| 最后更新 | 2026-12-12 21:44 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -548,3 +548,11 @@
 - 玩家面板元素区只保留圆点：实心 = 已有能量（按元素配色），空心 = 剩余槽（`maxEnergy − 总数`），不再出现任何数字。
 - 当前回合玩家：整行紫色半透明蒙板（行/牌桌区/身份栏三层深浅），左 3px 紫条；不再按座位变四种色相。
 - `styles.css` 里 legacy 身份栏网格/绝对定位规则已删除，避免与 `table.css` 的 flex 布局在不同加载顺序下打架。
+
+## 2026-12-12 21:44 · 官方四季盘回归（T9.31）
+- 素材：`git show 702bb3f:src/web/assets/seasons/table/season-wheel.webp` 原样放回（400²，官方盘：蓝冬/绿春/黄夏/红秋四段环 + 12 个月份数字 + 内圈元素晶化值）。删 `SeasonBoard.tsx`、`season-{winter,spring,summer,autumn}.webp` 与 `.ss-season-card*` CSS。
+- 结构：`SeasonCapsule`（`I` 徽章 + `第 N 年 · X季 · 第 M 月`）→ `.ss-wheel`（官方图 `clip-path: circle(50%)` 去暗角 + `.ss-month-ring` 金环按 `MONTH_PLACEMENT` 走 + `.ss-year-face` 内联 SVG）。
+- 盘心：SVG `circle r=53` 径向渐变米白 + `#c8a35c` 描边 + Georgia `I/II/III`（`fontSize 62`）。`r=48` 会露出原章不均匀金边；CSS `aspect-ratio` 圆盘会变椭圆，必须用 SVG。
+- 移动端：≤660px `.ss-table-top` 单列（盘 210px 居中 → 状态 → 按钮 → 骰池）。
+- 事故：按行首前缀过滤 `table.css` 误删身份栏整块 → 线上 7 分钟无样式；`git checkout HEAD -- src/web/table.css` 后只补 wheel/month-ring/year-face 与移动端两行。
+- 验证：1507 tests、build、smoke OK（`SSR_BUDGET_MS=7`）；线上 `apps/web/shots/202612122144/play-{desktop,mobile}.png`。
