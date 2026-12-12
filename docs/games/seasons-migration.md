@@ -11,7 +11,7 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-12 20:44 牌桌视觉第二轮（用户 20:27 追加 7 条，T9.29）已上线：季节轮换成纯 SVG 季节罗盘（四季分段+中央年份 I/II/III+当月点+晶化图例）、先手徽记内联不挡名字、玩家面板五行改顶部左对齐、元素改堆叠圆点并显示上限、回合玩家整行（含牌桌区）按座位色半透明高亮、删掉观战「跟随当前玩家」；入口 `index-D_fchzWC.js` / CSS `index-DY9zvysD.css`，**1507 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
+| 当前任务 | 2026-12-12 21:14 牌桌视觉第三轮（用户 20:55 追加 3 条，T9.30）已上线：左上改「四季晶化卡」（四张 Seedream 季节画 + 顶部年份/季节/月份胶囊 + 每卡底部四元素晶化值）、玩家面板元素改纯圆点堆叠（实心=已有、空心=上限，不显示数字）、当前回合玩家整行改紫色半透明蒙板（身份栏浅紫渐变 + 左 3px 紫条），并清掉 `styles.css` 里打架的 legacy 身份栏网格规则；入口 `index-BgaN0-Sc.js` / CSS `index-BxnXs3d0.css`，**1507 tests**。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
 | 最后更新 | 2026-12-12 20:47 |
@@ -235,6 +235,14 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.25 反馈 #149（同次部署，入口 `index-BUqqCINP.js` / CSS `index-BCHLSvRq.css`）：远古药剂原本是「4 选 1 结算完再 3 选 1」，应改为先 4 选 2、再自选两者结算顺序。改法：`activation-handlers.ts` 的 `potion_of_the_ancients` 请求带 `pick: 2`；`ChoiceModal.tsx` 新增多选分支渲染（「已选 x / 2」，点满才启用确认，提交 `{ ids }`）；`engine.ts` 第一段校验两个不同效果后弹 `potion_of_the_ancients_order`（「先结算：…」「后结算：…」两个按钮），第二段把先选的效果立即结算、另一个包成 `potion_effect` 排进 `pendingQueue`，等前一个的摸牌/获得能量选择结算完再自动生效（所以「先获得能量再晶化」能晶化到新拿到的能量）。旧局的逐次 `{id}` 动作保留兼容；新增 `rework.test.ts` 引擎用例 + `src/web/choice-modal-potion.test.tsx` 两例（SSR 断言 4 个 aria-pressed 按钮、确认禁用/启用、顺序按钮文案）。截图 `apps/web/shots/potion-20261210/`（桌面 1440 / 手机 390，走真实引擎动作，`errors: []`、无横向溢出）。
 - [x] T9.26 反馈 #152（2026-12-11 23:04 部署，纯服务端，入口 `index-CpYffrlO.js` 不变）：「复活药剂」用泽拉神盾代替牺牲时，引擎在 `activationRequest()` 之前就把盾追加进 `costed.discard`，药剂取 `discard.slice(-5)` 候选时会包含刚牺牲的盾，能被挖回。改法：`engine.ts` 的自身牺牲分支对复活药剂 + 盾替代记 `deferredShield`（不弃盾、不加水晶、不写牺牲日志），候选池只取原弃牌堆顶 5 张；`pendingChoice.options.deferredShieldUid` 传到 `resolve-choice`，在「其余 N 张按原顺序沉底」之后调用 `sacrificeShieldAfterEffect()`（盾离场 → 进弃牌堆 → +10 水晶 → 日志「牺牲「泽拉神盾」代替本次牺牲的代价」）；弃牌区为空而药剂空发的分支同样在效果日志后结算盾。新增 `resolution-v2.test.ts` 回归（候选不含盾、选牌前盾仍在场且水晶 100、结算后弃牌堆序 rest→盾且水晶 110、日志顺序）。1503 tests。
 - [x] T9.27 反馈 #153（2026-12-12 04:04 部署，纯服务端，入口 `index-CpYffrlO.js` / CSS `index-pHP_hvJh.css` 不变）：开局随机玩家先开始。根因：`engine.ts` 的 `setup()` 固定 `startPlayer: 0` / `currentPicker: 0`，2 人局恒为座位 1 先选骰。改法：抽完 `seed` 后 `const startSeat = rng.int(playerCount)`（全部座位均匀抽取，2v2 整桌 4 座位、不按队各抽一人——先手只是座位顺序起点，不影响分队与轮抽），写进 `startPlayer`/`currentPicker` 并从状态重算（撤销/回放不再取随机数）；开局日志第一条追加「随机先手：座位 N」；面板既有 `isFirst` 的「本轮一号位玩家」标记自动跟随。测试：`engine.test.ts` 加 `pinStart()` 夹具把关心结算的老用例固定回座位 0（否则 46 条按座位 1 先选骰的夹具全崩），`teamActionPhase` 改按 `currentPicker` + `dice.findIndex(die => die.pickedBy === null)` 选骰，2v2 长回归固定先手保确定性；新增 4 条「随机先手」用例（同 seed 稳定、40 seed 覆盖 2 个座位、日志座位号、非先手选骰 `not_your_turn`、60 seed 覆盖 2v2 四座位）。**1507 tests**。
+- [x] T9.30 牌桌视觉第三轮（用户 2026-12-12 20:55 追加 3 条：左上图太粗糙、四季晶化比率要展示、元素不要数字、回合玩家紫色蒙板；21:14 上线 `index-BgaN0-Sc.js` / `index-BxnXs3d0.css`）：
+  - 左上「季节罗盘」→ **四季晶化卡**：删 `SeasonDial.tsx`（T9.29 的 SVG 罗盘被用户判「粗糙」），新增 `bgx_seasons/src/web/SeasonBoard.tsx`——顶部胶囊（年份徽章 `I/II/III/IV` + 「第 N 年 · X季 · 第 M 月」），下方 2×2 四张季节卡；每张卡是一张 Seedream 5.5 手绘季节画（冬夜提灯雪原/春日林间/夏日麦田拱门/秋日城堡），左下角季节圆牌，底部一行四元素「图标 + 晶化值」。比率镜像 `src/server/rules/const.ts` 的 `TRANSMUTE_VALUE`（水 `[1,1,2,3]`、风 `[1,2,3,1]`、火 `[2,3,1,1]`、土 `[3,1,1,2]`，索引 冬0春1夏2秋3），当前季卡片金边高亮。素材 `season-{winter,spring,summer,autumn}.webp`（320²，18–25KB）。
+  - 面板元素改**纯圆点堆叠**（用户强调「不要数字，用 OOOXXX」）：`.ss-energy-pips` 先按 `energies` 逐元素铺实心点（水蓝/风绿/火橙/土棕径向渐变），再补 `maxEnergy − 总数` 个空心槽表示上限；去掉图标计数与 `0 / 7` 小字。圆点 13px（手机 11px），带内高光/内阴影。
+  - 回合玩家**紫色蒙板**：`.ss-player-row-active` 底色 `#7255b33d` + 左 3px `#6a49ad`；`.ss-player-field` `#7255b32e`；身份栏 `linear-gradient(180deg,#ece2fa,#dbccf2)`、右描边 `#6a49ad`；删除 T9.29 的四种 `ss-turn-hue-*`。
+  - 修掉「面板五行被均匀拉开」的真因：`styles.css` 里遗留的 legacy `.ss-identity { display:grid; grid-template-rows:38px 43px … }`、absolute `.ss-identity-dice`、`.ss-identity-name` 的 38/35px 内边距、`.ss-identity-crystal/points` 及媒体查询网格定位会与 `table.css` 的 flex 布局打架（dev 下 HMR 注入顺序不同就会覆盖），已整段删除，布局只由 `table.css` 负责。
+  - 一次 Python 整段替换误删了 `table.css` 的 `.ss-player-row`/`.ss-identity`/`.ss-id-*` 整块（界面裸奔），用 `git checkout` 还原后按行号逐段重打并校验括号平衡（308/308）。
+  - 1507 tests、`@bgx/web` build、smoke 6.033ms（`SSR_BUDGET_MS=7`，默认 6ms 仍属框架 T8.9）；线上截图 `apps/web/shots/202612122114/play-{desktop,mobile}.png`（`errors: []`）。
+
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.7 **需框架班**：反馈 #104 聊天框增加「半展开」常驻模式（右下角，同时能看最新 log 与最新发言）。现状只有收起/全展开两态，代码在 `apps/web/src/pages/MatchPage.tsx` + `apps/web/src/styles/chat-drawer.css`
@@ -602,3 +610,12 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - T9.29（20:44 上线 `index-D_fchzWC.js` / `index-DY9zvysD.css`）：用户再追加 7 条——季节轮彻底改纯 SVG 季节罗盘（四季分段 + 中央 I/II/III + 当月点 + 晶化图例）、先手徽记内联、五行不纵向均分、元素堆叠圆点 + 上限空槽、回合玩家整行按座位色高亮、删观战「跟随当前玩家」。删 `season-wheel.webp` 与 `TableArtName` 成员；新增 `SeasonDial.tsx`；`art.ts`、`table.css`、`styles.css`、`Panel.tsx`、`PlayerIdentity.tsx` 同步。
 - 坑：①`systemd-run --user --scope` 在本机 `Failed to connect to bus`，截图直接跑 `pnpm --filter @bgx/web shots`；②dev 截图必须 `--base http://127.0.0.1:5173/bgx`，否则打的是线上旧版；③SSR 冒烟在牌桌重做后实测 6.1–6.4ms，默认 6ms 门槛过不去（T8.9 早已不成立），本轮只用 `SSR_BUDGET_MS=7` 复核、未改默认值；④移动端季盘图例在 130px 列里放不下，≤660px 改纵向排列。
 - 下次从哪继续：季节罗盘的季节配色/文案若要更贴近官方美术可再调；元素上限目前取 `player.maxEnergy`（未区分「储备 7 + 魔典卡上 maxEnergy−7」的旧引擎口径，同 `energy_swap` 待确认项）。
+
+## 2026-12-12 · 21:14 牌桌视觉第三轮（T9.30）
+- 用户 20:55 三条（附面板截图）：①左上季节轮「没有区分四季、缺当季晶化价值」，可 SVG 草图 + `dsh-image-gen` 出精细图，四季都要展示（哪怕不同图）；②元素区不要数字，用 `OOOXXX` 堆叠；③当前回合玩家面板（含牌桌区）加半透明底板，颜色用好看的紫色。
+- 左上：`SeasonDial.tsx` 删除 → `SeasonBoard.tsx`（顶部胶囊「I · 第 1 年 · 冬季 · 第 1 月」+ 2×2 季节卡），四张 Seedream 5.5 手绘季节图落 `season-{winter,spring,summer,autumn}.webp`；晶化值用 `SEASON_RATES` 镜像 `TRANSMUTE_VALUE`，卡内一行四元素「图标+值」，当前季金框。
+- 面板：`.ss-energy-pips` 纯圆点（实心按元素配色、空心表示 `maxEnergy` 剩余槽），删数字与 `0 / 7`；`.ss-player-row-active` 改紫色半透明（行 `#7255b33d`、牌桌区 `#7255b32e`、身份栏 `#ece2fa→#dbccf2`、左条 `#6a49ad`），删 `ss-turn-hue-*`。
+- 事故：Python `index()` 成对替换把 `table.css` 的 `.ss-player-row`/`.ss-identity`/`.ss-id-*` 整块误删（页面裸奔）；`git checkout` 还原后按行号重打，并加括号平衡断言（308/308）。
+- 根因（前两轮「五行被均匀拉开」）：`styles.css` 遗留 legacy `.ss-identity` 网格（`grid-template-rows:38px 43px`）、absolute `.ss-identity-dice`、`.ss-identity-name` 左右 38/35px 内边距、媒体查询网格定位与 `table.css` 的 flex 打架；已整段清除，身份栏布局只由 `table.css` 负责。
+- 验证：1507 tests、web build、smoke 6.033ms（`SSR_BUDGET_MS=7`）；21:14:49 部署，入口 `index-BgaN0-Sc.js` / `index-BxnXs3d0.css`；截图 `apps/web/shots/202612122114/play-{desktop,mobile}.png`（桌面四卡齐全、手机圆点单行）。
+- 待确认/下次：晶化卡能否补一张「四季同框」的总览美术（当前四张独立图，季节辨识靠画面+圆牌）；元素上限仍按 `player.maxEnergy`；回合紫色是否要更淡/更浓可一次调到位。

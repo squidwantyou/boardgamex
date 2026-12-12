@@ -541,3 +541,10 @@
 - 回合高亮：`Panel.tsx` 加 `activeSeat = game.pendingChoice?.choosingSeat ?? game.turnOwner ?? (phase==='draft' ? currentPicker : null)`，整行 `.ss-player-row-active` + `ss-turn-hue-${seat%4}`：身份栏与牌桌区（含召唤槽底）盖半透明座位色，左侧 3px 强调条，四座位四色相。
 - 删功能：观战「跟随当前玩家」checkbox、`follow` state、`scrollIntoView` effect 全删。
 - 验证：`@bgx/seasons` 1507 tests、build；`@bgx/web` build、smoke `SSR_BUDGET_MS=7` 6.319ms（默认 6ms 未改，属框架 T8.9）；本地 dev `--base http://127.0.0.1:5173/bgx` 截图 `apps/web/shots/202612122040|2041|2044/`；移动端 ≤660px 季盘 130px、图例改纵向两行避免溢出。线上入口 `index-D_fchzWC.js` / `index-DY9zvysD.css`。
+
+
+## 2026-12-12 21:14 · 四季晶化卡 + 元素圆点 + 紫色回合蒙板（T9.30）
+- 左上角不再用轮盘：`SeasonBoard.tsx` = 顶部胶囊（年份徽章 + 第 N 年 · X季 · 第 M 月）+ 2×2 四张 Seedream 季节卡；每卡底部一行「元素图标 + 晶化值」，当前季金框。季节图 `src/web/assets/seasons/table/season-{winter,spring,summer,autumn}.webp`（320²）。
+- 玩家面板元素区只保留圆点：实心 = 已有能量（按元素配色），空心 = 剩余槽（`maxEnergy − 总数`），不再出现任何数字。
+- 当前回合玩家：整行紫色半透明蒙板（行/牌桌区/身份栏三层深浅），左 3px 紫条；不再按座位变四种色相。
+- `styles.css` 里 legacy 身份栏网格/绝对定位规则已删除，避免与 `table.css` 的 flex 布局在不同加载顺序下打架。
