@@ -349,3 +349,10 @@
 - 23:02 · 实现 #159（T9.34）：复现用例先失败（对手 keep 后 `pendingChoice` 为 undefined）。根因 `bgx_seasons/src/server/engine.ts` 的 `servant_of_ragfield` keep 分支手工塞手牌、不写 `singleDraws`，摸牌事件识别不到（同 #140）。keep 时追加 `singleDraws`，discard 不登记；打出者自己 keep 不触发自己的斯毕德威（循环 offset 从 1 起）。
 - 23:03 · 验证与部署：`engine.test.ts` +2（对手保留→斯毕德威可夺取；对手弃掉→不触发）；`@bgx/seasons` **1516 tests** 全绿 + build；宿主 `@bgx/server` **161 tests**。`deploy-local.sh` 23:03:31 完成、healthz `{"ok":true}`；纯服务端，入口仍 `index-CojolYTF.js` / CSS `index-CaPlWeeS.css`。
 - 23:06 · 文档与提交：台账 #159 已修复 + 入口/根因/改法/测试；`seasons-migration.md` §0 当前任务/最后更新、§9 T9.34、§12/§16；`TO_GPT.md` §2 补纯服务端说明 + §17；本 worklog。`bgx_seasons` 与宿主分别提交推送。收工 QQ 私聊。
+
+- 04:00 · 四季班开工：`free -m` available 1262MB；已读 `FILE-MAP.md` §0/§7、`docs/architecture/README.md` §3.3/§4、`seasons-migration.md` §0/§9/§12、`TO_GPT.md` 相关节。**已读 TO_DS.md：结论 = 仍是 2026-12-04 版（`702bb3f` 控制台早已在 main 历史内），待办 = 无四季班新条目。** `bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。
+- 04:00 · 分支：`ls-remote --heads origin main Angel-develop` → main `1db3faf`（= 本地，第 159 号修复）、Angel-develop `702bb3f`（T7.10 已整合）→ 本轮无新交付、不整合。
+- 04:00 · inbox 清空 **0 条**：`feedback.game_id='seasons'` 最新 id 160，台账已含 #156–#160（#159 上轮关闭），无新条可补。
+- 04:02 · 实现 #160（T9.35）：`bgx_seasons/src/server/engine.ts` 新增 `REPLICA_CARD_ID=222` + `purgeReplicaCards()`，在 `finish()`（所有 action 唯一收口）最后把弃牌堆/牌堆里的复制魔法牌移出并记日志；`replicaDeck` 不回补。复活药剂 `activation-handlers.ts:178` 与古墓护符 `effects.ts:627` 候选池显式过滤 222。第一版连手牌一起清，撞上 `payment-preflight.test.ts` 梦之药剂「被拒动作零副作用」断言 → 回退为只清弃牌堆/牌堆（两条场牌回手路径本就已排除复制牌）。
+- 04:03 · 验证与部署：`resolution-v2.test.ts` +3 例、`rework.test.ts` 牢笼弃置断言更新；`@bgx/seasons` **1519 tests**（1516→1519）、`@bgx/server` **161 tests** 全绿；build + `deploy-local.sh` 04:03:36 完成、healthz `{"ok":true}`；纯服务端，入口仍 `index-CojolYTF.js` / CSS `index-CaPlWeeS.css`。
+- 04:05 · 文档与进度：台账 #160 → 已修复（部署时间/入口/根因/改法/测试，统计改「已修复 74 / 未处理 8」）并同步到 `/opt/bgx/app`；`/bgx/api/progress` 复核 `done` 138→139、`todo` 9→8。`seasons-migration.md` §0 当前任务/最后更新、§9 T9.35、§12/§17；`TO_GPT.md`；本 worklog。提交推送两仓 + 子模块指针。收工 QQ 私聊。

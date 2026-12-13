@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-13 23:03 反馈 #159（T9.34）已上线：拉格菲尔德的仆从让对手摸牌并保留时，未触发其场上「叛逃者斯毕德威」。根因是 keep 分支手工塞手牌、没登记 `singleDraws`（与 #140 同源）；现在 keep 时登记、discard 不登记，新增 2 例回归（保留可被夺取 / 弃掉不触发）。入口 `index-CojolYTF.js` / CSS `index-CaPlWeeS.css`（纯服务端，bundle 未变），**1516 tests**、宿主 161 tests 全绿。本轮 inbox 新增 5 条（#156–#160），其余 4 条已补台账待处理。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#145/#135/#129/#134 需框架班 |
+| 当前任务 | 2026-12-14 04:03 反馈 #160（T9.35）已上线：复制魔法牌被牺牲/回收后直接移出本局（不进弃牌堆/牌堆，`replicaDeck` 不回补），复活药剂/古墓护符候选池过滤 222。改法：`engine.ts` 的 `purgeReplicaCards()` 在 `finish()` 收口统一清理。入口 `index-CojolYTF.js` / CSS `index-CaPlWeeS.css`（纯服务端，bundle 未变），**1519 tests**、宿主 161 tests 全绿；进度页 `done` 139 / `todo` 8。本轮 inbox 0 新条。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#156（第 0 年回退）/#157（双禅定魔骰）/#158（王冠+泽拉神盾）仍「未处理」；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-13 23:06 |
+| 最后更新 | 2026-12-14 04:05 |
 
 ## 1. 目标与边界
 
@@ -273,6 +273,13 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
   - 改法：`engine.ts` 的 `servant_of_ragfield` keep 分支追加 `singleDraws: [...(next.singleDraws ?? []), { seat, card: drawn }]`；`discard` 不登记（弃掉不算摸取）。斯毕德威循环 `offset` 从 1 开始，因此打出者自己 keep 不会触发自己的斯毕德威，符合「对手」语义。
   - 验证：`engine.test.ts` 新增 2 例（对手保留 → 斯毕德威 `choosingSeat`/`drawerSeat` 正确并可 `steal`；对手弃掉 → 不触发），`@bgx/seasons` **1516 tests**（1514→1516）、宿主 `@bgx/server` **161 tests** 全绿；`@bgx/seasons build` + `deploy-local.sh`（healthz `{"ok":true}`）。
   - 同轮 inbox：补入 #156–#160 共 5 条；#159 同班关闭，其余 4 条（#156 第 0 年回退、#157 禅定魔骰叠加、#158 吸血鬼王冠+泽拉神盾、#160 复制魔法牌移出游戏）记「未处理」，留给后续班。
+
+- [x] T9.35 反馈 #160（2026-12-14 04:03 部署，入口 `index-CojolYTF.js` / CSS `index-CaPlWeeS.css`，纯服务端 bundle 未变）：被牺牲或回收的**复制魔法牌**（伊欧的复制仪生成，id 222）应直接移出本局，不进弃牌堆/手牌/牌堆，也不回补进场上限（`replicaDeck`）。
+  - 根因：复制牌离场后和其它牌一样压进 `discard`，于是「复活药剂」从弃牌堆顶 5 张、古墓护符从顶 3 张都能把它挖回手牌；多玩家弃牌 `purpose==='sacrifice'` 分支也无条件 `discard: [...state.discard, printedCard(me, card)]`。
+  - 改法：`src/server/engine.ts` 新增 `REPLICA_CARD_ID = 222` 与 `purgeReplicaCards()`，在 `finish()`（所有 action 的唯一收口）最后一步把弃牌堆/牌堆里的 222 移出并记日志「复制魔法牌移出游戏（不进弃牌堆，本局不再出现）」；`replicaDeck` 不回加。复活药剂（`src/server/cards/activation-handlers.ts`）与古墓护符（`src/server/cards/effects.ts`）的候选池显式 `filter(card => card.i !== 222)` 兜底。
+  - 未动「场牌回手」两处：`resolveMultiPlayerPick` return 分支早已对 222 不进手牌、赛琳娜的法典要求费用 > 0 天然排除复制牌，因此手牌不会出现复制牌（不为清手牌而在每次 action 改玩家状态，避免破坏「无副作用动作不改 state」的既有断言）。
+  - 验证：`resolution-v2.test.ts` +3（弃牌堆里的复制牌被清且 supply 不变、复活药剂候选不含 222、古墓护符候选不含 222），`rework.test.ts` 牢笼弃置断言改为「不在弃牌堆 + 有移出日志」；`@bgx/seasons` **1519 tests**（1516→1519）、`@bgx/server` **161 tests**、`@bgx/seasons build` + `deploy-local.sh`（healthz `{"ok":true}`）全过。
+  - inbox：本轮 0 条新反馈（最新 id 160 已入账）；`/bgx/api/progress` 复核 `done` 138→139、`todo` 9→8。
 
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
@@ -698,3 +705,12 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 验证：`engine.test.ts` +2（对手保留 → 斯毕德威可选择夺取；对手弃掉 → 不触发）；`@bgx/seasons` **1516 tests**、`@bgx/server` **161 tests**、build + `deploy-local.sh` 全过，healthz `{"ok":true}`。纯服务端 → 入口仍 `index-CojolYTF.js` / CSS `index-CaPlWeeS.css`。
 - 同轮 inbox：5 条新反馈 #156–#160 已补台账，#159 关闭；#156（时光魔靴第 0 年回退）、#157（两张禅定魔骰只应结算 1 张）、#158（吸血鬼王冠 + 泽拉神盾按展示牌声望）、#160（复制魔法牌被牺牲/回收应移出游戏）仍「未处理」，留给后续班。
 - 给框架班：无新增需求（T8.x 队列不变）。给下个四季班：可优先做 #158（局部结算、可复现），#160 次之；#156 牵涉「第 0 年」规则需先确认。
+
+## 17. 2026-12-14 04:03 四季班（T9.35 / #160 复制魔法牌移出游戏）
+
+- 开工核查：`free -m` available 1262MB；宿主 `main` `5c4551a`、四季 `main` `1db3faf`（`ls-remote` 与本地一致，Angel-develop `702bb3f` 早已整合 → 本轮无新交付）；`TO_DS.md` 仍是 2026-12-04 版且 `bgx_seasons/TO_DS.md` 不存在（同文无回传），其 6ms/SSR、702bb3f 回执等条目已由 T7.10/T9.x 处理，无归属于四季班的新待办。inbox 0 条新反馈（最新 id 160 已入账）。
+- 做的是 §9 反馈队列里可复现的一条 #160；T9.2(#80) 仍是「待确认」，T9.13(#102) 需规则裁定，均按约定跳过。
+- 关键实现：`purgeReplicaCards()` 放在 `finish()` 而不是各离场分支 —— 覆盖牺牲、弃置、牢笼弃置、将来任何新增离场路径；候选池过滤是第二道保险，因为候选池在 activation 时先于 `finish()` 生成。
+- 遇到什么：第一版还顺手清手牌，结果 `payment-preflight.test.ts` 的梦之药剂夹具（手牌里放复制牌）因「被拒动作也应零副作用」断言而失败 —— 说明清手牌越界且无必要，已回退为只清弃牌堆/牌堆。
+- 下次从哪继续：T9.2（#80 背景图放大，需用户确认）、T9.13（#102 待裁定）、#157（双禅定魔骰只结算 1 张）、#158（王冠 + 泽拉神盾按展示牌声望）、#156（第 0 年回退，规则歧义）；#145/#135/#129/#134 需框架班。
+- 给框架班：无新增需求（T8.x 队列不变）。
