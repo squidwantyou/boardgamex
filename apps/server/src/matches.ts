@@ -54,6 +54,8 @@ export interface SeatRow {
   user_id: string;
   name: string;
   joined_at: number;
+  /** 玩家点了「暂离」（反馈 #87）；任意操作/聊天后自动清除 */
+  away: boolean;
 }
 
 /** 领域事件总线：socket 层订阅后按每个连接重新裁剪视图再推送 */
@@ -261,6 +263,7 @@ export function listSeats(matchId: string): SeatRow[] {
         user_id: String(row.user_id),
         name: String(row.name),
         joined_at: Number(row.joined_at),
+        away: Number(row.away ?? 0) !== 0,
       };
     });
 }
@@ -276,6 +279,7 @@ export function seatOf(matchId: string, userId: string): SeatRow | null {
     user_id: String(row.user_id),
     name: String(row.name),
     joined_at: Number(row.joined_at),
+    away: Number(row.away ?? 0) !== 0,
   };
 }
 
@@ -524,6 +528,27 @@ export function setExpectedPlayers(
     { type: 'expected_changed', expectedPlayers: count } satisfies GameEvent,
   ])[0];
   bus.emit('update', { matchId, events: [event], seq: nextSeq });
+  return getSummary(matchId)!;
+}
+
+/**
+ * 房间内「暂离」（反馈 #87）：坐着的玩家可以标一个他人可见的「暂时离开」。
+ * 只影响展示，不改对局状态；玩家做任意一步或发聊天时自动清除。
+ * 不推进 seq/version：这不是对局动作，回放与幂等表也不该多一帧。
+ */
+export function setAway(matchId: string, user: UserRow, away: boolean): MatchSummary {
+  const row = getMatchRow(matchId);
+  if (!row) throw new AppError('match_not_found', '房间不存在', 404);
+  if (row.status === 'finished') throw new AppError('match_finished', '这局已经结束了', 409);
+  const seat = seatOf(matchId, user.id);
+  if (!seat) throw new AppError('not_a_player', '你不是这局的玩家', 403);
+
+  const next = away === true;
+  if (seat.away === next) return getSummary(matchId)!;
+  db.prepare('UPDATE match_seats SET away = ? WHERE match_id = ? AND user_id = ?')
+    .run(next ? 1 : 0, matchId, user.id);
+  // 广播整份视图（events 为空、seq 不变），同桌/旁观者看到标签即时变化。
+  bus.emit('update', { matchId, events: [] });
   return getSummary(matchId)!;
 }
 
@@ -1049,6 +1074,11 @@ export function applyAction(
         ).run(matchId, userId, entry.seat, entry.rank, entry.score ?? null, now);
       }
     }
+    // 「暂离」是房间内状态：玩家自己做了任意一步，就算回来了（反馈 #87）。
+    if (seat.away) {
+      db.prepare('UPDATE match_seats SET away = 0 WHERE match_id = ? AND user_id = ?')
+        .run(matchId, user.id);
+    }
   });
 
   if (finished) {
@@ -1131,6 +1161,7 @@ function loadViewContext(matchId: string): MatchViewContext {
       rating: isBotUserId(s.user_id) ? 1500 : (ratings.get(s.user_id) ?? 1500),
       ratingDelta: isBotUserId(s.user_id) ? null : (deltaBySeat.get(s.seat) ?? null),
       ...(isBotUserId(s.user_id) ? { bot: true } : {}),
+      ...(s.away ? { away: true } : {}),
     })),
     teams,
     teamBySeat,
@@ -1336,6 +1367,7 @@ function seatsForMatches(matchIds: readonly string[]): Map<string, SeatRow[]> {
         user_id: String(raw.user_id),
         name: String(raw.name),
         joined_at: Number(raw.joined_at),
+        away: Number(raw.away ?? 0) !== 0,
       };
       const list = byMatch.get(seat.match_id);
       if (list) list.push(seat);
@@ -1491,6 +1523,11 @@ export function addChat(matchId: string, user: UserRow, body: string): ChatMessa
       'INSERT INTO chat_messages (match_id, user_id, name, body, created_at) VALUES (?, ?, ?, ?, ?)',
     )
     .run(matchId, user.id, user.name, text, now);
+  // 开口说话也算回到房间：清掉「暂离」并让同桌看到（反馈 #87）。
+  const clearedAway = db
+    .prepare('UPDATE match_seats SET away = 0 WHERE match_id = ? AND user_id = ? AND away = 1')
+    .run(matchId, user.id).changes > 0;
+  if (clearedAway) bus.emit('update', { matchId, events: [] });
   return {
     id: Number(result.lastInsertRowid),
     matchId,

@@ -199,6 +199,12 @@ if (!matchColumns.some((column) => column.name === 'winner_seat')) {
 if (!matchColumns.some((column) => column.name === 'winner_known')) {
   db.exec('ALTER TABLE matches ADD COLUMN winner_known INTEGER NOT NULL DEFAULT 0');
 }
+// 「暂离」状态存在座位上（反馈 #87）：房间内可见，任意操作自动解除。
+const seatColumns = db.prepare('PRAGMA table_info(match_seats)').all() as Array<{ name: string }>;
+if (!seatColumns.some((column) => column.name === 'away')) {
+  db.exec('ALTER TABLE match_seats ADD COLUMN away INTEGER NOT NULL DEFAULT 0');
+}
+
 const actionColumns = db.prepare('PRAGMA table_info(match_actions)').all() as Array<{ name: string }>;
 if (!actionColumns.some((column) => column.name === 'payload')) {
   db.exec("ALTER TABLE match_actions ADD COLUMN payload TEXT NOT NULL DEFAULT '{}'");

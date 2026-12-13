@@ -963,6 +963,44 @@ input {
   color: var(--muted);
 }
 
+/* 「暂离」（反馈 #87）：座位上标灰，顶栏按钮在被标记时点亮。 */
+.away-tag {
+  flex: none;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(251, 191, 36, 0.14);
+  color: var(--amber);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.away-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in oklab, var(--amber) 28%, transparent);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--amber) 8%, transparent);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.away-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+.away-on {
+  border-color: color-mix(in oklab, var(--amber) 45%, transparent);
+  color: var(--amber);
+}
+
 .turn-tag {
   background: color-mix(in oklab, var(--accent) 14%, transparent);
   color: var(--accent);
@@ -1311,6 +1349,12 @@ input {
 
   .topbar-mid .btn {
     display: none;
+  }
+
+  /* 手机上也保留「暂离」入口：复制邀请链接可以收进分享，状态不能藏。 */
+  .topbar-mid .btn.away-toggle {
+    display: inline-flex;
+    padding: 6px 9px;
   }
 
   .room-grid {

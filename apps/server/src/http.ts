@@ -69,6 +69,9 @@ const expectedPlayersBody = z.object({
   count: z.number().int().min(1).max(16),
 });
 
+// 「暂离」开关（反馈 #87）：true 标暂离，false 手动回来；任意操作/聊天也会自动清除。
+const awayBody = z.object({ away: z.boolean() });
+
 const nameBody = z.object({ name: z.string().min(1).max(32) });
 
 // 自我介绍：100 字上限按码点算（中文/emoji 都算 1），这里只挡住明显超长的请求体。
@@ -338,6 +341,14 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     const body = expectedPlayersBody.parse(request.body ?? {});
     return { match: matches.setExpectedPlayers(id, user, body.count) };
+  });
+
+  // 房间内「暂离」：只有坐着的玩家能设置，他人可见，任意操作自动解除。
+  app.post('/api/matches/:id/away', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const { id } = request.params as { id: string };
+    const body = awayBody.parse(request.body ?? {});
+    return { match: matches.setAway(id, user, body.away) };
   });
 
   // 房主调整座位顺序：body.order 是 userId 的新排列，必须与当前座位一一对应。

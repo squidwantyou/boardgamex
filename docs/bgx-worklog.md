@@ -356,3 +356,16 @@
 - 04:02 · 实现 #160（T9.35）：`bgx_seasons/src/server/engine.ts` 新增 `REPLICA_CARD_ID=222` + `purgeReplicaCards()`，在 `finish()`（所有 action 唯一收口）最后把弃牌堆/牌堆里的复制魔法牌移出并记日志；`replicaDeck` 不回补。复活药剂 `activation-handlers.ts:178` 与古墓护符 `effects.ts:627` 候选池显式过滤 222。第一版连手牌一起清，撞上 `payment-preflight.test.ts` 梦之药剂「被拒动作零副作用」断言 → 回退为只清弃牌堆/牌堆（两条场牌回手路径本就已排除复制牌）。
 - 04:03 · 验证与部署：`resolution-v2.test.ts` +3 例、`rework.test.ts` 牢笼弃置断言更新；`@bgx/seasons` **1519 tests**（1516→1519）、`@bgx/server` **161 tests** 全绿；build + `deploy-local.sh` 04:03:36 完成、healthz `{"ok":true}`；纯服务端，入口仍 `index-CojolYTF.js` / CSS `index-CaPlWeeS.css`。
 - 04:05 · 文档与进度：台账 #160 → 已修复（部署时间/入口/根因/改法/测试，统计改「已修复 74 / 未处理 8」）并同步到 `/opt/bgx/app`；`/bgx/api/progress` 复核 `done` 138→139、`todo` 9→8。`seasons-migration.md` §0 当前任务/最后更新、§9 T9.35、§12/§17；`TO_GPT.md`；本 worklog。提交推送两仓 + 子模块指针。收工 QQ 私聊。
+
+- 06:00 · 框架班开工：`free -m` available 1398MB；已读 `docs/architecture/FILE-MAP.md` §0/§7、`docs/bgx-framework-plan.md` §0/§1/§2、worklog 末尾 5 条、`TO_GPT.md` §0.1/§3/§4/§17、`docs/games/seasons-migration.md` §0/§9。
+- 06:00 · 已读 TO_DS.md：结论 = 仍是 2026-12-04 版，回执要求的 `702bb3f` 已在 seasons `main` 历史内、无新交付；待办 = 框架班无新增。`bgx_seasons/TO_DS.md` 不存在 → 同文/回传步骤跳过。
+- 06:00 · 分支核对：seasons 本地/远端 `main` `159818f`（#160），`Angel-develop` 尖端 `702bb3f` 是 `main` 祖先 → 本轮不整合；宿主 clean @ `ec89c76`。
+- 06:01 · inbox 清空 **0 条**：最新 feedback id 154，全部已在 `docs/bgx-feedback-triage.md`；`bgx-feedback.md` 导出时间 12-11 22:30 但 cron 每次「反馈未变化」，非故障。
+- 06:01 · 选题：§1 全勾，从 `TO_GPT.md` §16 / `seasons-migration.md` §9 T8.6 取**明确指派框架班的 #87 暂离状态**，加入 §1 B30；本轮只做这一件。
+- 06:02 · 实现 B30（服务端+协议）：`match_seats.away` 迁移；`PlayerInfo.away?`；`SeatRow.away`/`listSeats`/`seatOf`；`setAway()`（仅 seated、仅未终局、幂等、不改 seq）；`applyAction` 与 `addChat` 自动清除并广播；`POST /api/matches/:id/away`；game-kit `api.setAway`。
+- 06:03 · 实现 B30（前端）：`MatchPage` 顶栏「暂离/我回来了」、他人暂离横幅、玩家列表「暂离」标签；`styles.css` 新增 `.away-*`。
+- 06:04 · 测试：新增 `apps/server/src/matches-away.test.ts` 4 例（视图/seq、权限/终局、动作清除、聊天清除）全过。
+- 06:04 · 构建补救：首次 `deploy-local.sh` 在 `tsc` 报 `src/matches.ts(1364,13) TS2741: Property 'away' is missing ... SeatRow`（`seatsForMatches()` 手工构造行），补 `away: Number(raw.away ?? 0) !== 0` 后 server build 通过；此前 vitest 不做类型检查所以测试没暴露。
+- 06:05 · 验证与部署：`@bgx/game-kit` / `@bgx/protocol` / `@bgx/seasons` build、`@bgx/server` **24 文件 165 tests**、web build、SSR **1923 次 5.821ms / p95 17.685ms** 全过；`deploy-local.sh` **2026-12-14 06:05:14** 完成、healthz `{"ok":true}`；线上入口 `index-CmAzlmLf.js` / `index-BRwDQJW0.css`。
+- 06:05 · 线上验收：临时 Playwright 双游客建四季房 `Lrpxyowq`，B 调 `POST /api/matches/:id/away` 后 A 端横幅「沉着的麻雀281 暂离中…」+ 玩家行「暂离」标签，B 端按钮「我回来了」；桌面 1280 / 手机 390 均 `errors: []`，截图 `apps/web/shots/20261214-0605-away/{match-away-desktop,match-away-mobile,self-away-desktop,self-away-mobile}.png`；拍完已 abort，临时脚本已删。手机端原 `.topbar-mid .btn{display:none}` 会藏掉按钮，已加 `.away-toggle` 覆盖。
+- 06:06 · 文档：plan §0/B30 勾选与验收、`TO_GPT.md` §2 入口/基线 + §19 交接、`docs/games/seasons-migration.md` T8.6 勾选；`bgx_seasons/docs/games/seasons-feedback-triage.md` #87 改「已修复」——**越界只改这 1 行状态列**，未动四季源码/计划，复核点：`git -C bgx_seasons diff` 应只有该行；宿主台账 37 行里本就没有 #87，故无需再改。

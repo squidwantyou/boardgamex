@@ -125,6 +125,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ count }),
     }),
+  /** 房间内「暂离」（反馈 #87）：他人可见，任意操作/聊天后服务端自动清除。 */
+  setAway: (id: string, away: boolean) =>
+    request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}/away`, {
+      method: 'POST',
+      body: JSON.stringify({ away }),
+    }),
   setBio: (bio: string | null) =>
     request<{ user: Me }>('/me/bio', {
       method: 'POST',

@@ -76,6 +76,7 @@ export function MatchPage() {
   >(null);
   const [optionBusy, setOptionBusy] = useState(false);
   const [expectedBusy, setExpectedBusy] = useState(false);
+  const [awayBusy, setAwayBusy] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   const socketRef = useRef<Socket | null>(null);
@@ -447,6 +448,24 @@ export function MatchPage() {
     }
   }
 
+  /** 房间内「暂离」（反馈 #87）：自己是否已标记 + 其他正在暂离的人。 */
+  async function toggleAway() {
+    if (awayBusy || !view || conn !== 'online') return;
+    const currentlyAway = view.players.find((player) => player.isYou)?.away === true;
+    setAwayBusy(true);
+    try {
+      await api.setAway(matchId, !currentlyAway);
+      show(
+        currentlyAway ? '已回来' : '已标记暂离，做任意操作或发言后自动解除',
+        'success',
+      );
+    } catch (err) {
+      show(errorMessage(err), 'error');
+    } finally {
+      setAwayBusy(false);
+    }
+  }
+
   const metaGameId = view?.gameId ?? summary?.gameId ?? null;
   const metaGameName = view?.gameName ?? summary?.gameName;
   const gameUi = getGameUi(metaGameId);
@@ -465,6 +484,10 @@ export function MatchPage() {
   const isHost = !!view && me?.id === view.hostId;
   const waiting = view?.status === 'waiting';
   const finished = view?.status === 'finished';
+  const meAway = view?.players.find((player) => player.isYou)?.away === true;
+  const awayNames = (view?.players ?? [])
+    .filter((player) => player.away && !player.isYou)
+    .map((player) => player.name);
   const maxPlayers = view?.maxPlayers ?? summary?.maxPlayers ?? 2;
   const minPlayers = view?.minPlayers ?? summary?.minPlayers ?? 2;
   // 本局人数（#134）：房主可在等待阶段把开局门槛从 minPlayers 提高。
@@ -631,6 +654,17 @@ export function MatchPage() {
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void copyInvite()}>
             复制邀请链接
           </button>
+          {view && isPlayer && !finished && (
+            <button
+              type="button"
+              className={`btn btn-ghost btn-sm away-toggle${meAway ? ' away-on' : ''}`}
+              disabled={awayBusy || conn !== 'online'}
+              title="让同桌知道你先离开一下；做任意操作或发言会自动回来"
+              onClick={() => void toggleAway()}
+            >
+              {awayBusy ? '处理中…' : meAway ? '我回来了' : '暂离'}
+            </button>
+          )}
         </div>
         <span className={`conn conn-${conn}`}>
           <span className="conn-dot" aria-hidden />
@@ -653,6 +687,12 @@ export function MatchPage() {
         )}
         {connMessage && <span className="conn-detail">{connMessage}</span>}
       </div>
+      {awayNames.length > 0 && (
+        <p className="away-banner" role="status">
+          <span className="away-dot" aria-hidden />
+          {awayNames.join('、')} 暂离中 · 做任意操作或发言后自动解除
+        </p>
+      )}
 
       <div className={`match-layout${fullBleed ? ' match-layout-full' : ''}`}>
         <main className="match-main">
@@ -1030,6 +1070,7 @@ export function MatchPage() {
                           {player.name}
                           {player.bot && <span className="ai-tag">AI</span>}
                           {player.isYou && <span className="you-tag">你</span>}
+                          {player.away && <span className="away-tag">暂离</span>}
                           {isTeamGame && player.team !== null && (
                             <span className="team-tag">
                               {view?.teams?.find((team) => team.id === player.team)?.name ??

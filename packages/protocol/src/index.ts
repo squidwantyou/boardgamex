@@ -124,6 +124,11 @@ export interface PlayerInfo {
   rating: number;
   /** 本局结算后这个玩家的 Elo 变化；未结束/组队局（不结算）/AI 为 null */
   ratingDelta: number | null;
+  /**
+   * 玩家在房间里点了「暂离」（反馈 #87）：他人可见，任意一次操作/聊天自动解除。
+   * 省略等于在线；AI 与旁观者不会带这个字段。
+   */
+  away?: boolean;
 }
 
 /**
