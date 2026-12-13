@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-12 23:21 反馈 #155（T9.33）已上线：组牌改为**三年同时分派 + 可调整 + 确认锁定**，不再逐年两步。协议新增 `organize-all`，引擎 `organizeAll` 校验 9 张不重不漏、双方都完成才 `startTournament`；前端改 3×3 固定槽位 + 待分派区（点空位放入、点已有牌交换、全部重分、确认锁定），纯逻辑在 `src/web/organize-plan.ts`。入口 `index-B-yZBWMB.js` / CSS `index-AK5-nuk0.css`，**1514 tests**（engine 2 + organize-plan 3 新增）、宿主 154 tests、web build + smoke，Playwright E2E 实点填满/互换/确认后进 play。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI，候选 v2 已审计）；#145/#135/#129/#134 需框架班。2026-12-13 04:00 班推进 T9.21：候选生成器 v2 给 `transmute-batch` 补 `paidSources`，全量 208 局审计 exact 90.86%→**93.48%**、含 loose 99.09% |
+| 当前任务 | 2026-12-13 23:03 反馈 #159（T9.34）已上线：拉格菲尔德的仆从让对手摸牌并保留时，未触发其场上「叛逃者斯毕德威」。根因是 keep 分支手工塞手牌、没登记 `singleDraws`（与 #140 同源）；现在 keep 时登记、discard 不登记，新增 2 例回归（保留可被夺取 / 弃掉不触发）。入口 `index-CojolYTF.js` / CSS `index-CaPlWeeS.css`（纯服务端，bundle 未变），**1516 tests**、宿主 161 tests 全绿。本轮 inbox 新增 5 条（#156–#160），其余 4 条已补台账待处理。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#145/#135/#129/#134 需框架班 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-13 04:12 |
+| 最后更新 | 2026-12-13 23:06 |
 
 ## 1. 目标与边界
 
@@ -267,6 +267,12 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
   - 验证：`engine.test.ts` 新增 2 例（原子落位与开局、重复/外来/已完成拒绝）；`organize-plan.test.ts` 3 例（初始/落位换位/重分）；`@bgx/seasons` **1514 tests**（1509→1514），`@bgx/seasons build`；宿主 `@bgx/server` **154 tests**；`@bgx/web build` + smoke **5.810ms / p95 17.607ms / 1923 次**。
   - E2E：`/tmp/seasons-e2e/e2e.mjs`（Playwright，真实页面点击）——两人建房→轮抽 9 张→A 页面点满 9 槽（池 0、已分派 9/9）→跨年点牌互换→「确认锁定三年」→ A `organizeDone=true`→B 用 `organize-all` 完成→phase=`play`，`errors: []`。截图 `apps/web/shots/202612122310/organize-filled-{desktop,mobile}.png`（填满状态）与 `apps/web/shots/202612122322/organize-{desktop,mobile}.png`（空盘）。
   - 遗留：截图中 9 张池有 2 张卡面空白（`cardArt(printedId)` 无映射），是既有素材覆盖缺口、与本反馈无关，未在本轮修；记入 §12 供后续卡图审计。
+
+- [x] T9.34 反馈 #159（2026-12-13 23:03 部署，入口 `index-CojolYTF.js` / CSS `index-CaPlWeeS.css`，纯服务端 bundle 未变）：「拉格菲尔德的仆从」让对手摸牌并**保留**时，应触发该对手之外玩家场上的「叛逃者斯毕德威」；当前不触发。
+  - 根因：`src/server/cards/effects.ts` 的 `servant_of_ragfield` 用 `drawOne()` 摸牌并把牌暂存在 `pendingQueue`，`src/server/engine.ts` 的 `servant_of_ragfield` keep 分支手工 `hand: [...hand, drawn]`，既不写 `drawCount`（摸牌已在 activation 时计数）也不登记 `singleDraws`；`engine.ts` 每次 action 末尾靠 `singleDraws` / 手牌增量识别摸牌，因此收不到（与 #140 食肉铁青树同源）。
+  - 改法：`engine.ts` 的 `servant_of_ragfield` keep 分支追加 `singleDraws: [...(next.singleDraws ?? []), { seat, card: drawn }]`；`discard` 不登记（弃掉不算摸取）。斯毕德威循环 `offset` 从 1 开始，因此打出者自己 keep 不会触发自己的斯毕德威，符合「对手」语义。
+  - 验证：`engine.test.ts` 新增 2 例（对手保留 → 斯毕德威 `choosingSeat`/`drawerSeat` 正确并可 `steal`；对手弃掉 → 不触发），`@bgx/seasons` **1516 tests**（1514→1516）、宿主 `@bgx/server` **161 tests** 全绿；`@bgx/seasons build` + `deploy-local.sh`（healthz `{"ok":true}`）。
+  - 同轮 inbox：补入 #156–#160 共 5 条；#159 同班关闭，其余 4 条（#156 第 0 年回退、#157 禅定魔骰叠加、#158 吸血鬼王冠+泽拉神盾、#160 复制魔法牌移出游戏）记「未处理」，留给后续班。
 
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
@@ -681,3 +687,14 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 测试：新增 `test/candidates-v2.test.ts`「transmute-batch：按储备槽位补 paidSources」；`npx vitest run` **105/106**，唯一失败是 `test/candidates.test.ts` 的 v1 golden snapshot——clean HEAD 上同样失败，属既有问题（v1 生成器未改）。`tsc --noEmit` 的 3 个错（parity/a1/candidates-v2 测试）也都是既有。
 - 顺手核实上一班「9 张里 2 张卡面空白」的遗留：`apps/web/shots/202612122310/organize-filled-desktop.png` 里 9 张卡图全部就位；空白只出现在 23:22 空盘截图的池子里，94 张 `cards-approved/*.webp`（1..94）齐全且 >19KB，`TableCard` 的 `<img>` 没有 `loading="lazy"`，判定为截图瞬间解码未完成的时序问题，不是素材缺口。该遗留可关闭。
 - 文档：`bgx-seasons-ai/docs/COVERAGE_AUDIT.md` 追加 2026-12-13 复测节、`bgx-seasons-ai/docs/WORKLOG.md` 追加条目；AI 仓库 `d1a437c` 已推 main。下次从哪继续：T9.21 的下一步是 NN 侧（数据导出/训练），候选生成器剩余缺口只有 58 条槽位排列 + resolve-choice 的结构性组合（dragon_skull C(n,3)>200、mirror 金额/支付、妖精石碑 partial）。
+
+
+## 16. 2026-12-13 23:03 四季班（T9.34 / #159 拉格菲尔德仆从触发斯毕德威）
+
+- 开工核查：`TO_DS.md` 仍是 2026-12-04 版（702bb3f 控制台已在 main）；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。`ls-remote` 四季 main `cca030d`、Angel-develop `702bb3f`，浅克隆下 ancestor 检查失败，但 `git ls-tree origin/main` 已含 `docs/games/seasons-console.md` / `src/web/ConsoleDialog.tsx` → 控制台已整合、无新交付。inbox 新 5 条 #156–#160。
+- 反馈 #159（2026/12/13 17:29，bug）：P1 场上「叛逃者斯毕德威」，所有人水晶 >10；P1 打出「拉格菲尔德的仆从」后每人 +1 唤能并摸 1 张，但后续对手保留摸牌时斯毕德威没触发。规则上「加入手牌」等同摸取 1 张牌，应触发。
+- 根因：`src/server/cards/effects.ts` 的 `servant_of_ragfield` 用 `drawOne()` 把牌暂存 `pendingQueue`；`src/server/engine.ts` 的 keep 分支手工塞手牌、不登记 `singleDraws`（与 #140 食肉铁青树同源）。
+- 改法：keep 分支追加 `singleDraws: [...(next.singleDraws ?? []), { seat, card: drawn }]`；discard 不登记。斯毕德威循环从下一个座位开始，打出者自己 keep 不会触发自己的牌。
+- 验证：`engine.test.ts` +2（对手保留 → 斯毕德威可选择夺取；对手弃掉 → 不触发）；`@bgx/seasons` **1516 tests**、`@bgx/server` **161 tests**、build + `deploy-local.sh` 全过，healthz `{"ok":true}`。纯服务端 → 入口仍 `index-CojolYTF.js` / CSS `index-CaPlWeeS.css`。
+- 同轮 inbox：5 条新反馈 #156–#160 已补台账，#159 关闭；#156（时光魔靴第 0 年回退）、#157（两张禅定魔骰只应结算 1 张）、#158（吸血鬼王冠 + 泽拉神盾按展示牌声望）、#160（复制魔法牌被牺牲/回收应移出游戏）仍「未处理」，留给后续班。
+- 给框架班：无新增需求（T8.x 队列不变）。给下个四季班：可优先做 #158（局部结算、可复现），#160 次之；#156 牵涉「第 0 年」规则需先确认。
