@@ -380,3 +380,11 @@
 - 23:06 · 文档：`seasons-migration.md` §0/§9（T9.36 勾选、T9.37 部分、T8.14）与 §18、`seasons-frontend-plan.md`、`TO_GPT.md` §20、本 worklog；`TO_GPT.md` 已说明本轮未整合 Angel-develop（尖端 `702bb3f` 早已在 main 历史内）。
 - 23:09 · 提交推送：`bgx_seasons` `b413a01`（fix: 单选卡牌二次点击确认 #162 与默认隔座分队 #166）推送 main；宿主 docs 同提交并推送。
 - 需框架班：T8.14 反馈 #166 等待页/房间分队隔座成队（`MatchPage.tsx:404-437 assignTeams` 连续切块）。
+
+- 04:00 · 四季班开工：`free -m` available 1353MB；已读 `FILE-MAP.md` §0/§7、`docs/architecture/README.md` §3.3/§4、`seasons-migration.md` §0/§9/§12、`TO_GPT.md` §1–§5/§20。**已读 `TO_DS.md`：结论 = 仍是 2026-12-04 版（`702bb3f` 已整合），待办 = 无四季班新条目。** `bgx_seasons/TO_DS.md` 不存在 → **TO_DS 回传/同文**（无回传文件）。
+- 04:00 · 分支：四季本地/远端 `main` `b413a01`、`Angel-develop` `702bb3f`（已在 main 历史内）→ 本轮无新交付、不整合；宿主 `main` `3a68ee6`。inbox 清空 **0 条**（DB 134 条与台账 id 双向差集为空，最新 #166 已入账）。
+- 04:01 · 实现 #158（T9.38）：`bgx_seasons/src/server/engine.ts` 的 `vampiric_crown` discard 分支只列手牌；选中后在 `resolveExtensionChoice` 公开该手牌并弹新 `vampiric_crown_shield` 分支（`discard` / `shield:<uid>`），能量按展示牌声望，盾代替走 `sacrificeWithLog`（展示牌留手、盾离场、+10 水晶）；`effects.ts` 的 `canDiscard` 只看手牌。新增 `feedback-log.test.ts` 2 例，更新 `rules-audit.test.ts` 盾替代断言。
+- 04:02 · 验证与部署：`@bgx/seasons` **24 文件 1524 tests**、`@bgx/seasons build`、`bash scripts/deploy-local.sh` **2026-12-15 04:02:53** 完成、healthz `{"ok":true}`；纯服务端 → 入口仍 `index-HIeR2bQP.js` / CSS `index-BRwDQJW0.css`；同步 docs 后 `/bgx/api/progress` **done 141 / todo 6**。
+- 04:03 · 文档：台账 #158 改「已修复」并写部署时间/入口哈希/根因/改法（统计 已修复 77 / 未处理 7）；`seasons-migration.md` §0/§9（T9.38 勾选）/§19、`TO_GPT.md` §21、本 worklog。
+- 04:04 · 提交推送：`bgx_seasons` `801de60`（源码 + 台账）推送 main；宿主 docs 随后独立提交并推送 main。
+- 需框架班：无新增（T8.14 等 T8.x 队列不变）。

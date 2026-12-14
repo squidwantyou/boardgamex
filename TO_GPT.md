@@ -248,3 +248,14 @@ curl -s localhost:8787/api/progress | head -c 300
 - 边界：只改 `bgx_seasons/src/{web,server}` 对应文件、`bgx_seasons` 台账与宿主 docs；未改框架源码；临时预演页已删除且未提交。
 - 给下个四季班：T9.2（#80 不可复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#156（第 0 年回退）、#157（双禅定魔骰只结算 1 张）、#158（吸血鬼王冠 + 泽拉神盾）、#163（回合结束自动排序）。
 - 给框架班：T8.14（#166 等待页/房间分队应隔座成队，`MatchPage.tsx:404-437 assignTeams` 连续切块）。
+
+## 21. 2026-12-15 04:05 四季班交接（T9.38 / #158 吸血鬼王冠 + 泽拉神盾）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 其条目无四季班新待办。
+- `ls-remote`：开工时四季 main `b413a01`（= 本地）、Angel-develop `702bb3f`（已在 main 历史内）→ **本轮无新交付、未整合**。本轮推送 seasons main `801de60`。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 共 134 条与台账 id 双向差集为空（最新 #166 已入账）。
+- #158（bug，12/13 16:26）：`bgx_seasons/src/server/engine.ts` 的 `vampiric_crown` 弃牌分支原先把泽拉神盾并入候选，选盾即按盾的 5 声望给能量；改为先选并公开要弃的手牌，再弹 `vampiric_crown_shield` 分支让玩家选「弃置展示牌」或「牺牲泽拉神盾（+10 水晶）」，能量按展示牌声望，盾代替时展示牌留手；`effects.ts` 的 `canDiscard` 只看手牌。新增 `feedback-log.test.ts` 2 例并更新 `rules-audit.test.ts`。
+- 验证：`@bgx/seasons` **24 文件 1524 tests**、seasons build、`deploy-local.sh` **2026-12-15 04:02:53** 完成、healthz `{"ok":true}`；纯服务端，入口仍 `index-HIeR2bQP.js` / CSS `index-BRwDQJW0.css`；同步 docs 后 `/bgx/api/progress` `done 141 / todo 6`。
+- 边界：只改 `bgx_seasons/src/{server}`、`bgx_seasons` 台账与宿主 docs；未改框架源码；无前端可见改动未跑截图。
+- 给下个四季班：T9.2（#80 不可复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#156（第 0 年回退，规则歧义）、#157（双禅定魔骰只结算 1 张）、#163（回合结束自动排序）；#166 等待框架班 T8.14。
+- 给框架班：无新增需求，T8.x 队列不变（T8.14 等待页隔座分队仍待办）。
