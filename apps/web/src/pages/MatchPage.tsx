@@ -16,6 +16,7 @@ import { usePageMeta, DEFAULT_PAGE_DESCRIPTION } from '../hooks/usePageMeta';
 import { useToast } from '../hooks/useToast';
 import { getGameUi } from '../games';
 import type { StartedMatchView } from '../games/types';
+import { assignTeamSeats } from '@bgx/game-kit/teams';
 import { Chat } from '../components/Chat';
 import { FeedbackDialog } from '../components/FeedbackDialog';
 import { GameOptions } from '../components/GameOptions';
@@ -422,12 +423,7 @@ export function MatchPage() {
       return;
     }
     const pool = mode === 'random' ? [...seats].sort(() => Math.random() - 0.5) : [...seats];
-    let cursor = 0;
-    const teams = sizes.map((size, index) => {
-      const teamSeats = pool.slice(cursor, cursor + size).sort((a, b) => a - b);
-      cursor += size;
-      return { name: `队伍 ${index + 1}`, seats: teamSeats };
-    });
+    const teams = assignTeamSeats(pool, sizes);
     setBusy('teams');
     try {
       await api.setTeams(matchId, teams);

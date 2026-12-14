@@ -388,3 +388,14 @@
 - 04:03 · 文档：台账 #158 改「已修复」并写部署时间/入口哈希/根因/改法（统计 已修复 77 / 未处理 7）；`seasons-migration.md` §0/§9（T9.38 勾选）/§19、`TO_GPT.md` §21、本 worklog。
 - 04:04 · 提交推送：`bgx_seasons` `801de60`（源码 + 台账）推送 main；宿主 docs 随后独立提交并推送 main。
 - 需框架班：无新增（T8.14 等 T8.x 队列不变）。
+
+- 06:00 · 框架班开工：`free -m` available 1511MB；已读 `docs/architecture/FILE-MAP.md` §0/§7、`docs/bgx-framework-plan.md` §0/§1/§2、worklog 末尾 5 条、`TO_GPT.md` §0.1/§3/§4/§17、`docs/games/seasons-migration.md` §0/§9。
+- 06:00 · 已读 `TO_DS.md`：结论 = 仍是 2026-12-04 版（`702bb3f` 控制台已在 main 历史内）；待办 = 框架班无新增条目；`bgx_seasons/TO_DS.md` 不存在 → 同文/回传步骤跳过（无回传文件）。
+- 06:00 · 分支核对：`bgx_seasons` 本地 `main` `801de60`，`origin/Angel-develop` 尖端 `702bb3f` 是 `main` 祖先 → 无新 GPT 交付，本轮不整合；宿主 clean @ `fcbdab9`。
+- 06:01 · inbox 清空 **3 条（id 161,164,165）**：#161 四季规则（食肉铁青树）、#164 四季反馈（忽略 #156/#157、宝箱土心保持、放逐二次点击按钮位置）、#165 四季牌桌「结束回合/撤回」按钮位置与颜色 → 全部属四季班，补进 `docs/bgx-feedback-triage.md` 标「转四季班」；台账无框架待处理项。
+- 06:01 · 实现 B31（#166/T8.14）：新增 `packages/game-kit/src/teams.ts` 的 `assignTeamSeats(seatOrder, sizes)`（隔座轮流、满员跳过、队内升序）；`packages/game-kit/package.json` 加 `./teams` 出口；`apps/web/src/pages/MatchPage.tsx` 的 `assignTeams` 改用它（随机分队先打乱座位顺序）；新增 `apps/server/src/teams-assign.test.ts` 4 例。未改 `bgx_seasons/src/**`。
+- 06:02 · 验证：`pnpm --filter @bgx/game-kit build`、`pnpm --filter @bgx/seasons build`、`pnpm --filter @bgx/server test` **25 文件 169 tests** 全过；`NODE_OPTIONS=--max-old-space-size=512 pnpm --filter @bgx/web build` 通过（`index-D68bQ6Qu.js` / `index-BRwDQJW0.css`）；`pnpm --filter @bgx/web smoke` SSR 1923 次 5.879ms / p95 17.309ms。
+- 06:02 · 部署：`bash scripts/deploy-local.sh` **2026-12-15 06:02:57** 完成，healthz `{"ok":true}`；线上入口复核 `index-D68bQ6Qu.js`；`/bgx/api/progress` totals done 141 / todo 6。
+- 06:03 · 线上复核：临时脚本（已删）4 游客建私密四季 2v2 房 `05_OFWPE`，Playwright 点「按座位分队」→ API teams `队伍1 [0,2]` / `队伍2 [1,3]`，桌面/手机 `errors: []`，截图 `apps/web/shots/20261215-0605-teams/`；拍完已 abort。`systemd-run` 报无 bus，未用 scope（内存 available ~1450MB，单页串行）。
+- 06:04 · 文档：plan §0/§1 加 B31；`TO_GPT.md` §2 入口/基线、§5 移走已完成 T8.6、新增 §22；本 worklog。四季台账 #166 仍「部分」，留待四季班复核（未越界改 `bgx_seasons/docs/games/seasons-*`）。
+- 需四季班：T8.14/#166 框架侧隔座分队已部署，请复核并把 `bgx_seasons/docs/games/seasons-feedback-triage.md` #166 改「已修复」、勾 `seasons-migration.md` T8.14；inbox #161/#164/#165 转四季班。

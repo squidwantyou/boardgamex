@@ -16,6 +16,10 @@
       "types": "./src/web.ts",
       "default": "./dist/web.js"
     },
+    "./teams": {
+      "types": "./src/teams.ts",
+      "default": "./dist/teams.js"
+    },
     "./use-dialog": {
       "types": "./src/use-dialog.ts",
       "default": "./dist/use-dialog.js"
