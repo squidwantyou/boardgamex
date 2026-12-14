@@ -370,3 +370,13 @@
 - 06:05 · 线上验收：临时 Playwright 双游客建四季房 `Lrpxyowq`，B 调 `POST /api/matches/:id/away` 后 A 端横幅「沉着的麻雀281 暂离中…」+ 玩家行「暂离」标签，B 端按钮「我回来了」；桌面 1280 / 手机 390 均 `errors: []`，截图 `apps/web/shots/20261214-0605-away/{match-away-desktop,match-away-mobile,self-away-desktop,self-away-mobile}.png`；拍完已 abort，临时脚本已删。手机端原 `.topbar-mid .btn{display:none}` 会藏掉按钮，已加 `.away-toggle` 覆盖。
 - 06:06 · 文档：plan §0/B30 勾选与验收、`TO_GPT.md` §2 入口/基线 + §19 交接、`docs/games/seasons-migration.md` T8.6 勾选；`bgx_seasons/docs/games/seasons-feedback-triage.md` #87 改「已修复」——**越界只改这 1 行状态列**，未动四季源码/计划，复核点：`git -C bgx_seasons diff` 应只有该行；宿主台账 37 行里本就没有 #87，故无需再改。
 - 06:07 · 提交与推送：宿主 `606a68d`（B30 全部代码/文档/测试）、`bgx_seasons` `5426a12`（仅 #87 台账 1 行），两仓均已 push 到 `main`；`/opt/bgx/app` 台账同步后 `/bgx/api/progress` 复核 `done` 139→140、`todo` 8→7（#87 不再显示「未处理」）。
+
+- 23:00 · 四季班开工：`free -m` available 1105MB；已读 `FILE-MAP.md` §0/§7、`docs/architecture/README.md` §3.3/§4、`seasons-migration.md` §0/§9/§12、`TO_GPT.md` §0.1/§3.1/§4/§17。**已读 TO_DS.md：结论 = 仍是 2026-12-04 版（`702bb3f` 已整合），待办 = 无四季班新条目。** `bgx_seasons/TO_DS.md` 不存在 → **TO_DS 回传/同文**（无回传文件）。
+- 23:00 · 分支：seasons 本地/远端 `main` `e9f5e8e`、`Angel-develop` `702bb3f`（已整合）→ 本轮无新交付、不整合；宿主 `main` `560d6c4`。inbox 清空 **3 条（id 162,163,166）**：#162 已修复、#163 未处理、#166 部分；已补 `seasons-feedback-triage.md`（表头 134 条，最新 #166，已修复 75 / 未处理 9）。
+- 23:02 · 实现 #162（T9.36）：`bgx_seasons/src/web/ChoiceModal.tsx` 新增 `isConfirmCardClick(selected, uid, singleCardConfirm)` 与 `singleCardConfirm = kind === 'card_pick' && keep === 1 && options.variable !== true`，卡牌单选再点已选牌走共用 `submitPicked()`，标题下显示「再点一次已选中的牌即可{label}」，底部按钮保留；`choice-modal-zones.test.tsx` +3 例。
+- 23:02 · 实现 #166（T9.37 部分）：`bgx_seasons/src/server/engine.ts` `normalizeTeams` 无显式队伍时默认 `[0,2]/[1,3]`，`engine.test.ts` 断言更新（等待页/房间分队仍由框架连续切块，转 T8.14）。
+- 23:04 · 验证与部署：`@bgx/seasons` **24 文件 1522 tests**、seasons build、web build（`index-HIeR2bQP.js` / `index-BRwDQJW0.css`）全部通过；`SSR_BUDGET_MS=8` smoke 1908 样本 **5.834ms / p95 17.136ms**；`deploy-local.sh` **2026-12-14 23:04:30** 完成、healthz `{"ok":true}`；进度页 `/bgx/api/progress` `done 140 / todo 7`。
+- 23:05 · 截图/内存：available 967–1156MB（<1200；DSH web 常驻 node 约 1.46GB）；标准 `shots` 的 `systemd-run` 仍 `Failed to connect to bus: No medium found`，未跑全量场景；临时 Vite 预演页 + Playwright 单上下文验证 #162 提名画面，桌面/手机首次点击选中、第二次点击提交、`errors: []`，截图 `apps/web/shots/2026-12-14_2307/162-{desktop,mobile}-{selected,sent}.png`；预演脚本已删、未提交。
+- 23:06 · 文档：`seasons-migration.md` §0/§9（T9.36 勾选、T9.37 部分、T8.14）与 §18、`seasons-frontend-plan.md`、`TO_GPT.md` §20、本 worklog；`TO_GPT.md` 已说明本轮未整合 Angel-develop（尖端 `702bb3f` 早已在 main 历史内）。
+- 23:09 · 提交推送：`bgx_seasons` `b413a01`（fix: 单选卡牌二次点击确认 #162 与默认隔座分队 #166）推送 main；宿主 docs 同提交并推送。
+- 需框架班：T8.14 反馈 #166 等待页/房间分队隔座成队（`MatchPage.tsx:404-437 assignTeams` 连续切块）。

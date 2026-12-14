@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-14 04:03 反馈 #160（T9.35）已上线：复制魔法牌被牺牲/回收后直接移出本局（不进弃牌堆/牌堆，`replicaDeck` 不回补），复活药剂/古墓护符候选池过滤 222。改法：`engine.ts` 的 `purgeReplicaCards()` 在 `finish()` 收口统一清理。入口 `index-CojolYTF.js` / CSS `index-CaPlWeeS.css`（纯服务端，bundle 未变），**1519 tests**、宿主 161 tests 全绿；进度页 `done` 139 / `todo` 8。本轮 inbox 0 新条。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#156（第 0 年回退）/#157（双禅定魔骰）/#158（王冠+泽拉神盾）仍「未处理」；#145/#135/#129/#134 需框架班 |
+| 当前任务 | 2026-12-14 23:04 反馈 #162（T9.36）已上线：单选卡牌画面（含放逐者伊古拉魔提名）再点一次已选牌即可确认，标题下加提示，底部按钮保留。同时 #166 引擎默认 2v2 分队改为隔座 [0,2]/[1,3]（T9.37，部分；等待页仍由框架按连续座位分队，转 T8.14）。入口 `index-HIeR2bQP.js` / CSS `index-BRwDQJW0.css`，**1522 tests**，SSR 冒烟 5.834ms / p95 17.136ms；进度页 done 140 / todo 7；交互预演截图见 §18。本轮 inbox 3 条（#162/#163/#166）。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#156/#157/#158 仍「未处理」；#163 新增未处理；#166 需框架班 T8.14 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-14 04:05 |
+| 最后更新 | 2026-12-14 23:06 |
 
 ## 1. 目标与边界
 
@@ -281,7 +281,15 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
   - 验证：`resolution-v2.test.ts` +3（弃牌堆里的复制牌被清且 supply 不变、复活药剂候选不含 222、古墓护符候选不含 222），`rework.test.ts` 牢笼弃置断言改为「不在弃牌堆 + 有移出日志」；`@bgx/seasons` **1519 tests**（1516→1519）、`@bgx/server` **161 tests**、`@bgx/seasons build` + `deploy-local.sh`（healthz `{"ok":true}`）全过。
   - inbox：本轮 0 条新反馈（最新 id 160 已入账）；`/bgx/api/progress` 复核 `done` 138→139、`todo` 9→8。
 
+- [x] T9.36 反馈 #162（2026-12-14 23:04 部署，入口 `index-HIeR2bQP.js` / CSS `index-BRwDQJW0.css`）：单选卡牌画面（如放逐者伊古拉魔提名）的底部确认按钮不显眼；改为再点一次已选中的牌即可确认，标题下给提示，底部按钮保留。
+  - 根因：`bgx_seasons/src/web/ChoiceModal.tsx` 的卡牌选择分支只能点卡列末尾的确认按钮；候选牌多时按钮离视线远。
+  - 改法：新增 `isConfirmCardClick(selected, uid, singleCardConfirm)`；条件 `kind==='card_pick' && keep===1 && options.variable !== true`。卡牌 onClick 中已选中的牌再点一次走 `submitPicked()`（与原底部按钮同一提交），否则沿用 `toggleCard`；标题下渲染「再点一次已选中的牌即可{label}」。未改协议；底部按钮仍保留。测试新增 `choice-modal-zones.test.tsx` 3 例（提名画面提示、多选/可变数量不提示、确认判定），`@bgx/seasons` **1522 tests**、build、web build、SSR smoke **5.834ms / p95 17.136ms / 1908 样本**。
+- [ ] T9.37 反馈 #166（部分；引擎默认分队已改并部署，等待页转框架班 T8.14）：团队模式应隔座成队（0/2 一队、1/3 一队）。
+  - 根因：正式流程由框架等待页 `MatchPage.tsx:404-437` 的 `assignTeams` 按座位连续切块；引擎 `normalizeTeams` 的默认 `[0,1]/[2,3]` 只在直接调用引擎（脚本/测试）时使用。
+  - 改法：`bgx_seasons/src/server/engine.ts` 的 `normalizeTeams` 无显式队伍时改为 `[0,2]`/`[1,3]`，更新 `engine.test.ts` 默认分队断言；框架侧不改，记 T8.14。
+
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
+- [ ] T8.14 **需框架班**：反馈 #166 团队模式应隔座成队（1/3 号位一队、2/4 号位一队）。正式流程由 `apps/web/src/pages/MatchPage.tsx:404-437` 的 `assignTeams` 按座位连续切块（2 人队得到 [0,1]/[2,3]）；建议改为隔座轮流或使用游戏声明的队伍预设。四季引擎默认分队已改隔座并上线。
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.7 **需框架班**：反馈 #104 聊天框增加「半展开」常驻模式（右下角，同时能看最新 log 与最新发言）。现状只有收起/全展开两态，代码在 `apps/web/src/pages/MatchPage.tsx` + `apps/web/src/styles/chat-drawer.css`
 - [ ] T8.10 **需框架班**：反馈 #129 聊天框默认以「半展开」模式打开（在已完成的 T8.7 半展开常驻模式之上，把初始 `chatMode` 设为半展开）。代码在 `apps/web/src/pages/MatchPage.tsx`。
@@ -714,3 +722,14 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 遇到什么：第一版还顺手清手牌，结果 `payment-preflight.test.ts` 的梦之药剂夹具（手牌里放复制牌）因「被拒动作也应零副作用」断言而失败 —— 说明清手牌越界且无必要，已回退为只清弃牌堆/牌堆。
 - 下次从哪继续：T9.2（#80 背景图放大，需用户确认）、T9.13（#102 待裁定）、#157（双禅定魔骰只结算 1 张）、#158（王冠 + 泽拉神盾按展示牌声望）、#156（第 0 年回退，规则歧义）；#145/#135/#129/#134 需框架班。
 - 给框架班：无新增需求（T8.x 队列不变）。
+
+## 18. 2026-12-14 23:06 四季班（T9.36 / #162 二次点击确认 + T9.37 / #166 默认隔座分队）
+
+- 开工核查：`free -m` available 1105MB；宿主 `main` `560d6c4`、四季 `main` `e9f5e8e`（`ls-remote` main 与本地一致，Angel-develop `702bb3f` 早已整合 → 本轮无新交付）；`TO_DS.md` 仍是 2026-12-04 版，`bgx_seasons/TO_DS.md` 不存在（同文无回传），无归属于四季班的新待办。inbox 3 条新反馈 #162/#163/#166 已补台账： #162 已修复、#163 未处理、#166 部分。
+- #162（建议，2026-12-14 14:01）：放逐的选择画面确认按钮不显眼。改法见 §9 T9.36；`ChoiceModal.tsx` 单选 `card_pick` 支持再点已选牌确认，标题下加提示，底部按钮保留。
+- #163（建议，14:02）：宝箱/土心等回合结束效果自动按有利顺序结算、不必玩家选择。本轮未做：`round_end_order` 仍由玩家选顺序；自动排序需先定义「肯定增益」判定，避免吞掉玩家对结算顺序的策略选择。台账记未处理。
+- #166（bug，21:15）：团队模式应隔座成队。正式流程的分队按钮在框架 `MatchPage.tsx`（连续切块），本轮只改引擎默认分队为 `[0,2]/[1,3]` 并加测试，框架侧记 §9 T8.14；台账记部分。
+- 验证：`@bgx/seasons` **1522 tests**、`@bgx/seasons build`、`@bgx/web build` → `index-HIeR2bQP.js` / `index-BRwDQJW0.css`、SSR smoke 1908 样本 **5.834ms / p95 17.136ms**（`SSR_BUDGET_MS=8`）、`bash scripts/deploy-local.sh` 完成于 2026-12-14 23:04:30，healthz `{"ok":true}`；`/bgx/api/progress` 复核 `done 140 / todo 7`。
+- 截图：开工时 `free -m` available 967–1156MB（<1200 阈值；DSH web 常驻 node 约 1.46GB），标准 `pnpm --filter @bgx/web shots` 的 `systemd-run` 包装仍因 `Failed to connect to bus: No medium found` 起不来，为守内存红线未跑全量场景。改用临时 Vite 预演页（放在框架 `apps/web`，用完已删、未提交）+ Playwright 单浏览器上下文，对 `#162` 的伊古拉魔提名画面做鼠标交互与截图：桌面/手机均捕获「再点一次已选中的牌即可提名」，首次点击选中、第二次点击提交，页内 `errors: []`。产物 `apps/web/shots/2026-12-14_2307/162-{desktop,mobile}-{selected,sent}.png`。
+- 下次从哪继续：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#156（第 0 年回退，规则歧义）、#157（双禅定魔骰只结算 1 张）、#158（吸血鬼王冠 + 泽拉神盾）、#163（回合结束自动排序）；#166 等待框架班 T8.14。
+- 给框架班：新增 T8.14（#166 隔座分队）。

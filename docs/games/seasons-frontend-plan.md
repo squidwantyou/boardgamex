@@ -571,3 +571,10 @@
 - 布局：`.ss-organize-lanes` 桌面 3 列、≤900px 单列；`.ss-organize-board` max-width 820（聊天抽屉从 940 起，900 会盖住第 3 年最后一列）；手机槽位 `repeat(3,minmax(0,1fr))`（约 100px），操作行居中。
 - 无障碍/可测：空槽 `aria-label="第 N 年 第 n 格"`，选中卡 `aria-pressed`，确认/重分按钮按 `已分派 n/9` 门控；`organize-plan.test.ts` 覆盖初始/落位/换位/重分。
 - 验证：1514 tests、build、宿主 154 tests、web build + smoke 5.810ms、Playwright 真实点击 E2E；截图 `apps/web/shots/202612122310/organize-filled-{desktop,mobile}.png` 与 `202612122322/organize-{desktop,mobile}.png`。
+
+## 2026-12-14 23:06 · 单选卡牌二次点击确认（T9.36 / #162）
+- 触发：反馈 #162「放逐的选择画面，确认按钮不是很显眼……可以点击即确认，或者二次确认改为点击 2 次」。
+- 结构：`bgx_seasons/src/web/ChoiceModal.tsx` 新增 `singleCardConfirm = kind === 'card_pick' && keep === 1 && options.variable !== true` 与导出辅助 `isConfirmCardClick(selected, uid, singleCardConfirm)`；卡片 onClick 先处理 `legalCardUids` 例外，再在已选中且 `singleCardConfirm` 时调用 `submitPicked()`，否则沿用 `toggleCard(uid)`。`submitPicked` 与底部按钮共用同一提交（含 `card_list`/`dragon_skull` 分支），避免两处逻辑分叉。
+- 提示：`ss-inline-choice` 标题下新增 `<p className="ss-order-hint">再点一次已选中的牌即可{label}</p>`，仅单卡选择显示；底部按钮保留，作为明确入口。未改协议、引擎或样式表。
+- 测试：`choice-modal-zones.test.tsx` 扩展夹具支持 key/label/keep/variable，新增 3 例（提名画面提示、多选/可变数量不提示、确认判定）；`@bgx/seasons` 1522 tests、build、web build、SSR smoke 5.834ms/p95 17.136ms。
+- 预演：内存红线内未跑全量 shots（`systemd-run` 无 bus）；临时 Vite 预演页 + Playwright 单上下文验证伊古拉魔提名画面，桌面/手机首次点击选中、第二次点击提交，页内无错误；截图 `apps/web/shots/2026-12-14_2307/162-{desktop,mobile}-{selected,sent}.png`（预演页已删除）。

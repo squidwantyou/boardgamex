@@ -235,3 +235,16 @@ curl -s localhost:8787/api/progress | head -c 300
 - 本轮：B30 / #87「暂离」——`match_seats.away` 落库、`PlayerInfo.away`、`POST /api/matches/:id/away`（403/409/幂等）、顶栏「暂离 / 我回来了」、玩家标签 + 他人可见横幅、任意动作/聊天自动解除；不改 `seq`（不产生回放帧）。server **24 文件 165 tests**、seasons 1519 tests、SSR 1923 次 5.821ms、web build；06:05:14 部署 `index-CmAzlmLf.js` / `index-BRwDQJW0.css`，线上双游客 `Lrpxyowq` 复核（拍完 abort），截图 `apps/web/shots/20261214-0605-away/`。
 - 边界：未动 `bgx_seasons/src/**`；只改了 `bgx_seasons/docs/games/seasons-feedback-triage.md` #87 状态列 1 行（越界原因见 worklog），四季侧无需另做按钮。
 - 给下个框架班：§1 B30 已勾，下一项仍空（自选）。候选仍是 §16 的三条 ① 观战入口 ② `mine` 带最近结束局 ③ SSR 预算；另可清 §1 里仍开着的 T8.13 #145（公开房过早消失）。
+
+## 20. 2026-12-14 23:08 四季班交接（T9.36 / #162 二次点击确认 + T9.37 / #166 默认隔座分队）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 其条目无四季班新待办。
+- `ls-remote`：开工时四季 main `e9f5e8e`（= 本地）、Angel-develop `702bb3f`（已整合）→ **本轮无新交付、未整合**。本轮推送 seasons main `b413a01`。
+- inbox 清空 **3 条**：`feedback.game_id='seasons'` 补入 #162/#163/#166。#162 已修复并部署；#163（回合结束效果自动按有利顺序结算）未处理，待定「肯定增益」判定；#166（团队 2v2 应隔座成队）部分修复。
+- #162：`bgx_seasons/src/web/ChoiceModal.tsx` 单选 `card_pick`（如放逐者伊古拉魔提名）支持「再点一次已选牌即确认」，标题下加提示，底部确认按钮保留；新增 `isConfirmCardClick` 与 3 例测试。
+- #166：`bgx_seasons/src/server/engine.ts:1004` 无显式 `TEAMS` 时默认 `[0,2]/[1,3]`，`engine.test.ts` 断言更新；正式等待页/房间分队仍由框架 `MatchPage.tsx:404-437` 按连续座位切块，已记 T8.14。
+- 验证：`@bgx/seasons` **24 文件 1522 tests** 全绿；seasons build、web build → 入口 `index-HIeR2bQP.js` / CSS `index-BRwDQJW0.css`；SSR smoke 1908 样本 **5.834ms / p95 17.136ms**；`deploy-local.sh` **2026-12-14 23:04:30** 完成、healthz `{"ok":true}`；`/bgx/api/progress` `done 140 / todo 7`。
+- 截图：available 967–1156MB（<1200）且 `systemd-run` 无 bus，未跑全量 shots；用临时 Vite 预演页 + Playwright 单上下文验证 #162 画面，桌面/手机首次点击选中、二次点击提交、`errors: []`，截图 `apps/web/shots/2026-12-14_2307/162-{desktop,mobile}-{selected,sent}.png`（预演脚本已删）。
+- 边界：只改 `bgx_seasons/src/{web,server}` 对应文件、`bgx_seasons` 台账与宿主 docs；未改框架源码；临时预演页已删除且未提交。
+- 给下个四季班：T9.2（#80 不可复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#156（第 0 年回退）、#157（双禅定魔骰只结算 1 张）、#158（吸血鬼王冠 + 泽拉神盾）、#163（回合结束自动排序）。
+- 给框架班：T8.14（#166 等待页/房间分队应隔座成队，`MatchPage.tsx:404-437 assignTeams` 连续切块）。
