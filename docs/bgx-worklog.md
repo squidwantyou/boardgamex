@@ -399,3 +399,4 @@
 - 06:03 · 线上复核：临时脚本（已删）4 游客建私密四季 2v2 房 `05_OFWPE`，Playwright 点「按座位分队」→ API teams `队伍1 [0,2]` / `队伍2 [1,3]`，桌面/手机 `errors: []`，截图 `apps/web/shots/20261215-0605-teams/`；拍完已 abort。`systemd-run` 报无 bus，未用 scope（内存 available ~1450MB，单页串行）。
 - 06:04 · 文档：plan §0/§1 加 B31；`TO_GPT.md` §2 入口/基线、§5 移走已完成 T8.6、新增 §22；本 worklog。四季台账 #166 仍「部分」，留待四季班复核（未越界改 `bgx_seasons/docs/games/seasons-*`）。
 - 需四季班：T8.14/#166 框架侧隔座分队已部署，请复核并把 `bgx_seasons/docs/games/seasons-feedback-triage.md` #166 改「已修复」、勾 `seasons-migration.md` T8.14；inbox #161/#164/#165 转四季班。
+- 06:05 · 提交推送：宿主 main `97c6ae4`（B31 代码 + 文档 + worklog）并推送 origin/main；seasons 本轮未动（HEAD `801de60`）。
