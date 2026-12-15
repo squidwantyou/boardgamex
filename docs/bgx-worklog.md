@@ -410,3 +410,11 @@
 - 23:05 · 文档：四季台账 #156/#157/#163 完成、#166 已修复、#162 补按钮吸顶，统计完成 44/已修复 78/部分 6/未处理 4/待确认 2；migration §0/§9/§12 记 T9.39–T9.41；TO_GPT §23。
 - 需框架班：框架台账 #161/#164/#165 已由四季侧处理/裁定，请改对应状态；T8.14 已复核关闭。
 - 23:07 · 修复 `seasons-feedback-triage.md` 第 160/162 行间的空行（此前把表断成两段，进度页漏解析 #162/#163/#166、inbox 反复显示）；rsync 后 `/bgx/api/progress` totals done 146 / partial 9 / todo 4，seasons inbox 清空。
+- 04:00 · 四季班：已读 `TO_DS.md`（仍 2026-12-04 版；无四季新待办）、`seasons-migration.md`、`TO_GPT.md` 至 §23、23:00 班交接。TO_DS 回传/同文：`bgx_seasons/TO_DS.md` 不存在，无回传文件。
+- 04:00 · 查分支：四季 `main` 571a582；`origin/Angel-develop` 702bb3f 已在 main 历史内（`merge-base --is-ancestor` 0）→ 无新交付、本轮不整合。
+- 04:00 · inbox 清空 0 条（DB 134 条与台账 id 双向差集为空，最新 #166）。
+- 04:01 · 做 #45（T9.42）：`bgx_seasons/src/server/engine.ts` 的 `organizeReset` 允许已锁定者在全员锁定前撤回，清空三年与手牌；`Panel.tsx` done 状态给「修改组牌」按钮、撤回后恢复「确认锁定三年」，组牌操作去掉 `myTurn` 前置；新增 `organize-reset.test.tsx` 2 例，`engine.test.ts` 补断言。
+- 04:03 · 验证部署：`@bgx/seasons` 25 文件 **1526 tests**、build、typecheck；`@bgx/web` build → `index-DWtG31wf.js` / CSS `index-DPBlWEcI.css`；SSR smoke 1923 次 6.166ms/p95 17.582ms（`SSR_BUDGET_MS=8`）；`@bgx/server` 25 文件 169 tests；`deploy-local.sh` 2026-12-16 04:03:41 完成、healthz `{"ok":true}`；未跑截图（内存曾低于阈值，且标准 shots 不到 done-waiting 状态），以 SSR 单测验证。
+- 04:04 · 文档：四季台账 #45 改已修复（统计已修复 79 / 未处理 3），migration §0/§9 T9.42/§12 §21，`TO_GPT.md` §24。
+- 04:06 · 提交：`bgx_seasons` `147f3b3`（源码 + 台账 + 新增测试）→ main 已推送；宿主 docs 随本轮提交推送。
+- 需框架班：无新增需求（T8.x 队列不变）。

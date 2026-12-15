@@ -284,3 +284,15 @@ curl -s localhost:8787/api/progress | head -c 300
 - 台账：#156/#157/#163 完成、#166 已修复、#162 补按钮吸顶，统计完成 44/已修复 78/部分 6/未处理 4/待确认 2。
 - 给下个四季班：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）。
 - 给框架班：台账 #161/#164/#165 已由四季侧处理/裁定，请改 `docs/bgx-feedback-triage.md` 对应行；T8.14 已复核关闭。
+
+## 24. 2026-12-16 04:04 四季班交接（T9.42 / #45 组牌完成后可撤回重选）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。
+- `ls-remote`：四季 main 开工 `571a582`（= 本地）、`Angel-develop 702bb3f`（已在 main 历史内）→ **本轮无新交付、未整合**。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 134 条与台账 id 双向差集为空（最新 #166）。
+- 本轮：T9.42 / #45 完成组牌后、其他玩家尚未全部锁定前可撤回重选。`bgx_seasons/src/server/engine.ts` 的 `organizeReset` 去掉 `organizeDone` 拒绝，清空 `organizeYear1/organizeYear2`、`hand/library2/library3` 与 `organizeDone`（phase 已进 play 仍 `bad_phase`）；`bgx_seasons/src/web/Panel.tsx` 的 `OrganizeBoard` 新增 `onReset`，done 状态显示 `ss-organize-reset`「修改组牌」并发送 `organize-reset`，撤回后恢复「确认锁定三年」；`canOrganize` 去掉 `game.myTurn` 前置（保留未认输/无待选），OrganizeBoard key 带锁定与槽位信息。新增 `organize-reset.test.tsx` 2 例 SSR，`engine.test.ts` 补撤回→重锁→全员完成后拒绝断言。
+- 验证：`@bgx/seasons` **25 文件 1526 tests**、seasons build、typecheck、`@bgx/web` build → `index-DWtG31wf.js` / CSS `index-DPBlWEcI.css`、`SSR_BUDGET_MS=8` SSR smoke 1923 次 6.166ms/p95 17.582ms（默认 6ms 预算属已知 T8.9）、`@bgx/server` **25 文件 169 tests**；`deploy-local.sh` **2026-12-16 04:03:41** 完成，healthz `{"ok":true}`。
+- 台账：#45 未处理 → 已修复，统计完成 44/已修复 79/部分 6/未处理 3/待确认 2。
+- 截图：未跑（可用内存曾 1137–1251MB 低于 1200 阈值；标准 shots 不覆盖 done-waiting 状态），改以 SSR 单测验证两种状态。
+- 给下个四季班：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）。
+- 给框架班：无新增需求（T8.x 队列不变）。

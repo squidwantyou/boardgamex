@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-15 23:04 已上线：#161 食肉铁青树无空闲召唤等级时不触发；#164 按用户裁定关闭 #156/#157/#163，并把卡牌选择确认按钮吸顶置顶；#165「结束回合/撤回」右对齐、结束回合改红；#166 框架侧 T8.14 复核关闭（06:02 已部署）。入口 `index-uWOx4LXX.js` / CSS `index-DPBlWEcI.css`，**1524 tests**；进度页 done 146 / todo 4（已复核）。本轮 inbox 0 条新反馈（DB 134 条与台账 id 双向差集为空）。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI） |
+| 当前任务 | 2026-12-16 04:03 已上线（T9.42 / 反馈 #45）：完成组牌后、其他玩家尚未全部锁定前可点「修改组牌」撤回重选，撤回清空已锁定的三年；`organizeReset` 不再拒绝已锁定者，组牌面板去掉 `myTurn` 前置。入口 `index-DWtG31wf.js` / CSS `index-DPBlWEcI.css`，**1526 tests**；本轮 inbox 0 条新反馈（DB 134 条与台账 id 双向差集为空），无新 Angel-develop 交付。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI） |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-15 23:05 |
+| 最后更新 | 2026-12-16 04:05 |
 
 ## 1. 目标与边界
 
@@ -298,6 +298,10 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
   - 处理：#156/#157/#163 台账按裁定改「完成」；`bgx_seasons/src/web/ChoiceModal.tsx` 卡牌选择提交按钮加 `.ss-choice-confirm`；`bgx_seasons/src/web/table.css` 加 `.ss-choice-confirm { position: sticky; top: 0; z-index: 2; flex: 0 0 100%; order: -1; }`，全宽吸顶放在卡列最上方，长列表不用滚到底（#162 的二次点击确认保留）。
 - [x] T9.41 反馈 #165（secret_priority=1，2026-12-15 23:04 部署 `index-uWOx4LXX.js` / CSS `index-DPBlWEcI.css`）：「结束回合」与「撤回」放到不同位置（可右对齐），结束回合改红色，注意手机版。
   - 改法：`bgx_seasons/src/web/Panel.tsx` 用 `<span className="ss-op-end">` 包住两按钮并给结束回合加 `ss-end-turn`；`bgx_seasons/src/web/table.css` 加 `.ss-op-end { display:inline-flex; align-items:center; gap:7px; margin-left:auto; }`、`.ss-end-turn { color:#fff; background:#b3362a; border-color:#7d231c; }`（hover `#c2402f`），660px 媒体查询加 `.ss-op-end { gap:5px; }`。线上截图 `apps/web/shots/202612152305/play-{desktop,mobile}.png`，`errors: []`。
+
+- [x] T9.42 反馈 #45（2026-12-16 04:03 部署，入口 `index-DWtG31wf.js` / CSS `index-DPBlWEcI.css`）：完成组牌后、其他玩家尚未全部锁定前可撤回重选。
+  - 根因：`bgx_seasons/src/server/engine.ts` 的 `organizeReset` 在 `me.organizeDone` 时返回 `organize_done`；`Panel.tsx` 的 `OrganizeBoard` 在 done 状态禁用按钮，且组牌操作被 `game.myTurn` 挡住（done 玩家 `myTurn=false`）。
+  - 改法：`organizeReset` 在 phase 仍为 organize 时允许已锁定者撤回，清空 `organizeYear1/organizeYear2`、`hand/library2/library3` 与 `organizeDone`；`Panel.tsx` 在 done 状态显示 `ss-organize-reset`「修改组牌」按钮并发送 `organize-reset`，撤回后恢复「确认锁定三年」，`canOrganize` 去掉 `myTurn` 前置（仍要求未认输、无待选），OrganizeBoard 的 key 带上锁定与槽位信息以便撤回后同步。新增 `src/web/organize-reset.test.tsx` 2 例 SSR，`engine.test.ts` 补全撤回后重新锁定与全员完成后拒绝撤回。
 
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
 - [x] T8.14 **需框架班**：反馈 #166 团队模式应隔座成队（1/3 号位一队、2/4 号位一队）。正式流程由 `apps/web/src/pages/MatchPage.tsx:404-437` 的 `assignTeams` 按座位连续切块（2 人队得到 [0,1]/[2,3]）；框架班 2026-12-15 06:02 已完成（`packages/game-kit/src/teams.ts` `assignTeamSeats()` 隔座轮流，`MatchPage.tsx` 改调用，4 例测试，部署 `index-D68bQ6Qu.js`）。四季引擎默认分队已改隔座并上线；本轮四季班复核关闭。
@@ -769,3 +773,14 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 截图：`node apps/web/scripts/shots.mjs --only play`（线上）→ `apps/web/shots/202612152305/play-{desktop,mobile}.png`，`errors: []`，peakMB 560；桌面/手机按钮均右对齐、结束回合红色（非自己回合禁用态半透明），已 abort 测试局。
 - 下次从哪继续：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）。
 - 给框架班：台账 #161/#164/#165 已在四季侧处理/裁定，请框架班把 `docs/bgx-feedback-triage.md` 对应行改为四季已处理；T8.14 已复核关闭。
+
+## 21. 2026-12-16 04:00 四季班（T9.42 / #45 组牌完成后可撤回重选）
+
+- 开工核查：`free -m` available 1353MB（后续 1067–1251MB 波动）；宿主 `e219e30`、四季 `main` `571a582`（clean）；`git ls-remote` origin/Angel-develop `702bb3f` 已在 main 历史内（`merge-base --is-ancestor` 0）→ 本轮无新 GPT 交付、不整合。`TO_DS.md` 仍是 2026-12-04 版，`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传，无四季班新待办。inbox 0 条：DB 134 条与台账 id 双向差集为空（最新 #166）。
+- 读 23:00 班交接：T9.39/#161、T9.40/#164、T9.41/#165 已部署，#166/T8.14 已复核关闭；剩余 T9.2（#80 待确认）、T9.13（#102 待裁定）、T9.21（NN AI）。#45 为可复现的未处理反馈，本轮挑它。
+- #45（bug，2026/12/2 11:00:51）：完成组牌后无法重置。`engine.ts` 的 `organizeReset` 原对 `organizeDone` 直接失败；`Panel.tsx` done 状态禁用按钮且组牌操作被 `game.myTurn` 挡住。改法见 §9 T9.42；新增 `bgx_seasons/src/web/organize-reset.test.tsx`（2 例 SSR），`bgx_seasons/src/server/engine.test.ts` 补断言。
+- 验证：`@bgx/seasons` **25 文件 1526 tests**、seasons build、typecheck、`@bgx/web` build → `index-DWtG31wf.js` / CSS `index-DPBlWEcI.css`、`SSR_BUDGET_MS=8` SSR smoke 1923 次 6.166ms/p95 17.582ms（默认 6ms 预算属已知 T8.9）、`@bgx/server` **25 文件 169 tests**；`bash scripts/deploy-local.sh` 完成于 **2026-12-16 04:03:41**，healthz `{"ok":true}`。
+- 台账：#45 从未处理改已修复并写哈希/根因/改法；统计 134 条（已修复 79、未处理 3）。
+- 截图：本轮未跑（可用内存 1137–1251MB 曾低于 1200 阈值；标准 shots 不会停在「组牌完成等待他人」状态）。改为新增 SSR 单元测试断言 done 状态出现「修改组牌」且不出现「确认锁定三年」、撤回后反转。
+- 下次从哪继续：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）。
+- 给框架班：无新增需求（T8.x 队列不变）。
