@@ -400,3 +400,13 @@
 - 06:04 · 文档：plan §0/§1 加 B31；`TO_GPT.md` §2 入口/基线、§5 移走已完成 T8.6、新增 §22；本 worklog。四季台账 #166 仍「部分」，留待四季班复核（未越界改 `bgx_seasons/docs/games/seasons-*`）。
 - 需四季班：T8.14/#166 框架侧隔座分队已部署，请复核并把 `bgx_seasons/docs/games/seasons-feedback-triage.md` #166 改「已修复」、勾 `seasons-migration.md` T8.14；inbox #161/#164/#165 转四季班。
 - 06:05 · 提交推送：宿主 main `97c6ae4`（B31 代码 + 文档 + worklog）并推送 origin/main；seasons 本轮未动（HEAD `801de60`）。
+
+- 23:00 · 四季班开工：`free -m` available 1323MB；已读 `docs/architecture/FILE-MAP.md` §0/§7、`seasons-migration.md` §0/§9/§12 末、`TO_GPT.md` §0.1/§3.1/§4/§17；`TO_DS.md` 仍 2026-12-04 版、`bgx_seasons/TO_DS.md` 不存在（同文/无回传），无四季班新待办。
+- 23:00 · 分支：`bgx_seasons` main `801de60` = 本地；`Angel-develop 702bb3f` 已在 main 历史内 → 无新交付、未整合。
+- 23:00 · inbox 清空 0 条（id …无）：seasons DB 134 条与台账 id 双向差集为空，最新 #166。
+- 23:01 · 已处理 06:00 框架班转来：#166 复核关闭（框架 `game-kit/src/teams.ts` 的 `assignTeamSeats` + `MatchPage.tsx` 已在，T8.14 勾选）；#161 食肉铁青树无空闲召唤等级不触发；#164 按用户裁定关闭 #156/#157/#163 并把卡牌确认按钮吸顶；#165 结束回合/撤回右对齐、结束回合改红。
+- 23:04 · 验证部署：`@bgx/seasons` **24 文件 1524 tests**、build；web build；SSR smoke 默认 6ms 预算因负载 6.14–6.16ms 失败（T8.9 已知），`SSR_BUDGET_MS=8` 下 1923 次 6.196ms/p95 18.203ms 通过；`deploy-local.sh` 2026-12-15 23:04:01 完成、healthz `{"ok":true}`，入口 `index-uWOx4LXX.js` / CSS `index-DPBlWEcI.css`。
+- 23:05 · 截图：`apps/web/shots/202612152305/play-{desktop,mobile}.png`，`errors: []`，peakMB 560；测试局已 abort。
+- 23:05 · 文档：四季台账 #156/#157/#163 完成、#166 已修复、#162 补按钮吸顶，统计完成 44/已修复 78/部分 6/未处理 4/待确认 2；migration §0/§9/§12 记 T9.39–T9.41；TO_GPT §23。
+- 需框架班：框架台账 #161/#164/#165 已由四季侧处理/裁定，请改对应状态；T8.14 已复核关闭。
+- 23:07 · 修复 `seasons-feedback-triage.md` 第 160/162 行间的空行（此前把表断成两段，进度页漏解析 #162/#163/#166、inbox 反复显示）；rsync 后 `/bgx/api/progress` totals done 146 / partial 9 / todo 4，seasons inbox 清空。

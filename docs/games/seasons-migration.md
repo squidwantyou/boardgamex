@@ -11,10 +11,10 @@
 | 项 | 值 |
 |---|---|
 | 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-15 04:02 反馈 #158（T9.38）已上线：吸血鬼王冠弃牌先公开所选牌，再由玩家选择弃牌或用泽拉神盾代替；能量按展示牌声望，盾代替时展示牌留手、盾牺牲 +10 水晶。入口 `index-HIeR2bQP.js` / CSS `index-BRwDQJW0.css`（纯服务端，bundle 未变），**1524 tests**；进度页 done 141 / todo 6。本轮 inbox 0 条新反馈（DB 134 条与台账 id 双向差集为空）。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#156/#157/#163 仍「未处理」；#166 需框架班 T8.14 |
+| 当前任务 | 2026-12-15 23:04 已上线：#161 食肉铁青树无空闲召唤等级时不触发；#164 按用户裁定关闭 #156/#157/#163，并把卡牌选择确认按钮吸顶置顶；#165「结束回合/撤回」右对齐、结束回合改红；#166 框架侧 T8.14 复核关闭（06:02 已部署）。入口 `index-uWOx4LXX.js` / CSS `index-DPBlWEcI.css`，**1524 tests**；进度页 done 146 / todo 4（已复核）。本轮 inbox 0 条新反馈（DB 134 条与台账 id 双向差集为空）。下一项：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI） |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-15 04:04 |
+| 最后更新 | 2026-12-15 23:05 |
 
 ## 1. 目标与边界
 
@@ -284,15 +284,23 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - [x] T9.36 反馈 #162（2026-12-14 23:04 部署，入口 `index-HIeR2bQP.js` / CSS `index-BRwDQJW0.css`）：单选卡牌画面（如放逐者伊古拉魔提名）的底部确认按钮不显眼；改为再点一次已选中的牌即可确认，标题下给提示，底部按钮保留。
   - 根因：`bgx_seasons/src/web/ChoiceModal.tsx` 的卡牌选择分支只能点卡列末尾的确认按钮；候选牌多时按钮离视线远。
   - 改法：新增 `isConfirmCardClick(selected, uid, singleCardConfirm)`；条件 `kind==='card_pick' && keep===1 && options.variable !== true`。卡牌 onClick 中已选中的牌再点一次走 `submitPicked()`（与原底部按钮同一提交），否则沿用 `toggleCard`；标题下渲染「再点一次已选中的牌即可{label}」。未改协议；底部按钮仍保留。测试新增 `choice-modal-zones.test.tsx` 3 例（提名画面提示、多选/可变数量不提示、确认判定），`@bgx/seasons` **1522 tests**、build、web build、SSR smoke **5.834ms / p95 17.136ms / 1908 样本**。
-- [ ] T9.37 反馈 #166（部分；引擎默认分队已改并部署，等待页转框架班 T8.14）：团队模式应隔座成队（0/2 一队、1/3 一队）。
+- [x] T9.37 反馈 #166（2026-12-15 23:00 复核关闭：引擎侧 2026-12-14 23:04、等待页框架侧 T8.14 2026-12-15 06:02 均已部署 `index-D68bQ6Qu.js`；当前入口 `index-uWOx4LXX.js` / CSS `index-DPBlWEcI.css`）：团队模式应隔座成队（0/2 一队、1/3 一队）。
   - 根因：正式流程由框架等待页 `MatchPage.tsx:404-437` 的 `assignTeams` 按座位连续切块；引擎 `normalizeTeams` 的默认 `[0,1]/[2,3]` 只在直接调用引擎（脚本/测试）时使用。
   - 改法：`bgx_seasons/src/server/engine.ts` 的 `normalizeTeams` 无显式队伍时改为 `[0,2]`/`[1,3]`，更新 `engine.test.ts` 默认分队断言；框架侧不改，记 T8.14。
 - [x] T9.38 反馈 #158（2026-12-15 04:02 部署，入口 `index-HIeR2bQP.js` / CSS `index-BRwDQJW0.css`，纯服务端）：吸血鬼王冠弃牌应先公开所选牌，再由玩家选择弃牌或用泽拉神盾代替；能量按被展示牌的声望，盾代替时展示牌留手、盾牺牲 +10 水晶。
   - 根因：`engine.ts` 的 `vampiric_crown_discard` 候选把在场泽拉神盾并入弃牌目标，选盾即按盾的声望 5 结算能量，没有先公开被替代的牌。
   - 改法：`vampiric_crown` 的 discard 分支只列手牌；选中后公开该手牌并新增 `vampiric_crown_shield` 分支（弃置展示牌 / 牺牲泽拉神盾 +10 水晶），能量一律按展示牌声望；`effects.ts` 的 `canDiscard` 只看手牌。新增 `feedback-log.test.ts` 2 例，更新 `rules-audit.test.ts`，`@bgx/seasons` **1524 tests**。
 
+- [x] T9.39 反馈 #161（2026-12-15 23:04 部署，入口 `index-uWOx4LXX.js` / CSS `index-DPBlWEcI.css`；来源框架台账，不在 seasons DB）：食肉铁青树「有唤能即可发动，唤能=0 无法发动」。
+  - 根因：`bgx_seasons/src/server/cards/event-handlers.ts` 的 `carnivora_strombosea` 只判「储存区无能量元素」，即使没有空闲召唤等级（`gauge <= played.length`）仍弹选择（加入手牌禁用、只剩放回）。
+  - 改法：在 `reserveBlocking === 0` 之后再判 `me.gauge <= me.played.length` 返回 `{}`，不再触发；`rework.test.ts` 对应用例改为无空闲召唤等级时不弹选择。
+- [x] T9.40 反馈 #164（2026-12-15 23:04 部署 `index-uWOx4LXX.js` / CSS `index-DPBlWEcI.css`；用户对四季反馈的裁定）：无视 #156/#157，宝箱与土心回合末结算保持原样，放逐二次点击只需把提交按钮放在更易找的位置。
+  - 处理：#156/#157/#163 台账按裁定改「完成」；`bgx_seasons/src/web/ChoiceModal.tsx` 卡牌选择提交按钮加 `.ss-choice-confirm`；`bgx_seasons/src/web/table.css` 加 `.ss-choice-confirm { position: sticky; top: 0; z-index: 2; flex: 0 0 100%; order: -1; }`，全宽吸顶放在卡列最上方，长列表不用滚到底（#162 的二次点击确认保留）。
+- [x] T9.41 反馈 #165（secret_priority=1，2026-12-15 23:04 部署 `index-uWOx4LXX.js` / CSS `index-DPBlWEcI.css`）：「结束回合」与「撤回」放到不同位置（可右对齐），结束回合改红色，注意手机版。
+  - 改法：`bgx_seasons/src/web/Panel.tsx` 用 `<span className="ss-op-end">` 包住两按钮并给结束回合加 `ss-end-turn`；`bgx_seasons/src/web/table.css` 加 `.ss-op-end { display:inline-flex; align-items:center; gap:7px; margin-left:auto; }`、`.ss-end-turn { color:#fff; background:#b3362a; border-color:#7d231c; }`（hover `#c2402f`），660px 媒体查询加 `.ss-op-end { gap:5px; }`。线上截图 `apps/web/shots/202612152305/play-{desktop,mobile}.png`，`errors: []`。
+
 - [ ] T8.13 **需框架班**：反馈 #145 公开房间过早从大厅消失。大厅公开房列表在 `apps/server/src/matches.ts` + `apps/web/src/pages/Lobby*`，不属四季插件；已从四季台账转出（#145 记「未处理 / 负责人：框架班」）
-- [ ] T8.14 **需框架班**：反馈 #166 团队模式应隔座成队（1/3 号位一队、2/4 号位一队）。正式流程由 `apps/web/src/pages/MatchPage.tsx:404-437` 的 `assignTeams` 按座位连续切块（2 人队得到 [0,1]/[2,3]）；建议改为隔座轮流或使用游戏声明的队伍预设。四季引擎默认分队已改隔座并上线。
+- [x] T8.14 **需框架班**：反馈 #166 团队模式应隔座成队（1/3 号位一队、2/4 号位一队）。正式流程由 `apps/web/src/pages/MatchPage.tsx:404-437` 的 `assignTeams` 按座位连续切块（2 人队得到 [0,1]/[2,3]）；框架班 2026-12-15 06:02 已完成（`packages/game-kit/src/teams.ts` `assignTeamSeats()` 隔座轮流，`MatchPage.tsx` 改调用，4 例测试，部署 `index-D68bQ6Qu.js`）。四季引擎默认分队已改隔座并上线；本轮四季班复核关闭。
 - [ ] T8.5 **需框架班**：反馈 #77 卡池「官方卡组」应改「基础卡组」；文案在 `apps/web/src/pages/MatchPage.tsx:525`、`apps/server/src/matches.ts:306`，protocol 标签 `packages/protocol/src/games/seasons.ts:42,56` 可同步改（需用户确认命名）
 - [ ] T8.7 **需框架班**：反馈 #104 聊天框增加「半展开」常驻模式（右下角，同时能看最新 log 与最新发言）。现状只有收起/全展开两态，代码在 `apps/web/src/pages/MatchPage.tsx` + `apps/web/src/styles/chat-drawer.css`
 - [ ] T8.10 **需框架班**：反馈 #129 聊天框默认以「半展开」模式打开（在已完成的 T8.7 半展开常驻模式之上，把初始 `chatMode` 设为半展开）。代码在 `apps/web/src/pages/MatchPage.tsx`。
@@ -747,3 +755,17 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 提交：`bgx_seasons` `801de60`（源码 + 台账）→ main；宿主 docs 独立提交。
 - 下次从哪继续：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）；#156（第 0 年回退，规则歧义）、#157（双禅定魔骰只结算 1 张）、#163（回合结束自动排序）；#166 等待框架班 T8.14。
 - 给框架班：无新增需求（T8.x 队列不变）。
+
+## 20. 2026-12-15 23:00 四季班（T9.39/#161 + T9.40/#164 + T9.41/#165 + #166 复核）
+
+- 开工核查：`free -m` available 1323MB；`bgx_seasons` 本地 `main` `801de60`，`origin/Angel-develop` 尖端 `702bb3f` 已在 `main` 历史内（`git merge-base --is-ancestor` 0）→ 无新 GPT 交付、本轮不整合；宿主 clean @ `385da70`（06:00 班后）。`TO_DS.md` 仍是 2026-12-04 版，`bgx_seasons/TO_DS.md` 不存在（同文/无回传），无四季班新待办。
+- inbox 0 条：`feedback where game_id='seasons'` 134 条与台账 id 双向差集为空（最新 #166 已入账）。
+- 读 06:00 框架班交接：T8.14/#166 已部署待复核；框架台账 #161/#164/#165 转四季班。
+- #166 复核：框架 `packages/game-kit/src/teams.ts` 的 `assignTeamSeats()` 隔座轮流分配 + `MatchPage.tsx:19` import / `assignTeams` 调用点存在；台账改已修复，T8.14 勾选。
+- #164（用户裁定）：#156/#157 关闭；#163「回合末结算保持原样」关闭；#162 追加提交按钮吸顶（`.ss-choice-confirm`）。
+- #161：`event-handlers.ts` 的 `carnivora_strombosea` 增 `if (me.gauge <= me.played.length) return {}`；`rework.test.ts` 用例改为无空闲召唤等级不触发。
+- #165（secret_priority=1）：`Panel.tsx` 结束回合/撤回包进 `.ss-op-end`，结束回合 `.ss-end-turn`；`table.css` 右对齐+红色+移动端间距。
+- 验证：`pnpm --filter @bgx/seasons test` 24 文件 **1524 tests** 全过；`@bgx/seasons build`；`NODE_OPTIONS=--max-old-space-size=512 pnpm --filter @bgx/web smoke` 默认 6ms 预算因负载 6.14–6.16ms 失败（已知 T8.9），`SSR_BUDGET_MS=8` 下 1923 次渲染 6.196ms/p95 18.203ms 通过；`bash scripts/deploy-local.sh` **2026-12-15 23:04:01** 完成，healthz `{"ok":true}`，入口 `index-uWOx4LXX.js` / CSS `index-DPBlWEcI.css`。
+- 截图：`node apps/web/scripts/shots.mjs --only play`（线上）→ `apps/web/shots/202612152305/play-{desktop,mobile}.png`，`errors: []`，peakMB 560；桌面/手机按钮均右对齐、结束回合红色（非自己回合禁用态半透明），已 abort 测试局。
+- 下次从哪继续：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）。
+- 给框架班：台账 #161/#164/#165 已在四季侧处理/裁定，请框架班把 `docs/bgx-feedback-triage.md` 对应行改为四季已处理；T8.14 已复核关闭。

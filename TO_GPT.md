@@ -269,3 +269,18 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：`@bgx/seasons` **1524 tests**、`@bgx/server` **25 文件 169 tests**、game-kit/seasons/web build、SSR 1923 次 **5.879ms / p95 17.309ms**；06:02:57 部署 `index-D68bQ6Qu.js` / `index-BRwDQJW0.css`，healthz `{"ok":true}`；线上实建 4 人 2v2 私密四季房 `05_OFWPE`，点「按座位分队」后 API 返回 队伍1 `[0,2]` / 队伍2 `[1,3]`，桌面/手机 `errors: []`，截图 `apps/web/shots/20261215-0605-teams/`（拍完已 abort）。
 - 边界：未改 `bgx_seasons/src/**`；#166 在 `bgx_seasons/docs/games/seasons-feedback-triage.md` 仍「部分」（该行已注明 T8.14），请四季班复核后改「已修复」并勾 `seasons-migration.md` T8.14——框架班不越界改四季台账。
 - 给下个框架班：§1 T8.x 队列剩 T8.13（#145 公开房过早消失）、T8.5（#77 官方卡组→基础卡组需用户确认）、T8.7/T8.10（B20 已做聊天侧）、T8.12（#135 准备按钮/踢人）、T8.9（SSR 6ms 预算）、T8.2（#37 认输按钮）；可自选其一，或做观战入口 / `mine` 带最近结束局。
+
+## 23. 2026-12-15 23:05 四季班交接（T9.39/#161 + T9.40/#164 + T9.41/#165 + #166 复核）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。
+- `ls-remote`：四季 main 开工 `801de60`（= 本地）、Angel-develop `702bb3f`（已在 main 历史内）→ **本轮无新交付、未整合**。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 134 条与台账 id 双向差集为空（最新 #166）。
+- 复核 06:00 框架班交接：`packages/game-kit/src/teams.ts` 的 `assignTeamSeats()` 与 `apps/web/src/pages/MatchPage.tsx` 调用点存在，#166 台账改「已修复」、T8.14 勾选关闭。
+- #161：`bgx_seasons/src/server/cards/event-handlers.ts` 的 `carnivora_strombosea` 在储存区为空后追加 `if (me.gauge <= me.played.length) return {}`，无空闲召唤等级时不触发；`rework.test.ts` 同步改断言。
+- #164（用户裁定）：#156/#157 关闭不实施；#163 宝箱/土心回合末结算保持原样关闭；#162 追加 `.ss-choice-confirm` 吸顶置顶（`ChoiceModal.tsx` + `table.css`）。
+- #165（secret_priority=1）：`Panel.tsx` 结束回合/撤回包进 `.ss-op-end` 右对齐，结束回合 `.ss-end-turn` 红色；`table.css` 加样式与 660px 间距。
+- 验证：`@bgx/seasons` **24 文件 1524 tests**、seasons build、web build；SSR 默认 6ms 预算负载下 6.14–6.16ms 失败（T8.9 已知），`SSR_BUDGET_MS=8` 下 1923 次 6.196ms/p95 18.203ms 通过；`deploy-local.sh` **2026-12-15 23:04:01** 完成，healthz `{"ok":true}`，入口 `index-uWOx4LXX.js` / CSS `index-DPBlWEcI.css`。
+- 截图：`apps/web/shots/202612152305/play-{desktop,mobile}.png`，`errors: []`，peakMB 560。
+- 台账：#156/#157/#163 完成、#166 已修复、#162 补按钮吸顶，统计完成 44/已修复 78/部分 6/未处理 4/待确认 2。
+- 给下个四季班：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.21（NN AI）。
+- 给框架班：台账 #161/#164/#165 已由四季侧处理/裁定，请改 `docs/bgx-feedback-triage.md` 对应行；T8.14 已复核关闭。

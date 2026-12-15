@@ -12,8 +12,8 @@
 | 项目 | 内容 |
 | --- | --- |
 | 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署；牌桌 UI 于 2026-12-12 15:38 做视觉重做（身份栏布局、逐年背景、新季节轮、先手样式），入口 `index-DRntM30s.js` / CSS `index-D3lwrzZm.css` |
-| 当前任务 | 组牌交互（T9.33，反馈 #155，2026-12-12 23:21）：`OrganizeBoard` 三年同时分派——3 个年份 lane + 待分派池，点空位放入、点已有牌跨年交换、「全部重分」只清本地、「确认锁定三年」一次提交；协议 `organize-all`、引擎 `organizeAll`。部署 `index-B-yZBWMB.js` / `index-AK5-nuk0.css`，1514 tests。上一轮 T9.32 元素真图/回合文案/手牌分隔，再上一轮 T9.31 官方四季盘。下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
-| 最后更新 | 2026-12-12 23:26 |
+| 当前任务 | #165（T9.41，2026-12-15 23:04）：`Panel.tsx` 把「结束回合」「撤回」包进 `.ss-op-end` 右对齐，结束回合 `.ss-end-turn` 改红，`table.css` 加 660px 间距；#164（T9.40）让卡牌选择的确认按钮 `.ss-choice-confirm` 吸顶置顶。部署 `index-uWOx4LXX.js` / `index-DPBlWEcI.css`，1524 tests，截图 `apps/web/shots/202612152305/play-{desktop,mobile}.png`。下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
+| 最后更新 | 2026-12-15 23:05 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -578,3 +578,9 @@
 - 提示：`ss-inline-choice` 标题下新增 `<p className="ss-order-hint">再点一次已选中的牌即可{label}</p>`，仅单卡选择显示；底部按钮保留，作为明确入口。未改协议、引擎或样式表。
 - 测试：`choice-modal-zones.test.tsx` 扩展夹具支持 key/label/keep/variable，新增 3 例（提名画面提示、多选/可变数量不提示、确认判定）；`@bgx/seasons` 1522 tests、build、web build、SSR smoke 5.834ms/p95 17.136ms。
 - 预演：内存红线内未跑全量 shots（`systemd-run` 无 bus）；临时 Vite 预演页 + Playwright 单上下文验证伊古拉魔提名画面，桌面/手机首次点击选中、第二次点击提交，页内无错误；截图 `apps/web/shots/2026-12-14_2307/162-{desktop,mobile}-{selected,sent}.png`（预演页已删除）。
+
+## 2026-12-15 23:05 · 结束回合/撤回位置 + 确认按钮吸顶（T9.40 / #164、T9.41 / #165）
+- 触发：#165「把回合结束和撤回放到和其它按钮不同的位置，可以右对齐；结束回合改红；注意手机版 UI」；#164 要求把卡牌选择的提交按钮放到更易找到的位置。
+- 结构：`Panel.tsx` 的 play 阶段操作条把两按钮包进 `<span className="ss-op-end">`，结束回合按钮加 `ss-end-turn`；`table.css` 新增 `.ss-op-end { display:inline-flex; align-items:center; gap:7px; margin-left:auto; }`、`.ss-end-turn { color:#fff; background:#b3362a; border-color:#7d231c; }`、`:hover:not(:disabled) { background:#c2402f; }`，≤660px 媒体查询内 `.ss-op-end { gap:5px; }`。
+- 提交按钮：`ChoiceModal.tsx` 卡牌选择分支的确认按钮加 `.ss-choice-confirm`；`table.css` 新增 `.ss-choice-confirm { position: sticky; top: 0; z-index: 2; flex: 0 0 100%; order: -1; }`，在 `.ss-choice-cards` 滚动容器内全宽吸顶排到最上方；#162 的二次点击确认保留。
+- 验证：`@bgx/seasons` 1524 tests、build；`deploy-local.sh` 2026-12-15 23:04:01 完成，healthz OK；线上 `shots --only play` 桌面/手机截图 `apps/web/shots/202612152305/play-{desktop,mobile}.png`，`errors: []`；SSR 默认 6ms 预算因负载 6.14–6.16ms 失败（T8.9 已知），`SSR_BUDGET_MS=8` 下 6.196ms/p95 18.203ms 通过。
