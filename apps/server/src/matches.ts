@@ -56,6 +56,8 @@ export interface SeatRow {
   joined_at: number;
   /** 玩家点了「暂离」（反馈 #87）；任意操作/聊天后自动清除 */
   away: boolean;
+  /** 等待页点了「准备」（反馈 #135）；开局前其他玩家都要准备好 */
+  ready: boolean;
 }
 
 /** 领域事件总线：socket 层订阅后按每个连接重新裁剪视图再推送 */
@@ -264,6 +266,7 @@ export function listSeats(matchId: string): SeatRow[] {
         name: String(row.name),
         joined_at: Number(row.joined_at),
         away: Number(row.away ?? 0) !== 0,
+        ready: Number(row.ready ?? 0) !== 0,
       };
     });
 }
@@ -280,6 +283,7 @@ export function seatOf(matchId: string, userId: string): SeatRow | null {
     name: String(row.name),
     joined_at: Number(row.joined_at),
     away: Number(row.away ?? 0) !== 0,
+    ready: Number(row.ready ?? 0) !== 0,
   };
 }
 
@@ -456,6 +460,7 @@ export function updateMatchOptions(
     db.prepare(
       'UPDATE matches SET options = ?, teams = ?, version = version + 1, seq = ? WHERE id = ?',
     ).run(JSON.stringify(options), clearsTeams ? null : row.teams, nextSeq, matchId);
+    db.prepare('UPDATE match_seats SET ready = 0 WHERE match_id = ?').run(matchId);
     db.prepare(
       'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     ).run(matchId, nextSeq, 0, 'options_changed', JSON.stringify(events), now);
@@ -512,6 +517,7 @@ export function setExpectedPlayers(
     db.prepare(
       'UPDATE matches SET expected_players = ?, version = version + 1, seq = ? WHERE id = ?',
     ).run(count, nextSeq, matchId);
+    db.prepare('UPDATE match_seats SET ready = 0 WHERE match_id = ?').run(matchId);
     db.prepare(
       'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     ).run(
@@ -549,6 +555,83 @@ export function setAway(matchId: string, user: UserRow, away: boolean): MatchSum
     .run(next ? 1 : 0, matchId, user.id);
   // 广播整份视图（events 为空、seq 不变），同桌/旁观者看到标签即时变化。
   bus.emit('update', { matchId, events: [] });
+  return getSummary(matchId)!;
+}
+
+/**
+ * 等待页「准备」（反馈 #135）：其他玩家都点过准备，房主才能开始。
+ * 只影响等待阶段的开局门槛；不推进 seq/version（不是对局动作）。
+ */
+export function setReady(matchId: string, user: UserRow, ready: boolean): MatchSummary {
+  const row = getMatchRow(matchId);
+  if (!row) throw new AppError('match_not_found', '房间不存在', 404);
+  if (row.status !== 'waiting') {
+    throw new AppError('ready_locked', '对局已经开始，准备状态已锁定', 409);
+  }
+  const seat = seatOf(matchId, user.id);
+  if (!seat) throw new AppError('not_a_player', '你不是这局的玩家', 403);
+
+  const next = ready === true;
+  if (seat.ready === next) return getSummary(matchId)!;
+  db.prepare('UPDATE match_seats SET ready = ? WHERE match_id = ? AND user_id = ?')
+    .run(next ? 1 : 0, matchId, user.id);
+  // 跟「暂离」一样广播整份视图（events 为空、seq 不变），等待页即时更新。
+  bus.emit('update', { matchId, events: [] });
+  return getSummary(matchId)!;
+}
+
+/**
+ * 房主在等待页移出玩家（反馈 #135）：被移出者不能再次入座这个房间。
+ * 房主不能移出自己；座位重排，已分队时清空队伍。
+ */
+export function kickSeat(
+  matchId: string,
+  user: UserRow,
+  rawTarget: unknown,
+): MatchSummary {
+  const row = getMatchRow(matchId);
+  if (!row) throw new AppError('match_not_found', '房间不存在', 404);
+  if (row.host_id !== user.id) throw new AppError('not_host', '只有房主可以移出玩家', 403);
+  if (row.status !== 'waiting') {
+    throw new AppError('match_started', '对局已经开始，不能移出玩家', 409);
+  }
+  const targetId = typeof rawTarget === 'string' ? rawTarget : '';
+  const target = targetId ? seatOf(matchId, targetId) : null;
+  if (!target) throw new AppError('not_a_player', '该玩家不在这个房间里', 404);
+  if (target.user_id === row.host_id) {
+    throw new AppError('cannot_kick_host', '房主不能移出自己', 400);
+  }
+
+  const seats = listSeats(matchId);
+  const remaining = seats.filter((seat) => seat.user_id !== target.user_id);
+  const clearsTeams = row.teams !== null;
+  const nextSeq = row.seq + 1;
+  const now = Date.now();
+  const events = withEventLevels([
+    { type: 'player_left', seat: target.seat, by: user.id } satisfies GameEvent,
+    ...(clearsTeams ? [{ type: 'teams_cleared' } satisfies GameEvent] : []),
+  ]);
+
+  tx(() => {
+    db.prepare('DELETE FROM match_seats WHERE match_id = ?').run(matchId);
+    const insert = db.prepare(
+      'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at, ready) VALUES (?, ?, ?, ?, ?, ?)',
+    );
+    remaining.forEach((seat, index) =>
+      insert.run(matchId, index, seat.user_id, seat.name, seat.joined_at, seat.ready ? 1 : 0),
+    );
+    db.prepare(
+      'INSERT OR IGNORE INTO match_kicks (match_id, user_id, created_at) VALUES (?, ?, ?)',
+    ).run(matchId, target.user_id, now);
+    db.prepare(
+      'UPDATE matches SET teams = ?, version = version + 1, seq = ? WHERE id = ?',
+    ).run(clearsTeams ? null : row.teams, nextSeq, matchId);
+    db.prepare(
+      'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(matchId, nextSeq, 0, 'player_left', JSON.stringify(events), now);
+  });
+
+  bus.emit('update', { matchId, events, seq: nextSeq });
   return getSummary(matchId)!;
 }
 
@@ -610,11 +693,11 @@ export function reorderSeats(
   tx(() => {
     db.prepare('DELETE FROM match_seats WHERE match_id = ?').run(matchId);
     const insert = db.prepare(
-      'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at) VALUES (?, ?, ?, ?, ?)',
+      'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at, ready) VALUES (?, ?, ?, ?, ?, ?)',
     );
     order.forEach((id, index) => {
       const seat = byUser.get(id)!;
-      insert.run(matchId, index, seat.user_id, seat.name, seat.joined_at);
+      insert.run(matchId, index, seat.user_id, seat.name, seat.joined_at, seat.ready ? 1 : 0);
     });
     db.prepare(
       `UPDATE matches
@@ -731,6 +814,10 @@ export function joinMatch(matchId: string, user: UserRow): MatchSummary {
 
   if (row.status === 'finished') throw new AppError('match_finished', '这局已经结束了', 409);
   if (row.status === 'active') throw new AppError('match_full', '对局已经开始，只能观战', 409);
+  const kicked = db
+    .prepare('SELECT 1 AS hit FROM match_kicks WHERE match_id = ? AND user_id = ?')
+    .get(matchId, user.id);
+  if (kicked) throw new AppError('kicked_from_match', '你已被房主移出这个房间', 403);
 
   const engine = getGame(row.game_id);
   const seats = listSeats(matchId);
@@ -799,7 +886,6 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
   if (seats.length > engine.meta.maxPlayers) {
     throw new AppError('too_many_players', `最多 ${engine.meta.maxPlayers} 名玩家`, 409);
   }
-
   const options = storedOptions(engine, row);
   // AI 座位只在开局时加入：等待页保持“真人座位”，开局后按 room 的
   // 空位截断，避免 2 个真人 + 3 个 AI 超过 maxPlayers。
@@ -831,6 +917,17 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
         409,
       );
     }
+  }
+
+  // 反馈 #135：除房主外，坐着的玩家都要点过「准备」才能开局；房主点开始即视为自己已准备。
+  // 放在分队校验之后：先把房间设置问题（分队/人数）报清楚，再看玩家准备状态。
+  const notReady = seats.filter((seat) => seat.user_id !== row.host_id && !seat.ready);
+  if (notReady.length > 0) {
+    throw new AppError(
+      'players_not_ready',
+      `还有 ${notReady.length} 名玩家未准备`,
+      409,
+    );
   }
 
   let initialState: unknown;
@@ -979,9 +1076,11 @@ export function leaveMatch(matchId: string, user: UserRow): { dissolved: boolean
   tx(() => {
     db.prepare('DELETE FROM match_seats WHERE match_id = ?').run(matchId);
     const insert = db.prepare(
-      'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at) VALUES (?, ?, ?, ?, ?)',
+      'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at, ready) VALUES (?, ?, ?, ?, ?, ?)',
     );
-    remaining.forEach((seat, index) => insert.run(matchId, index, seat.user_id, seat.name, seat.joined_at));
+    remaining.forEach((seat, index) =>
+      insert.run(matchId, index, seat.user_id, seat.name, seat.joined_at, seat.ready ? 1 : 0),
+    );
     db.prepare(
       'UPDATE matches SET host_id = ?, teams = NULL, version = version + 1, seq = ? WHERE id = ?',
     ).run(newHostId, nextSeq, matchId);
@@ -1162,6 +1261,7 @@ function loadViewContext(matchId: string): MatchViewContext {
       ratingDelta: isBotUserId(s.user_id) ? null : (deltaBySeat.get(s.seat) ?? null),
       ...(isBotUserId(s.user_id) ? { bot: true } : {}),
       ...(s.away ? { away: true } : {}),
+      ...(s.ready ? { ready: true } : {}),
     })),
     teams,
     teamBySeat,
@@ -1368,6 +1468,7 @@ function seatsForMatches(matchIds: readonly string[]): Map<string, SeatRow[]> {
         name: String(raw.name),
         joined_at: Number(raw.joined_at),
         away: Number(raw.away ?? 0) !== 0,
+        ready: Number(raw.ready ?? 0) !== 0,
       };
       const list = byMatch.get(seat.match_id);
       if (list) list.push(seat);

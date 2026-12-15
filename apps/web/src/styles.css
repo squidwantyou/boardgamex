@@ -745,6 +745,11 @@ input {
   cursor: default;
 }
 
+.seat-move.kick:hover:not(:disabled) {
+  border-color: #c0392b;
+  color: #c0392b;
+}
+
 .spectator-note {
   color: var(--muted);
   font-size: 13px;
@@ -973,6 +978,23 @@ input {
   color: var(--amber);
   font-size: 10.5px;
   font-weight: 700;
+}
+
+/* 「准备」（反馈 #135）：等待页未准备为灰色，已准备点亮。 */
+.ready-tag {
+  flex: none;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.ready-tag.muted {
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--muted);
 }
 
 .away-banner {

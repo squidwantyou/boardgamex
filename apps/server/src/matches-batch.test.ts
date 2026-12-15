@@ -17,6 +17,7 @@ import {
   getMatchRow,
   joinMatch,
   listMatches,
+  setReady,
   startMatch,
 } from './matches.js';
 import { getPlayerProfile } from './profiles.js';
@@ -30,6 +31,7 @@ function resignMatch() {
   const guest = createUser('客人');
   const match = createMatch('reversi', host, 'public', {});
   joinMatch(match.id, guest);
+  setReady(match.id, guest, true);
   startMatch(match.id, host);
   applyAction(match.id, host, { type: 'resign' }, 'resign-1');
   return { host, guest, match };
@@ -42,6 +44,7 @@ describe('批量视图与主页查询', () => {
     const watcher = createUser('旁观');
     const match = createMatch('reversi', host, 'public', {});
     joinMatch(match.id, guest);
+    setReady(match.id, guest, true);
     startMatch(match.id, host);
 
     const views = buildViews(match.id, [host.id, guest.id, watcher.id, host.id]);
@@ -96,6 +99,7 @@ describe('批量视图与主页查询', () => {
     const guest = createUser('客人');
     const match = createMatch('reversi', host, 'public', {});
     joinMatch(match.id, guest);
+    setReady(match.id, guest, true);
     startMatch(match.id, host);
 
     abortMatch(match.id, host);

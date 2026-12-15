@@ -71,6 +71,9 @@ const expectedPlayersBody = z.object({
 
 // 「暂离」开关（反馈 #87）：true 标暂离，false 手动回来；任意操作/聊天也会自动清除。
 const awayBody = z.object({ away: z.boolean() });
+// 等待页「准备」（反馈 #135）与房主踢人。
+const readyBody = z.object({ ready: z.boolean() });
+const kickBody = z.object({ userId: z.string().min(1).max(64) });
 
 const nameBody = z.object({ name: z.string().min(1).max(32) });
 
@@ -349,6 +352,22 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     const body = awayBody.parse(request.body ?? {});
     return { match: matches.setAway(id, user, body.away) };
+  });
+
+  // 等待页「准备」（反馈 #135）：所有非房主玩家准备好后房主才能开始。
+  app.post('/api/matches/:id/ready', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const { id } = request.params as { id: string };
+    const body = readyBody.parse(request.body ?? {});
+    return { match: matches.setReady(id, user, body.ready) };
+  });
+
+  // 房主在等待页移出玩家（反馈 #135）。
+  app.post('/api/matches/:id/kick', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const { id } = request.params as { id: string };
+    const body = kickBody.parse(request.body ?? {});
+    return { match: matches.kickSeat(id, user, body.userId) };
   });
 
   // 房主调整座位顺序：body.order 是 userId 的新排列，必须与当前座位一一对应。

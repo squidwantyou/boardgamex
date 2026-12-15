@@ -16,6 +16,7 @@ import {
   joinMatch,
   listSeats,
   setAway,
+  setReady,
   startMatch,
 } from './matches.js';
 import { registerGame } from './games/registry.js';
@@ -26,6 +27,7 @@ registerGame(reversiPlugin);
 function room(host: ReturnType<typeof createUser>, guest: ReturnType<typeof createUser>) {
   const match = createMatch('reversi', host, 'public', {});
   joinMatch(match.id, guest);
+  setReady(match.id, guest, true);
   return match.id;
 }
 

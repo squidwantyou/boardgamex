@@ -131,6 +131,18 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ away }),
     }),
+  /** 等待页「准备」（反馈 #135）：房主开局前，其他玩家都需要点准备。 */
+  setReady: (id: string, ready: boolean) =>
+    request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}/ready`, {
+      method: 'POST',
+      body: JSON.stringify({ ready }),
+    }),
+  /** 房主在等待页移出某位玩家（反馈 #135）；被移出者不能再入座这个房间。 */
+  kickPlayer: (id: string, userId: string) =>
+    request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}/kick`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    }),
   setBio: (bio: string | null) =>
     request<{ user: Me }>('/me/bio', {
       method: 'POST',

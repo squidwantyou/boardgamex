@@ -58,6 +58,14 @@ CREATE TABLE IF NOT EXISTS match_seats (
 );
 CREATE INDEX IF NOT EXISTS idx_seats_user ON match_seats(user_id);
 
+-- 被房主移出的玩家：同一房间里不能再入座（反馈 #135 踢人）。
+CREATE TABLE IF NOT EXISTS match_kicks (
+  match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (match_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS match_events (
   match_id TEXT NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
   seq INTEGER NOT NULL,
@@ -203,6 +211,10 @@ if (!matchColumns.some((column) => column.name === 'winner_known')) {
 const seatColumns = db.prepare('PRAGMA table_info(match_seats)').all() as Array<{ name: string }>;
 if (!seatColumns.some((column) => column.name === 'away')) {
   db.exec('ALTER TABLE match_seats ADD COLUMN away INTEGER NOT NULL DEFAULT 0');
+}
+// 等待页「准备」（反馈 #135）：房主开局前其他玩家都点过准备。
+if (!seatColumns.some((column) => column.name === 'ready')) {
+  db.exec('ALTER TABLE match_seats ADD COLUMN ready INTEGER NOT NULL DEFAULT 0');
 }
 
 const actionColumns = db.prepare('PRAGMA table_info(match_actions)').all() as Array<{ name: string }>;

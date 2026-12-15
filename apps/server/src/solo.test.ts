@@ -17,6 +17,7 @@ import {
   joinMatch,
   listMatches,
   rematch,
+  setReady,
   startMatch,
 } from './matches.js';
 import { getPlayerProfile } from './profiles.js';
@@ -126,6 +127,7 @@ describe('Yatzy 1–4 人接入框架', () => {
     const guest = createUser('玩家乙');
     const summary = createMatch('yatzy', host, 'public', {});
     joinMatch(summary.id, guest);
+    setReady(summary.id, guest, true);
     startMatch(summary.id, host);
 
     const started = buildView(summary.id, host.id);
@@ -157,6 +159,7 @@ describe('重开对局：发起者成为新房主', () => {
     const guest = createUser('玩家乙');
     const summary = createMatch('reversi', host, 'public', {});
     joinMatch(summary.id, guest);
+    setReady(summary.id, guest, true);
     startMatch(summary.id, host);
     abortMatch(summary.id, host);
 
@@ -166,6 +169,7 @@ describe('重开对局：发起者成为新房主', () => {
     expect(next.playerCount).toBe(2);
     expect(next.status).toBe('waiting');
 
+    setReady(nextId, host, true);
     startMatch(nextId, guest);
     expect(getMatchRow(nextId)!.status).toBe('active');
     expect(getMatchRow(nextId)!.host_id).toBe(guest.id);

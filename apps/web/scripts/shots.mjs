@@ -186,7 +186,7 @@ try {
   await shot('lobby', BASE + '/', '', 'mobile');
 
   // 建房 → 两人加入 → 开局（只截 lobby 时跳过，不建垃圾房）
-  const needsMatch = ['waiting', 'draft', 'organize', 'play'].some((sc) => ONLY.includes(sc));
+  const needsMatch = ['waiting', 'waiting-guest', 'waiting-ready', 'draft', 'organize', 'play'].some((sc) => ONLY.includes(sc));
   if (!needsMatch) {
     report.scenes = written;
     report.peakMB = peak;
@@ -202,6 +202,12 @@ try {
   await shot('waiting', matchUrl, A.cookie, 'desktop');
   await shot('waiting', matchUrl, A.cookie, 'mobile');
   await B.api(`/api/matches/${report.matchId}/join`, { method: 'POST', body: '{}' });
+  // 反馈 #135：非房主必须先点「准备」房主才能开局，否则会 409 卡在等待页。
+  await shot('waiting-guest', matchUrl, B.cookie, 'desktop');
+  await shot('waiting-guest', matchUrl, B.cookie, 'mobile');
+  await B.api(`/api/matches/${report.matchId}/ready`, { method: 'POST', body: JSON.stringify({ ready: true }) });
+  await shot('waiting-ready', matchUrl, A.cookie, 'desktop');
+  await shot('waiting-ready', matchUrl, A.cookie, 'mobile');
   await A.api(`/api/matches/${report.matchId}/start`, { method: 'POST', body: '{}' });
   await A.connect(report.matchId);
   await B.connect(report.matchId);

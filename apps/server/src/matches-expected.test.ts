@@ -15,6 +15,7 @@ import {
   joinMatch,
   listMatches,
   setExpectedPlayers,
+  setReady,
   startMatch,
 } from './matches.js';
 import { registerGame } from './games/registry.js';
@@ -24,7 +25,10 @@ registerGame(plugin);
 
 function room(host: ReturnType<typeof createUser>, guests: ReturnType<typeof createUser>[] = []) {
   const summary = createMatch('seasons', host, 'public', {});
-  for (const guest of guests) joinMatch(summary.id, guest);
+  for (const guest of guests) {
+    joinMatch(summary.id, guest);
+    setReady(summary.id, guest, true);
+  }
   return summary.id;
 }
 
@@ -58,6 +62,9 @@ describe('expected players（反馈 #134：等待房本局人数）', () => {
 
     joinMatch(id, c);
     joinMatch(id, d);
+    setReady(id, b, true);
+    setReady(id, c, true);
+    setReady(id, d, true);
     const started = startMatch(id, host);
     expect(started.status).toBe('active');
     expect(started.playerCount).toBe(4);

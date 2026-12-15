@@ -14,6 +14,7 @@ import {
   getSummary,
   joinMatch,
   setExpectedPlayers,
+  setReady,
   setTeams,
   startMatch,
   updateMatchOptions,
@@ -83,7 +84,10 @@ registerGame(modePlugin);
 function seatPlayers(count: number) {
   const players = Array.from({ length: count }, (_, index) => createUser(`动态${index}`));
   const summary = createMatch('test-team-mode', players[0]!, 'public', {});
-  for (const player of players.slice(1)) joinMatch(summary.id, player);
+  for (const player of players.slice(1)) {
+    joinMatch(summary.id, player);
+    setReady(summary.id, player, true);
+  }
   return { players, id: summary.id };
 }
 
@@ -101,6 +105,7 @@ describe('按选项动态组队', () => {
       { name: '红队', seats: [0, 1] },
       { name: '蓝队', seats: [2, 3] },
     ]);
+    for (const player of players.slice(1)) setReady(id, player, true);
     startMatch(id, players[0]!);
 
     const view = buildView(id, players[0]!.id);

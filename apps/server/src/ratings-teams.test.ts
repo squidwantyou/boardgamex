@@ -16,6 +16,7 @@ import {
   joinMatch,
   leaveMatch,
   reorderSeats,
+  setReady,
   setTeams,
   startMatch,
 } from './matches.js';
@@ -81,7 +82,10 @@ function settleOrder(
 
 function quickMatch(gameId: string, players: ReturnType<typeof createUser>[]) {
   const summary = createMatch(gameId, players[0]!, 'public', {});
-  for (const player of players.slice(1)) joinMatch(summary.id, player);
+  for (const player of players.slice(1)) {
+    joinMatch(summary.id, player);
+    setReady(summary.id, player, true);
+  }
   startMatch(summary.id, players[0]!);
   return summary.id;
 }
@@ -194,6 +198,7 @@ describe('组队接口（框架层）', () => {
       { name: '红队', seats: [0, 1] },
       { name: '蓝队', seats: [2, 3] },
     ]);
+    for (const player of players.slice(1)) setReady(summary.id, player, true);
     startMatch(summary.id, players[0]!);
 
     const view = buildView(summary.id, players[0]!.id);
@@ -278,7 +283,10 @@ describe('对局里的 Elo 展示', () => {
   it('组队局结束后不结算 Elo，view 里也没有变化', () => {
     const players = ['团甲', '团乙', '团丙', '团丁'].map((name) => createUser(name));
     const summary = createMatch('test-team', players[0]!, 'public', {});
-    for (const player of players.slice(1)) joinMatch(summary.id, player);
+    for (const player of players.slice(1)) {
+      joinMatch(summary.id, player);
+      setReady(summary.id, player, true);
+    }
     setTeams(summary.id, players[0]!, [{ seats: [0, 1] }, { seats: [2, 3] }]);
     startMatch(summary.id, players[0]!);
     settleOrder(summary.id, players[0]!, [0, 2, 1, 3]);

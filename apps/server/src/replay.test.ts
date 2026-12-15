@@ -10,7 +10,7 @@ vi.mock('./config.js', async (original) => {
   return { config: { ...module.config, dbPath: ':memory:' } };
 });
 import { db, createUser, type UserRow } from './db.js';
-import { applyAction, buildReplay, createMatch, getMatchRow, joinMatch, startMatch } from './matches.js';
+import { applyAction, buildReplay, createMatch, getMatchRow, joinMatch, setReady, startMatch } from './matches.js';
 import { replayIndex } from './replay.js';
 import { getGame, registerGame } from './games/registry.js';
 import { plugin } from '@bgx/seasons/server';
@@ -23,6 +23,7 @@ let rooms = 0;
 function start() {
   const room = createMatch('seasons', users[0]!, 'private', { extensions: ['base', 'ext1', 'ext2', 'promo'] });
   joinMatch(room.id, users[1]!);
+  setReady(room.id, users[1]!, true);
   db.prepare('UPDATE matches SET seed = ? WHERE id = ?').run('replay-suite-' + ++rooms, room.id);
   startMatch(room.id, users[0]!);
   return room.id;

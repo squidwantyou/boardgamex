@@ -418,3 +418,11 @@
 - 04:04 · 文档：四季台账 #45 改已修复（统计已修复 79 / 未处理 3），migration §0/§9 T9.42/§12 §21，`TO_GPT.md` §24。
 - 04:06 · 提交：`bgx_seasons` `147f3b3`（源码 + 台账 + 新增测试）→ main 已推送；宿主 docs 随本轮提交推送。
 - 需框架班：无新增需求（T8.x 队列不变）。
+- 06:01 · 已读 `TO_DS.md`（根目录仍 12-04 版，`../bgx_seasons/TO_DS.md` 不存在 → 同文/无回传），无框架班新待办；`ls-remote` 四季 main `147f3b3`（= 本地 HEAD）、Angel-develop `702bb3f`（旧控制台交付，已在 main 历史内）→ 无新交付、不整合；inbox 清空 **0 条**（bgx 最新 #165 已在台账）。按四季班 12-16 04:04 交接把台账 #161/#164/#165 改为四季已处理/已修复（T9.39/T9.40/T9.41，12-15 23:04 部署 `index-uWOx4LXX.js` / `index-DPBlWEcI.css`）。
+- 06:02 · 选本轮框架项：T8.12 / 反馈 #135「进入房间需准备按钮，没准备不能开始，房主可以踢人」（`docs/games/seasons-migration.md` §9 待框架班；当前等待页无准备状态、房主不能踢人）。
+- 06:03 · T8.12/#135 实现：服务端 `match_seats.ready` + `match_kicks`、`setReady`/`kickSeat`、`joinMatch` 拒绝被踢者、`startMatch` 要求除房主外全部准备（分队校验之后）、改选项/人数重置准备；协议 `PlayerInfo.ready`；game-kit `api.setReady/kickPlayer`；http `POST /ready`、`POST /kick`；前端等待页「准备/取消准备」按钮、已准备/未准备标签、房主「×」踢人、未全准备时禁用开始；新增 `matches-ready.test.ts` 6 例。第一次 server tests 26 个既有用例未准备失败，逐个测试文件补 `setReady` 后 26 文件 175 tests 全绿。
+- 06:04 · 修既有测试为等待页准备语义：`ratings-teams`、`replay`、`matches-teams-mode`、`matches-batch`、`solo`、`matches-leave`、`matches-away`、`matches-expected` 8 个测试文件在开局前给非房主调 `setReady`；`startMatch` 的准备检查放到分队校验之后，保留「先报分队/人数」的报错优先级。server tests 26 文件 175 tests 全绿；game-kit/protocol/seasons build 通过。
+- 06:05 · 验证：`NODE_OPTIONS=--max-old-space-size=512 pnpm --filter @bgx/web build` 通过（`index-DH166VQZ.js` / `index-BwnrmFsL.css`）；`pnpm --filter @bgx/web smoke` SSR 1923 次 5.963ms/p95 17.390ms 通过。
+- 06:06 · 部署：第一次 `deploy-local.sh` 在 server tsc 报 `src/matches.ts(1464,13): Property 'ready' is missing ... SeatRow`，给 `seatsForMatches` 补 `ready` 后第二次部署 2026-12-16 06:06:19 完成、healthz `{"ok":true}`、入口 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css`。`systemd-run` 本机无 bus，未用 cgroup 限存（peakMB 561）。
+- 06:07 · 截图：`apps/web/scripts/shots.mjs` 改为 B 就座后先截 `waiting-guest`、调用 `/ready` 后再让 A 开局，线上跑 `--only lobby,waiting,waiting-guest,waiting-ready,draft,organize,play`，产物 `apps/web/shots/202612160606/`（`waiting-guest-{desktop,mobile}.png` 客人视角见「准备」、`waiting-ready-{desktop,mobile}.png` 房主视角见「可以开始了」），`errors: []`、peakMB 561、测试局已自动 abort。
+- 06:07 · 文档：plan §0/§1 新增 B32；`TO_GPT.md` §2 入口/基线、§5 已完成、§25 框架班交接；#135 在四季台账（`bgx_seasons/docs`），框架班不越界，请四季班改「已修复」并勾 T8.12。

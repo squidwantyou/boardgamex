@@ -73,7 +73,17 @@ export function MatchPage() {
   const [joinAttempt, setJoinAttempt] = useState(0);
   const [notFound, setNotFound] = useState(false);
   const [busy, setBusy] = useState<
-    'resign' | 'rematch' | 'join' | 'start' | 'abort' | 'leave' | 'seats' | 'teams' | null
+    | 'resign'
+    | 'rematch'
+    | 'join'
+    | 'start'
+    | 'abort'
+    | 'leave'
+    | 'seats'
+    | 'teams'
+    | 'ready'
+    | 'kick'
+    | null
   >(null);
   const [optionBusy, setOptionBusy] = useState(false);
   const [expectedBusy, setExpectedBusy] = useState(false);
@@ -462,6 +472,34 @@ export function MatchPage() {
     }
   }
 
+  /** 等待页「准备」（反馈 #135）：除房主外都准备好，房主才能开局。 */
+  async function toggleReady() {
+    if (!view || conn !== 'online' || busy === 'ready') return;
+    const mine = view.players.find((player) => player.isYou);
+    setBusy('ready');
+    try {
+      await api.setReady(matchId, !(mine?.ready === true));
+    } catch (err) {
+      show(errorMessage(err), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function kickPlayer(userId: string, name: string) {
+    if (!view || conn !== 'online' || busy === 'kick') return;
+    if (!window.confirm(`确定把 ${name} 移出这个房间吗？`)) return;
+    setBusy('kick');
+    try {
+      await api.kickPlayer(matchId, userId);
+      show(`已把 ${name} 移出房间`, 'success');
+    } catch (err) {
+      show(errorMessage(err), 'error');
+    } finally {
+      setBusy(null);
+    }
+  }
+
   const metaGameId = view?.gameId ?? summary?.gameId ?? null;
   const metaGameName = view?.gameName ?? summary?.gameName;
   const gameUi = getGameUi(metaGameId);
@@ -497,6 +535,13 @@ export function MatchPage() {
   const isTeamGame = Boolean(teamSizes && teamSizes.length > 0);
   const playerCount = view?.players.length ?? summary?.playerCount ?? 0;
   const full = playerCount >= maxPlayers;
+  // 等待页「准备」（反馈 #135）：房主之外的玩家都点过准备才能开始。
+  const guestPlayers = (view?.players ?? []).filter(
+    (player) => player.userId !== view?.hostId && !player.bot,
+  );
+  const guestReadyCount = guestPlayers.filter((player) => player.ready === true).length;
+  const allGuestsReady = guestPlayers.every((player) => player.ready === true);
+  const myReady = view?.players.find((player) => player.isYou)?.ready === true;
   const startedView =
     view && view.game ? (view as StartedMatchView<unknown>) : null;
   const fullBleed = Boolean(!notFound && startedView && gameUi?.meta.fullBleed);
@@ -586,6 +631,9 @@ export function MatchPage() {
       if (playerCount < expectedPlayers) {
         return `等待玩家加入（${playerCount}/${expectedPlayers}）`;
       }
+      if (!allGuestsReady) {
+        return `等待玩家准备（${guestReadyCount}/${guestPlayers.length}）`;
+      }
       return isHost ? '可以开始了' : isPlayer ? '等待房主开始' : '旁观 · 等待开局';
     }
     if (view.aborted) return view.startedAt ? '房主中止了对局' : '房间已解散';
@@ -602,9 +650,13 @@ export function MatchPage() {
           : '等待房主开始这局单人挑战';
       }
       const need = expectedPlayers - playerCount;
-      return need > 0
-        ? `还差 ${need} 人（本局 ${expectedPlayers} 人）· 房主开始后进入对局`
-        : `人齐了（${playerCount} 人）· 等待房主点击「开始对局」`;
+      if (need > 0) {
+        return `还差 ${need} 人（本局 ${expectedPlayers} 人）· 房主开始后进入对局`;
+      }
+      if (!allGuestsReady) {
+        return `还差 ${guestPlayers.length - guestReadyCount} 人准备 · 其他玩家点「准备」后房主才能开始`;
+      }
+      return `人齐了（${playerCount} 人）· 等待房主点击「开始对局」`;
     }
     if (view.aborted) {
       return view.startedAt ? '本局由房主中止，不计胜负' : '这个房间还没开局就解散了。';
@@ -752,13 +804,16 @@ export function MatchPage() {
                       disabled={
                         busy === 'start' ||
                         playerCount < expectedPlayers ||
+                        !allGuestsReady ||
                         conn !== 'online' ||
                         hasUnsupportedOptions
                       }
                       title={
                         playerCount < expectedPlayers
                           ? `本局设置为 ${expectedPlayers} 人，还差 ${expectedPlayers - playerCount} 人`
-                          : undefined
+                          : !allGuestsReady
+                            ? `还有 ${guestPlayers.length - guestReadyCount} 名玩家未准备`
+                            : undefined
                       }
                     >
                       {busy === 'start'
@@ -791,6 +846,16 @@ export function MatchPage() {
                       disabled={busy === 'abort' || conn !== 'online'}
                     >
                       {busy === 'abort' ? '处理中…' : solo ? '取消房间' : '解散房间'}
+                    </button>
+                  )}
+                  {waiting && view && isPlayer && !isHost && (
+                    <button
+                      type="button"
+                      className={`btn ${myReady ? 'btn-ghost' : 'btn-primary'}`}
+                      onClick={() => void toggleReady()}
+                      disabled={busy === 'ready' || conn !== 'online'}
+                    >
+                      {busy === 'ready' ? '处理中…' : myReady ? '取消准备' : '准备'}
                     </button>
                   )}
                   {waiting && view && isPlayer && !isHost && (
@@ -1067,6 +1132,11 @@ export function MatchPage() {
                           {player.bot && <span className="ai-tag">AI</span>}
                           {player.isYou && <span className="you-tag">你</span>}
                           {player.away && <span className="away-tag">暂离</span>}
+                          {waiting && !player.bot && player.userId !== view?.hostId && (
+                            <span className={`ready-tag${player.ready ? '' : ' muted'}`}>
+                              {player.ready ? '已准备' : '未准备'}
+                            </span>
+                          )}
                           {isTeamGame && player.team !== null && (
                             <span className="team-tag">
                               {view?.teams?.find((team) => team.id === player.team)?.name ??
@@ -1107,6 +1177,18 @@ export function MatchPage() {
                             >
                               ↓
                             </button>
+                            {player.userId !== view?.hostId && (
+                              <button
+                                type="button"
+                                className="seat-move kick"
+                                disabled={busy === 'kick' || conn !== 'online'}
+                                title="移出房间（不能再入座）"
+                                aria-label={`把 ${player.name} 移出房间`}
+                                onClick={() => void kickPlayer(player.userId, player.name)}
+                              >
+                                ×
+                              </button>
+                            )}
                           </span>
                         )}
                         {won && <span className="win-tag">胜</span>}

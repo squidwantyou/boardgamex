@@ -15,6 +15,7 @@ import {
   getSummary,
   joinMatch,
   leaveMatch,
+  setReady,
   startMatch,
 } from './matches.js';
 import { getGame, registerGame } from './games/registry.js';
@@ -24,7 +25,10 @@ registerGame(plugin);
 
 function room(host: ReturnType<typeof createUser>, guests: ReturnType<typeof createUser>[] = []) {
   const summary = createMatch('seasons', host, 'public', {});
-  for (const guest of guests) joinMatch(summary.id, guest);
+  for (const guest of guests) {
+    joinMatch(summary.id, guest);
+    setReady(summary.id, guest, true);
+  }
   return summary.id;
 }
 
