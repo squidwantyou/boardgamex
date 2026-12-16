@@ -431,5 +431,6 @@
 - 23:00 · inbox 清空 0 条（id …无）：seasons DB 134 条与台账 id 双向差集为空，最新 #166。
 - 23:01 · 复核 06:00 框架班交接：#135/T8.12 等待房准备与房主踢人已部署（`index-DH166VQZ.js` / CSS `index-BwnrmFsL.css`）；四季台账 #135 改「已修复」、migration §9 T8.12 勾选关闭。
 - 23:08 · T9.21 子项（NN AI）：`bgx-seasons-ai` 新增 `src/policy/draft-info.ts`（`DraftKnowledgeTracker` / `fairDraftInfo`，2p 比较 r-2 包归属对手第 r-1 轮、3/4p 比较 r-n 包得 n-1 张不可归属离开集合，第 1 轮永不可推）与 `test/draft-info.test.ts` 6 例；AI 全仓 111/112（既有 `candidates.test.ts` v1 snapshot 失败）、typecheck 8 个既有错误（新文件 0 错）；`bgx_seasons` 25 文件 1526 tests 全过。未部署（AI 仓库不在线上）。
-- 23:08 · 文档：migration §0/§9 T9.21/§12 §22、`bgx-seasons-ai/docs/WORKLOG.md`；提交 `bgx-seasons-ai` `cce464a` 已推 main。
+- 23:08 · 文档：migration §0/§9 T9.21/§12 §22、`bgx-seasons-ai/docs/WORKLOG.md`；提交 `bgx-seasons-ai` `cce464a`、`bgx_seasons` `c9843e0`（台账 #135）、宿主 `8a56263` 均已推 main。
+- 23:10 · 复核进度页：台账 rsync 到 `/opt/bgx/app/bgx_seasons/docs/games/` 后，线上 `/bgx/api/progress` 的 #135 已从 inbox 消失，totals done 150 / partial 9 / todo 2 / rejected 1 / moved 4 / other 3。
 - 需框架班：无新增需求（T8.x 队列不变；T8.12 已关闭）。

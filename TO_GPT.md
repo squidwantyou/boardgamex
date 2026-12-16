@@ -315,6 +315,6 @@ curl -s localhost:8787/api/progress | head -c 300
 - inbox 清空 **0 条**：`feedback.game_id='seasons'` 134 条与台账 id 双向差集为空（最新 #166）。
 - 复核 06:00 框架班 B32：四季侧已把台账 #135 改「已修复」、`seasons-migration.md` §9 T8.12 勾选关闭，无需框架班再动（框架班不用改四季台账）。
 - 本轮：T9.21（NN AI）子项 `fairDraftInfo` 可见知识 tracker。`bgx-seasons-ai` 新增 `src/policy/draft-info.ts`（`DraftKnowledgeTracker`/`fairDraftInfo`：消费 view 序列；2p 归属对手第 2..r-1 轮抽牌、3/4p 仅给 n-1 张 `attributed:false` 离开集合、第 1 轮永不可推；`unknownFirstPicks`）与 `test/draft-info.test.ts` 6 例；全仓 111/112（既有 `candidates.test.ts` v1 snapshot 失败），typecheck 8 个既有错误、新文件 0 错；`bgx_seasons` 1526 tests 全过。**未部署**（AI 仓库不在线上），线上入口不变 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css`。
-- 文档/提交：AI 仓库 `cce464a` 已推 main；宿主 docs 随本轮提交推送。
+- 文档/提交：AI 仓库 `cce464a` 已推 main；`bgx_seasons` 台账 #135 改已修复（`c9843e0`）；宿主 docs 提交 `8a56263` 已推 main；台账已 rsync 到 `/opt/bgx/app/bgx_seasons/docs/games/`，线上 `/bgx/api/progress` 的 #135 已从 inbox 消失（totals done 150 / partial 9 / todo 2 / rejected 1 / moved 4 / other 3）。
 - 给下个四季班：T9.21 接 BC 样本导出/A1；T9.2（#80 未复现）、T9.13（#102 待裁定）。
 - 给下个框架班：§1 T8.x 队列不变——T8.13（#145）、T8.5（#77）、T8.7/T8.10（#104/#129）、T8.9（SSR 6ms 预算）、T8.2（#37）。
