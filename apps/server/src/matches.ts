@@ -67,12 +67,15 @@ export const bus = new EventEmitter();
 export const STALE_MATCH_MS = 24 * 60 * 60 * 1000;
 
 /**
- * 大厅只展示「还活着」的房间（反馈 #101）：创建超过这个宽限期、又没有任何 socket
- * 连着的 waiting/active 房，视为已被丢弃（关页、测试残留），不再进公开列表。
- * 房间本身不删——凭链接仍可进，有人连上就自动回到列表；刚建的房宽限期内始终可见，
- * 避免建房后页面还没连上、或短暂断线重连时被藏起来。
+ * 大厅只展示「还活着」的房间（反馈 #101）：没人连着、又有一段时间没有活动的
+ * waiting/active 房，视为已被丢弃（关页、测试残留），不再进公开列表。
+ * 活动时间取最近的建房/开局/入座/对局事件/聊天时间；在线 socket 仍然算活着。
+ * 等待房单独给足找人时间（反馈 #145：房主走回大厅几分钟后房间就从列表消失了）。
+ * 房间本身不删——凭链接仍可进，有人连上或再有活动就自动回到列表。
  */
 export const LIST_GRACE_MS = 5 * 60 * 1000;
+/** 等待房没有 socket 时，从最后一次活动起还能在大厅挂多久（反馈 #145）。 */
+export const WAITING_IDLE_MS = 60 * 60 * 1000;
 
 /** matchId → 当前连着的 socket 数；由 realtime 在 join/leave/disconnect 时维护。 */
 const liveSockets = new Map<string, number>();
@@ -1377,6 +1380,11 @@ export function buildReplay(matchId: string, userId: string, step: number, seat:
     players: view.players.map((player) => ({ ...player, isYou: player.seat === seat })) } };
 }
 
+interface LobbyRow extends SummaryRow {
+  /** 最近一次活动时间：建房、开局、入座、对局事件、聊天里最新的一个 */
+  last_activity: number;
+}
+
 interface SummaryRow {
   id: string;
   game_id: string;
@@ -1489,28 +1497,45 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
     status === 'all'
       ? db
           .prepare(
-            `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at,
-                    expected_players, options, teams
-               FROM matches
-              WHERE visibility = 'public' AND status IN ('waiting', 'active')
-              ORDER BY created_at DESC LIMIT 60`,
+            `SELECT m.id, m.game_id, m.host_id, m.status, m.visibility, m.created_at, m.started_at,
+                    m.ended_at, m.expected_players, m.options, m.teams,
+                    MAX(
+                      m.created_at,
+                      COALESCE(m.started_at, 0),
+                      COALESCE((SELECT MAX(joined_at) FROM match_seats WHERE match_id = m.id), 0),
+                      COALESCE((SELECT MAX(created_at) FROM match_events WHERE match_id = m.id), 0),
+                      COALESCE((SELECT MAX(created_at) FROM chat_messages WHERE match_id = m.id), 0)
+                    ) AS last_activity
+               FROM matches m
+              WHERE m.visibility = 'public' AND m.status IN ('waiting', 'active')
+              ORDER BY m.created_at DESC LIMIT 60`,
           )
           .all()
       : db
           .prepare(
-            `SELECT id, game_id, host_id, status, visibility, created_at, started_at, ended_at,
-                    expected_players, options, teams
-               FROM matches
-              WHERE visibility = 'public' AND status = ?
-              ORDER BY created_at DESC LIMIT 60`,
+            `SELECT m.id, m.game_id, m.host_id, m.status, m.visibility, m.created_at, m.started_at,
+                    m.ended_at, m.expected_players, m.options, m.teams,
+                    MAX(
+                      m.created_at,
+                      COALESCE(m.started_at, 0),
+                      COALESCE((SELECT MAX(joined_at) FROM match_seats WHERE match_id = m.id), 0),
+                      COALESCE((SELECT MAX(created_at) FROM match_events WHERE match_id = m.id), 0),
+                      COALESCE((SELECT MAX(created_at) FROM chat_messages WHERE match_id = m.id), 0)
+                    ) AS last_activity
+               FROM matches m
+              WHERE m.visibility = 'public' AND m.status = ?
+              ORDER BY m.created_at DESC LIMIT 60`,
           )
           .all(status)
-  ) as unknown as SummaryRow[];
+  ) as unknown as LobbyRow[];
   const now = Date.now();
-  const visible = rows.filter(
-    // 已结束/已解散的房本来就不在查询里；这里再滤掉「人已走光」的 waiting/active 死房。
-    (row) => now - Number(row.created_at) <= LIST_GRACE_MS || liveSocketCount(row.id) > 0,
-  );
+  const visible = rows.filter((row) => {
+    // 已结束/已解散的房本来就不在查询里；这里再滤掉「人已走光且久无活动」的 waiting/active 死房。
+    if (liveSocketCount(row.id) > 0) return true;
+    const idleFor = now - Number(row.last_activity);
+    // 等待房给足找人时间（#145）；进行中的房按最近活动 5 分钟算，太久视为弃局。
+    return idleFor <= (row.status === 'waiting' ? WAITING_IDLE_MS : LIST_GRACE_MS);
+  });
   // 一次查出全部座位，替代原先每间房一次 listSeats（最多 60 次额外查询）。
   const seats = seatsForMatches(visible.map((row) => row.id));
   return visible.map((row) => summaryOf(row, seats.get(row.id) ?? []));
