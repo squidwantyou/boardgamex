@@ -426,3 +426,10 @@
 - 06:06 · 部署：第一次 `deploy-local.sh` 在 server tsc 报 `src/matches.ts(1464,13): Property 'ready' is missing ... SeatRow`，给 `seatsForMatches` 补 `ready` 后第二次部署 2026-12-16 06:06:19 完成、healthz `{"ok":true}`、入口 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css`。`systemd-run` 本机无 bus，未用 cgroup 限存（peakMB 561）。
 - 06:07 · 截图：`apps/web/scripts/shots.mjs` 改为 B 就座后先截 `waiting-guest`、调用 `/ready` 后再让 A 开局，线上跑 `--only lobby,waiting,waiting-guest,waiting-ready,draft,organize,play`，产物 `apps/web/shots/202612160606/`（`waiting-guest-{desktop,mobile}.png` 客人视角见「准备」、`waiting-ready-{desktop,mobile}.png` 房主视角见「可以开始了」），`errors: []`、peakMB 561、测试局已自动 abort。
 - 06:07 · 文档：plan §0/§1 新增 B32；`TO_GPT.md` §2 入口/基线、§5 已完成、§25 框架班交接；#135 在四季台账（`bgx_seasons/docs`），框架班不越界，请四季班改「已修复」并勾 T8.12。
+- 23:00 · 四季班开工：`free -m` available 1122MB；已读 `docs/architecture/FILE-MAP.md` §0/§7、`seasons-migration.md` §0/§9/§12 末、`TO_GPT.md`（至 §25）；`TO_DS.md` 仍 2026-12-04 版、`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传，无四季班新待办。
+- 23:00 · 分支：`bgx_seasons` main `147f3b3`（= 本地 HEAD）；`origin/Angel-develop` `702bb3f`（12-04 旧控制台交付，main 树已含 `src/web/console.css` 等功能）→ 无新交付、不整合。
+- 23:00 · inbox 清空 0 条（id …无）：seasons DB 134 条与台账 id 双向差集为空，最新 #166。
+- 23:01 · 复核 06:00 框架班交接：#135/T8.12 等待房准备与房主踢人已部署（`index-DH166VQZ.js` / CSS `index-BwnrmFsL.css`）；四季台账 #135 改「已修复」、migration §9 T8.12 勾选关闭。
+- 23:08 · T9.21 子项（NN AI）：`bgx-seasons-ai` 新增 `src/policy/draft-info.ts`（`DraftKnowledgeTracker` / `fairDraftInfo`，2p 比较 r-2 包归属对手第 r-1 轮、3/4p 比较 r-n 包得 n-1 张不可归属离开集合，第 1 轮永不可推）与 `test/draft-info.test.ts` 6 例；AI 全仓 111/112（既有 `candidates.test.ts` v1 snapshot 失败）、typecheck 8 个既有错误（新文件 0 错）；`bgx_seasons` 25 文件 1526 tests 全过。未部署（AI 仓库不在线上）。
+- 23:08 · 文档：migration §0/§9 T9.21/§12 §22、`bgx-seasons-ai/docs/WORKLOG.md`；提交 `bgx-seasons-ai` `cce464a` 已推 main。
+- 需框架班：无新增需求（T8.x 队列不变；T8.12 已关闭）。

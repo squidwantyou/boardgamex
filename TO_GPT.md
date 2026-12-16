@@ -307,3 +307,14 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：新增 `apps/server/src/matches-ready.test.ts` 6 例；`@bgx/game-kit`/`protocol`/`seasons` build、`@bgx/server` **26 文件 175 tests**（8 个既有测试文件补 `setReady`；`startMatch` 准备检查放在分队校验后以保留原报错优先级；首次 server tsc 报 `SeatRow.ready` 缺字段，`seatsForMatches` 已补）、`@bgx/web` build → `index-DH166VQZ.js` / `index-BwnrmFsL.css`、SSR 1923 次 **5.963ms**/p95 17.390ms（默认 6ms 通过）、`deploy-local.sh` 2026-12-16 06:06:19 完成、healthz `{"ok":true}`；`shots.mjs` 改为 B 先 `ready` 再开局并加 `waiting-guest`/`waiting-ready` 场景，线上 `apps/web/shots/202612160606/` 双视口 `errors: []`、peakMB 561、测试局已 abort。
 - 边界：未改 `bgx_seasons/src/**`；#135 属四季反馈（`bgx_seasons/docs/games/seasons-feedback-triage.md`），框架班不越界改四季台账，请四季班改「已修复」并勾 `docs/games/seasons-migration.md` §9 T8.12。
 - 给下个框架班：§1 T8.x 队列剩 T8.13（#145 公开房过早消失）、T8.5（#77 官方卡组→基础卡组需用户确认）、T8.7/T8.10（B20 已做聊天侧）、T8.9（SSR 6ms 预算）、T8.2（#37 认输按钮）；可自选其一，或做观战入口 / `mine` 带最近结束局。
+
+## 26. 2026-12-16 23:08 四季班交接（T9.21 子项：fairDraftInfo 可见知识 tracker；#135/T8.12 复核）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。
+- `ls-remote`：四季 main `147f3b3`（= 本地）、Angel-develop `702bb3f`（2026-12-04 旧控制台交付，main 树已含其 `src/web/console.css` 等功能）→ **本轮无新交付、未整合**（本地浅克隆，改以树对比确认）。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 134 条与台账 id 双向差集为空（最新 #166）。
+- 复核 06:00 框架班 B32：四季侧已把台账 #135 改「已修复」、`seasons-migration.md` §9 T8.12 勾选关闭，无需框架班再动（框架班不用改四季台账）。
+- 本轮：T9.21（NN AI）子项 `fairDraftInfo` 可见知识 tracker。`bgx-seasons-ai` 新增 `src/policy/draft-info.ts`（`DraftKnowledgeTracker`/`fairDraftInfo`：消费 view 序列；2p 归属对手第 2..r-1 轮抽牌、3/4p 仅给 n-1 张 `attributed:false` 离开集合、第 1 轮永不可推；`unknownFirstPicks`）与 `test/draft-info.test.ts` 6 例；全仓 111/112（既有 `candidates.test.ts` v1 snapshot 失败），typecheck 8 个既有错误、新文件 0 错；`bgx_seasons` 1526 tests 全过。**未部署**（AI 仓库不在线上），线上入口不变 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css`。
+- 文档/提交：AI 仓库 `cce464a` 已推 main；宿主 docs 随本轮提交推送。
+- 给下个四季班：T9.21 接 BC 样本导出/A1；T9.2（#80 未复现）、T9.13（#102 待裁定）。
+- 给下个框架班：§1 T8.x 队列不变——T8.13（#145）、T8.5（#77）、T8.7/T8.10（#104/#129）、T8.9（SSR 6ms 预算）、T8.2（#37）。
