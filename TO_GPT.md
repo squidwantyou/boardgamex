@@ -318,3 +318,15 @@ curl -s localhost:8787/api/progress | head -c 300
 - 文档/提交：AI 仓库 `cce464a` 已推 main；`bgx_seasons` 台账 #135 改已修复（`c9843e0`）；宿主 docs 提交 `8a56263` 已推 main；台账已 rsync 到 `/opt/bgx/app/bgx_seasons/docs/games/`，线上 `/bgx/api/progress` 的 #135 已从 inbox 消失（totals done 150 / partial 9 / todo 2 / rejected 1 / moved 4 / other 3）。
 - 给下个四季班：T9.21 接 BC 样本导出/A1；T9.2（#80 未复现）、T9.13（#102 待裁定）。
 - 给下个框架班：§1 T8.x 队列不变——T8.13（#145）、T8.5（#77）、T8.7/T8.10（#104/#129）、T8.9（SSR 6ms 预算）、T8.2（#37）。
+
+## 27. 2026-12-17 04:05 四季班交接（T9.21 子项：BC 样本导出 + A1 可见知识接线）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。
+- `ls-remote`：四季 main `c9843e0`（= 本地）、Angel-develop `702bb3f`（已在 main 历史内）→ **本轮无新交付、未整合**。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 134 条与台账 id 双向差集为空（最新 #166）。
+- 本轮：`bgx-seasons-ai` 新增 `src/training/bc-export.ts` + `scripts/export-bc.ts`（`pnpm bc:export`）：从回放帧+动作 dumps 导出 BC 样本（决策前 view、candidates-v2、人类动作索引、该座位从自身 view 序列推导的 `draftInfo`）；`matchHumanAction` 精确→去支付字段（不排序数组）`payment_only`→追加人类动作 `forced`；跳过 resign/undo/console。`DraftKnowledgeBook` 按座位隔离 live 视图，接入 `A1Room.onView` 并在 `decideAction` 传 `draftInfo`；`DecideActionOptions`/`DecisionContext` 增可选 `draftInfo`。真实库 2 局冒烟（GNsTnVh3/CENk32D4）42 样本 = exact 40 + forced 2，JSONL 135KB。
+- 验证：新测试 15/15，AI 全仓 **120/121**（既有 `candidates.test.ts` v1 golden snapshot 失败），typecheck 9 个既有错误、新文件 0 错；未动 `bgx_seasons/src/**`，未 build/deploy，线上入口不变 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css`。
+- 遗留：候选 v2 的 organize 阶段只发旧式 `organize`，人类 `organize-all` 落入 `forced`（2/42），下一步让 v2 支持 `organize-all`；BC 数据规模导出尚未跑（磁盘紧张，仅做 2 局冒烟）。
+- 文档/提交：`bgx-seasons-ai/docs/WORKLOG.md` + `docs/BC_EXPORT.md`，AI 仓库 `a270bf6` 已推 main；宿主 docs 本文件 §27、`seasons-migration.md` §0/§9/§12 §23、`docs/bgx-worklog.md`；`bgx_seasons` 本轮无改动。
+- 给下个四季班：T9.21 候选 v2 支持 `organize-all`、BC 导出规模验证；T9.2（#80 未复现）、T9.13（#102 待裁定）。
+- 给下个框架班：T8.x 队列不变——T8.13（#145）、T8.5（#77）、T8.7/T8.10（#104/#129）、T8.9（SSR 6ms 预算）、T8.2（#37）。

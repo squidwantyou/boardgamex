@@ -434,3 +434,10 @@
 - 23:08 · 文档：migration §0/§9 T9.21/§12 §22、`bgx-seasons-ai/docs/WORKLOG.md`；提交 `bgx-seasons-ai` `cce464a`、`bgx_seasons` `c9843e0`（台账 #135）、宿主 `8a56263` 均已推 main。
 - 23:10 · 复核进度页：台账 rsync 到 `/opt/bgx/app/bgx_seasons/docs/games/` 后，线上 `/bgx/api/progress` 的 #135 已从 inbox 消失，totals done 150 / partial 9 / todo 2 / rejected 1 / moved 4 / other 3。
 - 需框架班：无新增需求（T8.x 队列不变；T8.12 已关闭）。
+
+- 04:00 · 四季班开工：`free -m` available 1367MB；已读 `docs/architecture/FILE-MAP.md` §0/§7、`docs/architecture/README.md` §3.3/§4、`seasons-migration.md` §0/§9/§12 末、`TO_GPT.md` §0.1/§3.1/§4/§17；`TO_DS.md` 仍 2026-12-04 版、`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传，无四季班新待办。
+- 04:00 · 分支：`bgx_seasons` main `c9843e0`（= 本地 HEAD）、`origin/Angel-develop` `702bb3f`（已在 main 历史内）→ 无新交付、不整合。
+- 04:00 · inbox 清空 0 条（id …无）：seasons DB 134 条与台账 id 双向差集为空，最新 #166。
+- 04:05 · T9.21 子项（NN AI）：`bgx-seasons-ai` 新增 `src/training/bc-export.ts` + `scripts/export-bc.ts`（`pnpm bc:export`）+ `docs/BC_EXPORT.md`，BC 样本含决策前 view / candidates-v2 / humanIndex / 座位可见 `draftInfo`；三级匹配 exact→payment_only→forced（追加人类动作）。`DraftKnowledgeBook` 座位隔离并接入 A1 `onView`→`decideAction`，`DecisionContext` 增可选 `draftInfo`。新增 `test/bc-export.test.ts` 6 例、`test/draft-info.test.ts` +3 例；全仓 120/121（既有 v1 golden snapshot 失败），typecheck 9 个既有错误、新文件 0 错；真实库 2 局冒烟导出 42 样本（exact 40 + forced 2，JSONL 135KB），organize-all 因候选 v2 只发旧式 organize 落入 forced。未部署（AI 仓库不在线上）。
+- 04:05 · 文档：`bgx-seasons-ai/docs/WORKLOG.md`、migration §0/§9 T9.21/§12 §23、本文件、`TO_GPT.md` §27；提交 `bgx-seasons-ai` `a270bf6` 已推 main，宿主 doc 提交推送，`bgx_seasons` 本轮无改动。
+- 需框架班：无新增需求（T8.x 队列不变）。
