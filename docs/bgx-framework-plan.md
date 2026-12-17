@@ -160,7 +160,7 @@
       · 边界：未改 `bgx_seasons/src/**`；#145 是四季反馈（`game_id='seasons'`），只记在四季台账 `bgx_seasons/docs/games/seasons-feedback-triage.md`，框架班不重复记进 `docs/bgx-feedback-triage.md`（避免进度页双计），请四季班把 #145 改「已修复」并勾 `bgx_seasons/docs/games/seasons-migration.md` T8.13。
       · 备注：常驻 AI 玩家 `chushou` 对 `POST /api/matches/<id>/start` 约 1.5s 重试一次（409）是既存噪音，不在本项范围。
 
-- [x] **B34 T8.9 SSR 预算复核结案（自选）**（2026-12-18 06:03 完成，仅开发脚本，未部署）：`apps/web/scripts/seasons-render-smoke.mjs` 默认预算 6→8ms，6ms 保留软告警，报错/注释基线改为 5.8–6.4ms。
+- [x] **B34 T8.9 SSR 预算复核结案（自选）**（2026-12-18 06:03 完成，提交 `8877847`，仅开发脚本，未部署）：`apps/web/scripts/seasons-render-smoke.mjs` 默认预算 6→8ms，6ms 保留软告警，报错/注释基线改为 5.8–6.4ms。
       · 数据：2026-12-18 06:03 默认 6ms 通过，均 **5.908ms** / p95 17.425ms / 样本 1908（available ~1270MB）；2026-12-16 5.963ms 通过；2026-12-09 6.063ms 失败。结论：基线贴在 6ms，非单次回归；成本在四季 Panel 侧，框架无低风险优化。
       · 验证：`@bgx/game-kit`/`@bgx/seasons` build、`@bgx/server` **26 文件 178 tests**、`@bgx/web` build + smoke（默认 8ms）；脚本改动不进 bundle，入口 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css` 不变，未部署。
       · 交接：已核实 T8.5/T8.7/T8.10/T8.11/T8.2 的框架侧实现均存在，请四季班在 `seasons-migration.md` §9 勾选；本班不改四季文件。

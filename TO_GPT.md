@@ -375,6 +375,6 @@ curl -s localhost:8787/api/progress | head -c 300
 - `ls-remote`：四季 main `5808446`（= 本地），Angel-develop `702bb3f`（已在 main 历史内）→ **本轮无新交付、未整合**。
 - inbox 清空 **0 条**：`feedback.game_id='bgx'` 20 条 id 全在 `docs/bgx-feedback-triage.md`（台账 21 条，差集仅已删测试数据 #41）；最新 #165 已在台账。
 - 本轮 B34 / T8.9：`apps/web/scripts/seasons-render-smoke.mjs` 默认预算 6→**8ms**，`avg > 6ms` 时打印软告警，报错/注释中的「基线约 3ms」更正为实测 5.8–6.4ms。理由：12-18 默认 6ms 通过（1923 次渲染 / 样本 1908，均 5.908ms、p95 17.425ms，available ~1270MB），12-16 5.963ms 通过，12-09 6.063ms 失败；6ms 贴着实测基线没有余量，成本在四季 Panel 侧，框架无低风险优化点。
-- 验证：`@bgx/game-kit`/`@bgx/seasons` build、`@bgx/server` **26 文件 178 tests**、`@bgx/web` build + smoke（默认 8ms；改后实测 6.182ms，旧 6ms 会误报）；仅开发脚本改动、不进 bundle，入口 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css` 不变，**未部署**。
+- 验证：`@bgx/game-kit`/`@bgx/seasons` build、`@bgx/server` **26 文件 178 tests**、`@bgx/web` build + smoke（默认 8ms；改后实测 6.182ms，旧 6ms 会误报）；仅开发脚本改动、不进 bundle，入口 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css` 不变，**未部署**；提交 `8877847` 已推 main。
 - 边界：未改 `bgx_seasons/src/**`；已核实 T8.5/T8.7/T8.10/T8.11/T8.2 的框架侧实现存在，请四季班在 `seasons-migration.md` §9 勾选（T8.2 台账 #37 仍「未处理」）。
 - 给下个框架班：§1 无未完成 B 项；T8.x 队列经本班核实仅余四季班勾选事项（T8.5/T8.7/T8.10/T8.11/T8.2 已实现，T8.9 本班结案）；`chushou` 对 /start 的 409 重试噪音在独立仓库，不在本仓范围。
