@@ -1590,8 +1590,10 @@ input {
 }
 
 .pb-cell.pb-miss {
-  color: var(--muted);
-  background: rgb(var(--tint-rgb) / 0.05);
+  color: #dbe4f0;
+  background: rgba(148, 163, 184, 0.16);
+  font-size: clamp(11px, 1.8vw, 16px);
+  font-weight: 700;
 }
 
 .pb-cell.pb-body {

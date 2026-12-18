@@ -36,7 +36,7 @@ interface GridProps {
 }
 
 const GLYPH = {
-  miss: '·',
+  miss: '○',
   body: '✕',
   cockpit: '💥',
   head: '▲',
@@ -71,26 +71,32 @@ function Grid({
       {marks.map((mark, cell) => {
         const plane = planeAt.get(cell);
         const reveal = !plane ? revealAt.get(cell) : undefined;
+        const marked = mark !== 0;
         const classes = ['pb-cell'];
         if (mark === 1) classes.push('pb-miss');
         if (mark === 2) classes.push('pb-body');
         if (mark === 3) classes.push('pb-cockpit-hit');
-        if (plane) classes.push('pb-plane');
-        if (plane?.cockpit) classes.push('pb-plane-head');
-        if (plane?.down) classes.push('pb-down');
-        if (reveal) {
-          classes.push('pb-silhouette');
-          if (!reveal.cells.has(cell - 10)) classes.push('pb-edge-t');
-          if (cell % 10 !== 9 && !reveal.cells.has(cell + 1)) classes.push('pb-edge-r');
-          if (!reveal.cells.has(cell + 10)) classes.push('pb-edge-b');
-          if (cell % 10 !== 0 && !reveal.cells.has(cell - 1)) classes.push('pb-edge-l');
+        // 反馈 #141：弹着格在「我的海域」与「敌方海域」必须长得一样。
+        // 命中/炸空样式优先于飞机底图（己方已知舰队 / 终局公开轮廓），
+        // 所以有 mark 时不再叠加 pb-plane/pb-silhouette，避免两块棋盘颜色与字形不一致。
+        if (!marked) {
+          if (plane) classes.push('pb-plane');
+          if (plane?.cockpit) classes.push('pb-plane-head');
+          if (plane?.down) classes.push('pb-down');
+          if (reveal) {
+            classes.push('pb-silhouette');
+            if (!reveal.cells.has(cell - 10)) classes.push('pb-edge-t');
+            if (cell % 10 !== 9 && !reveal.cells.has(cell + 1)) classes.push('pb-edge-r');
+            if (!reveal.cells.has(cell + 10)) classes.push('pb-edge-b');
+            if (cell % 10 !== 0 && !reveal.cells.has(cell - 1)) classes.push('pb-edge-l');
+          }
         }
         if (previewSet.has(cell)) classes.push(previewInvalid ? 'pb-preview-bad' : 'pb-preview');
         const playable = canPlay ? canPlay(cell) : false;
         if (playable) classes.push('pb-target');
 
         let content = '';
-        if (mark === 3 && plane?.cockpit) content = GLYPH.cockpit;
+        if (mark === 3) content = GLYPH.cockpit;
         else if (mark === 2) content = GLYPH.body;
         else if (mark === 1) content = GLYPH.miss;
         else if (plane?.cockpit) content = GLYPH.head;
