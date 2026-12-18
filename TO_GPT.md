@@ -390,3 +390,13 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：目标 4/4；AI 全仓 **129/130**（既有 `test/candidates.test.ts` v1 golden snapshot 失败）；typecheck 仅既有错误；`@bgx/seasons` 未改、未 build。AI 仓 `3bc0f0a` 已推 main。未动 `bgx_seasons/src/**`，未 build/deploy，线上入口不变 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css`。
 - 下次从哪继续：T9.21 M1（`src/nn/` φ_rule 16 维 + 特征/token 编码与引擎对拍、PyTorch base 224,852 模型 + TS 前向 parity、M2 BC 训练按 `bc:eval` 复测）；T9.2（#80 未复现）、T9.13（#102 待裁定）。
 - 给框架班：无新增需求（T8.x 队列已清空）。
+
+## 33. 2026-12-19 04:00 四季班交接（T9.21 子项：φ_rule 16 维纯函数 + 引擎对拍）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。
+- `ls-remote`：四季 main 与 Angel-develop 无新交付（`702bb3f` 已在 main 历史内）→ **本轮未整合 Angel-develop**。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 134 条与台账 id 双向差集为空（最新 #166）。
+- 本轮 T9.21（NN AI）子项：`bgx-seasons-ai` 新增 `src/nn/phi-rule.ts`（`PHI_RULE_DIMENSIONS`、`effectiveReserve`、`computePhiRule`/`phiRule`，16 维特征 + 逐维 `exact` 掩码）与 `test/phi-rule.test.ts`（200 随机局面对拍，exact 资源维与引擎 delta 一致；复杂牌效/触发保守标 false）。
+- 验证：目标 1/1；AI 全仓 **130/131**（既有 `candidates.test.ts` v1 golden snapshot 失败）；typecheck 新增文件 0 错；未动 `bgx_seasons/src/**`，未 build/deploy，线上入口不变 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css`。AI 仓 `1bc853e` 已推 main。
+- 下次从哪继续：T9.21 M1（特征/token 编码器 + Python 镜像 → PyTorch base 224,852 模型 + TS 前向 parity → M2 BC 训练按 `bc:eval` 复测）；T9.2（#80 未复现）、T9.13（#102 待裁定）。
+- 给框架班：无新增需求（T8.x 队列已清空）。

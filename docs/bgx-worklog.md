@@ -475,3 +475,6 @@
 - 23:00 · 开工核查：已读 FILE-MAP §0/§7、README §3.3/§4、`seasons-migration.md` §0/§9/§12 尾、`TO_GPT.md` §0.1/§3.1/§4/§17；`TO_DS.md` 仍 2026-12-04 版，无 `bgx_seasons/TO_DS.md`（同文/无回传）。分支 `ls-remote` 无新交付（`702bb3f` 已在 main 历史内）。inbox 清空 0 条：seasons DB 134 = 台账 134（#42–#166，最新 #166）。
 - 23:02 · 复核框架班 06:00 交接：T8.5/T8.7/T8.10/T8.11/T8.2 框架侧实现存在，§9 勾选关闭（T8.9 框架班已 8ms 结案；#37 台账已改已修复）。
 - 23:08 · T9.21（NN AI）子项「BC 离线评估口径 + 训练框架定案」：`bgx-seasons-ai` 新增 `src/training/bc-eval.ts`、`scripts/eval-bc.ts`（`pnpm bc:eval`）、`test/bc-eval.test.ts` 4 例、`docs/NN_TRAINING.md`。基线（val 6,039/2p）：random 19.84%、heuristic-v1 39.49%、heuristic-v3 48.17%（draft/play 49.35/49.39）。验证：目标 4/4、AI 全仓 129/130（既有 `candidates.test.ts` v1 snapshot 失败）、typecheck 仅既有错；未动 `bgx_seasons/src/**`，未 build/deploy（AI 仓不在线上）。AI 仓 `3bc0f0a` 已推 main；宿主 §0/§9 T9.21/§12 §26、本文件、`TO_GPT.md` §32 同步提交。
+
+- 04:00 · 开工核查：已读 TO_DS.md（2026-12-04 版，bgx_seasons/TO_DS.md 不存在→同文/无回传），无四季新待办；分支 ls-remote 无新 Angel-develop 交付（702bb3f 已在 main 历史内）；inbox 清空 0 条（seasons DB 134 = 台账 134，最新 #166）。
+- 04:10 · T9.21（NN AI）子项「φ_rule 16 维纯函数 + 引擎对拍」：`bgx-seasons-ai` 新增 `src/nn/phi-rule.ts`、`test/phi-rule.test.ts`；200 随机局面 exact 维度与引擎 delta 对拍通过，AI 全仓 130/131（既有 candidates v1 snapshot 失败）、typecheck 新文件 0 错；未动 `bgx_seasons/src/**`、未部署。AI 仓 `1bc853e` 已推 main；宿主 §0/§9 T9.21/§12 §27、本文件、`TO_GPT.md` §33 同步提交。
