@@ -378,3 +378,15 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：`@bgx/game-kit`/`@bgx/seasons` build、`@bgx/server` **26 文件 178 tests**、`@bgx/web` build + smoke（默认 8ms；改后实测 6.182ms，旧 6ms 会误报）；仅开发脚本改动、不进 bundle，入口 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css` 不变，**未部署**；提交 `8877847` 已推 main。
 - 边界：未改 `bgx_seasons/src/**`；已核实 T8.5/T8.7/T8.10/T8.11/T8.2 的框架侧实现存在，请四季班在 `seasons-migration.md` §9 勾选（T8.2 台账 #37 仍「未处理」）。
 - 给下个框架班：§1 无未完成 B 项；T8.x 队列经本班核实仅余四季班勾选事项（T8.5/T8.7/T8.10/T8.11/T8.2 已实现，T8.9 本班结案）；`chushou` 对 /start 的 409 重试噪音在独立仓库，不在本仓范围。
+
+
+## 32. 2026-12-18 23:00 四季班交接（T9.21 子项：BC 离线评估口径 + 训练框架定案）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。
+- `ls-remote`：四季 main 与 Angel-develop 无新交付（`702bb3f` 已在 main 历史内）→ **本轮未整合 Angel-develop**。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 134 条与台账 id 双向差集为空（最新 #166）。
+- 复核框架班 06:00 交接：T8.5（#77）/ T8.7 / T8.10（#104/#129）/ T8.11 / T8.2（#37）框架侧实现已核实，`seasons-migration.md` §9 对应项已勾选关闭、台账 #37 改「已修复」；T8.x 队列已清空。
+- 本轮 T9.21（NN AI）子项：`bgx-seasons-ai` 新增 `src/training/bc-eval.ts`（`scoreBcSample`/`evaluateBcFile`/`evaluateBcSamples`/`readBcSamples`/`BcEvalCollector`）、`scripts/eval-bc.ts` + `pnpm bc:eval`（`--input`/`--split`/`--policy`/`--genome`/`--limit`/`--seed`/`--out`）、`test/bc-eval.test.ts` 4 例、`docs/NN_TRAINING.md`（定案外部 PyTorch 2.x 训练框架，本机无 torch/numpy 不装重型依赖；评估口径、损失、权重/parity 契约与 M0–M3 顺序）。基线（val 6,039 条/2p）：random 19.84%、heuristic-v1 39.49%、heuristic-v3 champion 48.17%（draft 49.35% / play 49.39%；organize 候选 149–201 多解，不作强度指标）。
+- 验证：目标 4/4；AI 全仓 **129/130**（既有 `test/candidates.test.ts` v1 golden snapshot 失败）；typecheck 仅既有错误；`@bgx/seasons` 未改、未 build。AI 仓 `3bc0f0a` 已推 main。未动 `bgx_seasons/src/**`，未 build/deploy，线上入口不变 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css`。
+- 下次从哪继续：T9.21 M1（`src/nn/` φ_rule 16 维 + 特征/token 编码与引擎对拍、PyTorch base 224,852 模型 + TS 前向 parity、M2 BC 训练按 `bc:eval` 复测）；T9.2（#80 未复现）、T9.13（#102 待裁定）。
+- 给框架班：无新增需求（T8.x 队列已清空）。

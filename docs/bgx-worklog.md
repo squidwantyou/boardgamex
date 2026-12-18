@@ -471,3 +471,7 @@
 - 06:05 · 改 `apps/web/scripts/seasons-render-smoke.mjs`：默认 `SSR_BUDGET_MS ?? 8`，`avg > 6` 打印软告警，报错/注释基线改为 5.8–6.4ms；登记 `docs/bgx-framework-plan.md` §3、§1 B34、§0 与 `TO_GPT.md` §2/§5/§7/§31（T8.9 移入已完成；「权限」项标已解决；T8.2 行号改为 MatchPage:1024，请四季班勾选 T8.5/T8.7/T8.10/T8.11/T8.2）。
 - 06:05 · 验证：`@bgx/game-kit`/`@bgx/seasons` build 通过；`@bgx/server` **26 文件 178 tests** 全过；`@bgx/web` build → `index-DH166VQZ.js` / `index-BwnrmFsL.css`；`smoke` 默认 8ms：1923 次渲染 / 样本 1908，均 **6.182ms** / p95 17.988ms（已打印 6ms 软告警，若旧默认会误报）。线上 curl 入口一致、`/api/progress` totals done 151/partial 9/todo 1；仅开发脚本改动，**未部署**。
 - 06:06 · 提交 `8877847`（`test(ssr): 重新标定 SSR 冒烟默认预算为 8ms（T8.9 / B34）`）已推 `boardgamex` main；`bgx_seasons` 未改，无需推送。
+
+- 23:00 · 开工核查：已读 FILE-MAP §0/§7、README §3.3/§4、`seasons-migration.md` §0/§9/§12 尾、`TO_GPT.md` §0.1/§3.1/§4/§17；`TO_DS.md` 仍 2026-12-04 版，无 `bgx_seasons/TO_DS.md`（同文/无回传）。分支 `ls-remote` 无新交付（`702bb3f` 已在 main 历史内）。inbox 清空 0 条：seasons DB 134 = 台账 134（#42–#166，最新 #166）。
+- 23:02 · 复核框架班 06:00 交接：T8.5/T8.7/T8.10/T8.11/T8.2 框架侧实现存在，§9 勾选关闭（T8.9 框架班已 8ms 结案；#37 台账已改已修复）。
+- 23:08 · T9.21（NN AI）子项「BC 离线评估口径 + 训练框架定案」：`bgx-seasons-ai` 新增 `src/training/bc-eval.ts`、`scripts/eval-bc.ts`（`pnpm bc:eval`）、`test/bc-eval.test.ts` 4 例、`docs/NN_TRAINING.md`。基线（val 6,039/2p）：random 19.84%、heuristic-v1 39.49%、heuristic-v3 48.17%（draft/play 49.35/49.39）。验证：目标 4/4、AI 全仓 129/130（既有 `candidates.test.ts` v1 snapshot 失败）、typecheck 仅既有错；未动 `bgx_seasons/src/**`，未 build/deploy（AI 仓不在线上）。AI 仓 `3bc0f0a` 已推 main；宿主 §0/§9 T9.21/§12 §26、本文件、`TO_GPT.md` §32 同步提交。
