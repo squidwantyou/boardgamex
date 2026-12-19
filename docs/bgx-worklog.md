@@ -497,3 +497,7 @@
 - 2026-12-19 18:40 · 实现口径：六圆晶与十全老人中的“6 水晶”按 **6 水晶骰面** 判定，不是水晶总和≥6；十全盛宴按 5 颗骰当季三元素图标**总数恰为 10** 判定。同步修改 protocol 的类别/上区/乘数、服务端计分、AI 期望枚举、界面标签与规则提示、战绩图、旧四季测试和 e2e。
 - 2026-12-19 18:40 · 验证：`@bgx/server` **26 文件 193 tests** 全过；`e2e-yatzy` 23、`e2e-yatzy-variants` 6、`e2e-yatzy-ai` 12、`e2e-yatzy-seasons` 6 项全过；浏览器 QA（桌面 1440 / 手机 390）5 主骰+30 六面缩略图、上区 8 行/下区 6 行、无横向溢出、0 JS 错误；终局战绩图下载成功并无压字/重叠，`/tmp/season-v2-result.png` 已检查；移动端截图 `/tmp/season-v2-active-mobile.png`。
 - 2026-12-19 18:39 · 部署：`bash scripts/deploy-local.sh` 于 **2026-12-19 18:39:37** 完成，healthz `{"ok":true}`；线上入口 `index-DrBni2W9.js` / CSS `index-CFnRQxjC.css`，`/bgx/api/games` 已返回新四季规则（14 格、上区 8 格、下区 6 组合）；生产临时四季房验证 30 缩略图、5 主骰、brokenImages 0、0 页面错误，随后已 abort。未改 `bgx_seasons`；worklog 随后提交并推送。
+
+- 2026-12-19 18:58 · 骰戏四季骰新增“十五之理”（m01707，提交 `3d38238`）：五颗骰子的水晶点数合计恰好为 15 时，按五颗骰子上元素图标总数每个 6 分（`elements × 6`）；否则 0 分。下区由 6 格增至 7 格，四季骰总计 15 格。同步协议类别/规则、计分引擎、AI 期望、界面标签、战绩图、引擎/AI 测试、e2e 与 `docs/games/yatzy.md`。按主人指示不兼容旧对局，未加规则版本号。
+- 2026-12-19 18:58 · 验证：`@bgx/server` **26 文件 193 tests** 全过；`e2e-yatzy-seasons` 6 项全过（15 格终局）；本地浏览器 QA 上区 8 格/下区 7 格，标签含“十五之理”，5 主骰 + 30 六面缩略图，无横向溢出、无 JS 错误；终局战绩图下载成功，`/tmp/season-v3-result.png` 无压字/重叠。
+- 2026-12-19 18:57 · 部署：`bash scripts/deploy-local.sh` 于 **2026-12-19 18:57:25** 完成，healthz `{"ok":true}`；线上入口 `index-DlFoQ0Xf.js` / CSS `index-CFnRQxjC.css`；`/bgx/api/games` 已返回四季骰 15 格与“十五之理”规则；生产临时四季房验证上区 8 行/下区 7 行、30 缩略图、brokenImages 0、0 页面错误，随后 abort。未改 `bgx_seasons`；worklog 随后提交并推送。
