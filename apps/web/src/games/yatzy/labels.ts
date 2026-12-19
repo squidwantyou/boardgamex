@@ -27,16 +27,17 @@ export const YATZY_LABELS: Record<YatzyCategory, string> = {
   elementEarth: '土元素',
   elementFire: '火元素',
   elementAir: '风元素',
-  stars: '星标',
+  stars: '唤能',
   crystals: '水晶',
   steps: '步数',
   cards: '抽牌',
-  transmute: '转化',
-  triad: '三相调和',
-  starCrystal: '星晶共鸣',
-  starCrystalCard: '星·晶·牌',
+  transmute: '晶化',
+  triad: '三素均衡',
+  starCrystal: '十全盛宴',
+  starCrystalCard: '六圆晶',
   allPips: '五步同值',
-  elementTide: '元素之潮',
+  elementTide: '生命药剂',
+  tenElders: '十全老人',
 };
 
 /** 北美规则里五同格叫 Yahtzee。 */

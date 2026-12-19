@@ -35,22 +35,22 @@ export interface YatzySeasonDie {
 
 export interface YatzySeasonInfo {
   label: string;
-  /** 该季的主元素 */
+  /** 该季最富足的元素（图标分数 ×1） */
   element: YatzyElement;
   letter: string;
-  /** 两个丰富元素（图标分数 ×2） */
-  richElements: readonly YatzyElement[];
-  /** 欠缺元素（图标分数 ×3） */
+  /** 该季次富足的元素（图标分数 ×2） */
+  secondaryElement: YatzyElement;
+  /** 该季最稀有的元素（图标分数 ×3） */
   scarceElement: YatzyElement;
   /** 该季完全不出现的元素 */
   missingElement: YatzyElement;
 }
 
 export const YATZY_SEASON_INFO: Record<YatzySeason, YatzySeasonInfo> = {
-  winter: { label: '冬季', element: 'water', letter: 'w', richElements: ['water', 'air'], scarceElement: 'fire', missingElement: 'earth' },
-  spring: { label: '春季', element: 'earth', letter: 's', richElements: ['earth', 'water'], scarceElement: 'air', missingElement: 'fire' },
-  summer: { label: '夏季', element: 'fire', letter: 'u', richElements: ['fire', 'earth'], scarceElement: 'water', missingElement: 'air' },
-  autumn: { label: '秋季', element: 'air', letter: 'f', richElements: ['air', 'fire'], scarceElement: 'earth', missingElement: 'water' },
+  winter: { label: '冬季', element: 'water', letter: 'w', secondaryElement: 'air', scarceElement: 'fire', missingElement: 'earth' },
+  spring: { label: '春季', element: 'earth', letter: 's', secondaryElement: 'water', scarceElement: 'air', missingElement: 'fire' },
+  summer: { label: '夏季', element: 'fire', letter: 'u', secondaryElement: 'earth', scarceElement: 'water', missingElement: 'air' },
+  autumn: { label: '秋季', element: 'air', letter: 'f', secondaryElement: 'fire', scarceElement: 'earth', missingElement: 'water' },
 };
 
 export const YATZY_SEASON_DICE: Record<YatzyElement, readonly YatzySeasonDie[]> = {

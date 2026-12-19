@@ -45,28 +45,28 @@ function seasonFaceFor(
 
 function seasonFaceLabel(face: YatzySeasonDieFace): string {
   const parts: string[] = [];
-  if (face.rewards.summon) parts.push('星标');
+  if (face.rewards.summon) parts.push('唤能');
   for (const element of ['water', 'earth', 'fire', 'air'] as const) {
     const count = face.rewards[element];
     if (count) parts.push(`${ELEMENT_LABELS[element]}×${count}`);
   }
   if (face.rewards.crystals) parts.push(`水晶×${face.rewards.crystals}`);
   if (face.rewards.card) parts.push('抽牌');
-  if (face.rewards.transmute) parts.push('转化');
+  if (face.rewards.transmute) parts.push('晶化');
   parts.push(`步数${face.pip}`);
   return parts.join('、');
 }
 
 function seasonFaceShort(face: YatzySeasonDieFace): string {
   const parts: string[] = [];
-  if (face.rewards.summon) parts.push('星');
+  if (face.rewards.summon) parts.push('唤');
   for (const element of ['water', 'earth', 'fire', 'air'] as const) {
     const count = face.rewards[element];
     if (count) parts.push(`${ELEMENT_LABELS[element]}${count}`);
   }
   if (face.rewards.crystals) parts.push(`晶${face.rewards.crystals}`);
   if (face.rewards.card) parts.push('牌');
-  if (face.rewards.transmute) parts.push('转');
+  if (face.rewards.transmute) parts.push('化');
   parts.push(`步${face.pip}`);
   return parts.join(' ');
 }
@@ -552,9 +552,9 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
             <div className="yz-season">
               <strong>{seasonInfo.label}</strong>
               <span>
-                {seasonInfo.richElements
-                  .map((element) => `${ELEMENT_LABELS[element]}×2`)
-                  .join('、')} · 欠缺 {ELEMENT_LABELS[seasonInfo.scarceElement]}×3 ·{' '}
+                最富足 {ELEMENT_LABELS[seasonInfo.element]}×1 · 次富足{' '}
+                {ELEMENT_LABELS[seasonInfo.secondaryElement]}×2 · 最稀有{' '}
+                {ELEMENT_LABELS[seasonInfo.scarceElement]}×3 ·{' '}
                 {ELEMENT_LABELS[seasonInfo.missingElement]} 不出现
               </span>
             </div>

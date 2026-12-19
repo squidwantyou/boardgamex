@@ -97,7 +97,7 @@ describe('yatzy AI: 北美规则与 EX 骰', () => {
 
 
 describe('yatzy AI: 四季骰', () => {
-  it('季节 AI 用 13 格完成整局，并保持固定季节', () => {
+  it('季节 AI 用 14 格完成整局，并保持固定季节', () => {
     const rng = createRng('ai-seasons');
     let state = yatzy.setup(1, { opponents: '0', variant: 'seasons' }, rng);
     const season = state.season;
@@ -113,8 +113,8 @@ describe('yatzy AI: 四季骰', () => {
       actions += 1;
     }
     expect(state.finished).toBe(true);
-    expect(Object.keys(state.players[0].scores)).toHaveLength(13);
-    expect(totalOf(state.players[0].scores, 'seasons', 0, state.season)).toBeGreaterThan(100);
+    expect(Object.keys(state.players[0].scores)).toHaveLength(14);
+    expect(totalOf(state.players[0].scores, 'seasons', 0, state.season)).toBeGreaterThan(80);
     expect(actions).toBeLessThan(800);
   });
 });

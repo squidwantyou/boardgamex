@@ -238,6 +238,10 @@ export interface SeasonFaceStats {
   transmute: number;
   card: number;
   crystals: number;
+  /** 6 水晶骰面的数量（“六圆晶”/“十全老人”判断用）。 */
+  crystalSix: number;
+  /** 属于 6 水晶、抽牌或晶化能力的骰面数量（“六圆晶”要求五颗全是这些面）。 */
+  specialFaces: number;
   pips: number[];
 }
 
@@ -251,6 +255,8 @@ export function seasonFaceStats(season: YatzySeason, dice: readonly number[]): S
     transmute: 0,
     card: 0,
     crystals: 0,
+    crystalSix: 0,
+    specialFaces: 0,
     pips: [],
   };
   const diceDefs = yatzySeasonDice(season);
@@ -261,6 +267,8 @@ export function seasonFaceStats(season: YatzySeason, dice: readonly number[]): S
     if (rewards.summon) stats.summon += 1;
     if (rewards.transmute) stats.transmute += 1;
     if (rewards.card) stats.card += 1;
+    if (rewards.crystals === 6) stats.crystalSix += 1;
+    if (rewards.crystals === 6 || rewards.card || rewards.transmute) stats.specialFaces += 1;
     stats.crystals += rewards.crystals ?? 0;
     stats.water += rewards.water ?? 0;
     stats.earth += rewards.earth ?? 0;
@@ -299,12 +307,23 @@ export function scoreSeasonCategoryFromStats(
       return stats.card * 15;
     case 'transmute':
       return stats.transmute * 5;
-    case 'triad':
-      return yatzyElements.every((element) => stats[element] >= 1) ? 20 : 0;
+    case 'triad': {
+      const info = YATZY_SEASON_INFO[season];
+      const active = [info.element, info.secondaryElement, info.scarceElement];
+      const counts = active.map((element) => stats[element]);
+      return counts[0] > 0 && counts.every((count) => count === counts[0]) ? 35 : 0;
+    }
     case 'starCrystal':
-      return stats.summon >= 2 && stats.crystals >= 6 ? 30 : 0;
+      return yatzyElements.reduce((total, element) => total + stats[element], 0) === 10
+        ? 20
+        : 0;
     case 'starCrystalCard':
-      return stats.summon >= 1 && stats.crystals >= 1 && stats.card >= 1 ? 40 : 0;
+      return stats.specialFaces === DICE_COUNT &&
+        stats.crystalSix > 0 &&
+        stats.card > 0 &&
+        stats.transmute > 0
+        ? 40
+        : 0;
     case 'allPips':
       return stats.pips.length === DICE_COUNT &&
         stats.pips.every((pip) => pip === stats.pips[0])
@@ -312,8 +331,21 @@ export function scoreSeasonCategoryFromStats(
         : 0;
     case 'elementTide': {
       const info = YATZY_SEASON_INFO[season];
-      const active = [...info.richElements, info.scarceElement];
-      return Math.max(...active.map((element) => stats[element])) * 3;
+      const active = [info.element, info.secondaryElement, info.scarceElement];
+      return Math.max(...active.map((element) => stats[element])) * 4;
+    }
+    case 'tenElders': {
+      const info = YATZY_SEASON_INFO[season];
+      const active = [info.element, info.secondaryElement, info.scarceElement];
+      const pips = new Set(stats.pips);
+      return [1, 2, 3].every((pip) => pips.has(pip)) &&
+        active.every((element) => stats[element] >= 1) &&
+        stats.crystalSix > 0 &&
+        stats.card > 0 &&
+        stats.transmute > 0 &&
+        stats.summon > 0
+        ? 50
+        : 0;
     }
     default:
       return 0;
@@ -555,7 +587,7 @@ function playerView(
   const waiting = !finished && !globalFinished && filled >= round;
   const active = !finished && !waiting && !globalFinished;
   const yahtzeeBonus = player.yahtzeeBonus ?? 0;
-  // 经典规则保持旧版 15 格视图（北美多出的 pair 格为 null），四季只返回当季 13 格。
+  // 经典规则保持旧版 15 格视图（北美多出的 pair 格为 null），四季只返回当季 14 格。
   const viewCategories = variant === 'seasons' ? categories : YATZY_CATEGORIES;
 
   const scores = Object.fromEntries(
