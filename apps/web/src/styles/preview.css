@@ -1329,3 +1329,139 @@ body.pv-body {
   border-color: var(--pv-accent);
   background: transparent;
 }
+
+/* ---------- 公开 Elo 排行榜 ---------- */
+.pv-leaders {
+  padding: 38px 0 10px;
+}
+.pv-leaders-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 18px;
+}
+.pv-leaders-head h2 {
+  margin: 10px 0 0;
+  font-family: var(--pv-serif);
+  font-weight: 400;
+  font-size: 27px;
+  letter-spacing: 0.02em;
+}
+.pv-leaders-note {
+  max-width: 340px;
+  margin: 0;
+  text-align: right;
+  font-size: 11px;
+  line-height: 1.75;
+  letter-spacing: 0.01em;
+  color: var(--pv-muted);
+}
+.pv-leader-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1px;
+  border: 1px solid var(--pv-panel-2);
+  background: rgba(201, 191, 172, 0.45);
+}
+.pv-leader-card {
+  min-width: 0;
+  padding: 20px 20px 16px;
+  background: var(--pv-panel);
+}
+.pv-leader-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--pv-line);
+}
+.pv-leader-head h3 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--pv-serif);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.pv-leader-total {
+  flex: none;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: var(--pv-muted);
+  white-space: nowrap;
+}
+.pv-leader-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pv-leader-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px dashed rgba(201, 191, 172, 0.45);
+}
+.pv-leader-row:last-child {
+  border-bottom: 0;
+}
+.pv-leader-rank {
+  font-family: var(--pv-serif);
+  font-size: 13px;
+  font-style: italic;
+  color: var(--pv-accent-soft);
+  font-variant-numeric: tabular-nums;
+}
+.pv-leader-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  transition: color 0.24s ease;
+}
+.pv-leader-name:hover {
+  color: var(--pv-accent);
+}
+.pv-leader-score {
+  min-width: 34px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pv-leader-empty {
+  margin: 0;
+  padding: 26px 0 22px;
+  text-align: center;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: var(--pv-muted);
+}
+
+@media (max-width: 680px) {
+  .pv-leaders {
+    padding-top: 28px;
+  }
+  .pv-leaders-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .pv-leaders-note {
+    text-align: left;
+  }
+  .pv-leader-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pv-leader-card {
+    padding: 18px 16px 14px;
+  }
+}

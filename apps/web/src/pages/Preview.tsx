@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { GameOptionDefinition } from '@bgx/protocol';
 import { FeedbackDialog } from '../components/FeedbackDialog';
+import { Leaderboards } from '../components/Leaderboards';
 import { Toast } from '../components/Toast';
 import { hueOf, timeAgo } from '../lib/format';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -80,6 +81,7 @@ export function Preview() {
   const {
     me,
     sorted,
+    leaderboards,
     mine,
     loaded,
     pollError,
@@ -315,6 +317,8 @@ export function Preview() {
               )}
             </div>
           </details>
+
+          <Leaderboards boards={leaderboards} />
 
           {mine.length > 0 && (
             <section className="pv-mine" aria-labelledby="pv-mine-title">

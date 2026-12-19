@@ -29,6 +29,7 @@ import {
 import { hashPassword, verifyPassword } from './password.js';
 import { config } from './config.js';
 import { getPlayerProfile } from './profiles.js';
+import { listLeaderboards } from './leaderboards.js';
 import {
   acceptFriendRequest,
   declineFriendRequest,
@@ -230,6 +231,13 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/api/games', async () => ({ games: listGames() }));
+
+  // 大厅公开榜单：只返回 Elo 汇总，默认每个游戏前 5 名。
+  app.get('/api/leaderboards', async (request) => {
+    const { limit } = request.query as { limit?: string };
+    const parsed = typeof limit === 'string' && limit.trim() !== '' ? Number(limit) : undefined;
+    return { boards: listLeaderboards(parsed) };
+  });
 
   // 公开开发进度页的数据源：实时解析两份 bug 台账 + feedback 表里的「新收到」。
   // 这里声明 60 秒缓存，但线上 Apache 的 /bgx/api 统一改写成 no-store，所以实际是每次刷新都取最新。

@@ -8,6 +8,7 @@ import type {
   PlayerProfile,
   FriendLists,
   FriendRelation,
+  EloLeaderboard,
 } from '@bgx/protocol';
 
 export class ApiError extends Error {
@@ -84,6 +85,7 @@ export const api = {
   games: () => request<{ games: GameMeta[] }>('/games'),
   profile: (userId: string) =>
     request<PlayerProfile>(`/users/${encodeURIComponent(userId)}`),
+  leaderboards: () => request<{ boards: EloLeaderboard[] }>('/leaderboards'),
   friends: () => request<FriendLists>('/friends'),
   requestFriend: (userId: string) =>
     request<{ relation: FriendRelation }>('/friends/request', {

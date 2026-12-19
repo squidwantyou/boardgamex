@@ -319,6 +319,28 @@ export interface GameRating {
   updatedAt: number;
 }
 
+/** 排行榜上的玩家条目：只有公开昵称与 Elo 汇总，不含账号或对局明细。 */
+export interface EloLeaderboardEntry {
+  userId: string;
+  name: string;
+  rating: number;
+  games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+}
+
+/**
+ * 单个游戏的 Elo 排行榜。
+ * total 是参与统计的玩家数；entries 为按 rating/games 排序的前若干名。
+ */
+export interface EloLeaderboard {
+  gameId: GameId;
+  gameName: string;
+  total: number;
+  entries: EloLeaderboardEntry[];
+}
+
 export interface PlayerProfile {
   user: PublicUser & { createdAt: number };
   stats: {
