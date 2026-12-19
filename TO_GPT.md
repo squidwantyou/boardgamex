@@ -422,3 +422,15 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：目标 1/1；AI 全仓 **131/132**（既有 `candidates.test.ts` v1 golden snapshot 失败）；typecheck 新增文件 0 错；未动 `bgx_seasons/src/**`，未 build/deploy，线上入口不变 `index-DlFoQ0Xf.js` / CSS `index-CFnRQxjC.css`。AI 仓 `5305b48` 已推 main。
 - 下次从哪继续：T9.21 M1 模型——`tools/nn/model.py`（PyTorch base 224,852 参数，实体注意力）+ `src/nn/model.ts` 前向 parity（随机输入 100 组 `<1e-5`）→ M2 BC 训练并按 `pnpm bc:eval` 口径复测；T9.2（#80 未复现）、T9.13（#102 待裁定）。
 - 给下个框架班：T8.x 队列不变；本班无新增框架需求。
+
+
+## 36. 2026-12-20 04:00 四季班交接（T9.21 子项：M1 模型 TS 前向 + Python 参考对拍 + PyTorch 训练侧）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。
+- `ls-remote`：四季 main `7d7a2e9`（= 本地 HEAD）、Angel-develop `702bb3f`（已在 main 历史内）→ **本轮无新交付、未整合 Angel-develop**。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 134 条与台账 134 id 双向差集为空（最新 #166）。
+- 本轮 T9.21（NN AI）子项：`bgx-seasons-ai` 新增 `src/nn/model.ts`（`nnModelParamSpec`/`nnModelParameterCount`/`createNnModel`/`parseNnModelFile`/`buildNnModelFile`/`createRandomNnModelWeights`/`nnModelContextFromState`；2 层 Pre-LN 4 头 d=64 transformer、FiLM、query 池化、rank32 双线性+MLP 打分头、value/aux 头）、`scripts/nn_model_ref.py`（numpy-free 参考前向）、`tools/nn/model.py`（PyTorch `NnModel`/`collate`/权重导入导出，本机无 torch 未执行）、`test/nn-model.test.ts` 5 例（参数表+手算计数、hash/形状校验、真实样本形状、6 真实 A2 + 100 随机输入 TS↔Python `<1e-5`）。**实际参数 229,932**（架构稿 224,852 偏差来源见 `bgx-seasons-ai/docs/NN_TRAINING.md` §1）。
+- 验证：目标 5/5；AI 全仓 **136/137**（既有 `candidates.test.ts` v1 snapshot 失败）；typecheck 仅既有错（audit-coverage / parity / a1.test / candidates-v2.test，新文件 0 错）；未动 `bgx_seasons/src/**`，未 build/deploy，线上入口不变 `index-DlFoQ0Xf.js` / CSS `index-CFnRQxjC.css`。AI 仓 `e77b20c` 已推 main。
+- 性能遗留：TS 前向实测 ≈13.05ms/决策、完整 decision（5 候选）≈12.7ms，未达 `<2ms` 目标，下轮先做 M1 性能优化。
+- 下次从哪继续：T9.21 M1 性能优化 + M2 BC 训练（shard 导出→`tools/nn/train_bc.py`→`bc:eval` 复测）；T9.2（#80 未复现）、T9.13（#102 待裁定）。
+- 给下个框架班：T8.x 队列不变；本班无新增框架需求。
