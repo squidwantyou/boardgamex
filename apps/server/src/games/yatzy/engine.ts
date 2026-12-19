@@ -1,17 +1,25 @@
 import type { GameEvent, RandomSource } from '@bgx/protocol';
 import {
-  YATZY_CATEGORIES,
+  YATZY_ELEMENT_CATEGORIES,
   YATZY_UPPER,
-  YATZY_VARIANT_CATEGORIES,
   YATZY_VARIANT_LABELS,
-  YATZY_VARIANT_LOWER,
+  YATZY_CATEGORIES,
   YATZY_VARIANT_UPPER_BONUS,
-  YATZY_UPPER_BONUS_TARGET,
+  YATZY_SEASON_INFO,
+  yatzyCategoriesFor,
+  yatzyElements,
+  yatzyElementMultiplier,
+  yatzyLowerFor,
+  yatzySeasonDice,
+  yatzySeasons,
+  yatzyUpperBonusTarget,
+  yatzyUpperFor,
   type YatzyAction,
   type YatzyCategory,
   type YatzyGameView,
   type YatzyOptions,
   type YatzyPlayerView,
+  type YatzySeason,
   type YatzyVariant,
 } from '@bgx/protocol/games/yatzy';
 import type { GameEngine, ReduceResult } from '../types.js';
@@ -40,6 +48,8 @@ export interface YatzyState {
   variant?: YatzyVariant;
   /** 是否启用 EX 骰；旧对局缺省关闭 */
   exDie?: boolean;
+  /** 四季骰本局随机到的季节；经典规则为 null */
+  season?: YatzySeason | null;
 }
 
 /**
@@ -71,18 +81,28 @@ const UPPER_BY_FACE: readonly YatzyCategory[] = [
 ];
 
 function variantOf(state: { variant?: YatzyVariant }): YatzyVariant {
-  return state.variant === 'american' ? 'american' : 'scandinavian';
+  return state.variant === 'american' || state.variant === 'seasons'
+    ? state.variant
+    : 'scandinavian';
+}
+
+function seasonOf(state: { variant?: YatzyVariant; season?: YatzySeason | null }): YatzySeason | null {
+  return variantOf(state) === 'seasons' ? (state.season ?? 'winter') : null;
 }
 
 function normalize(state: StoredYatzyState): YatzyState {
   if ('players' in state && Array.isArray(state.players)) {
     const typed = state as YatzyState;
+    const variant = variantOf(typed);
+    const season = seasonOf(typed);
     const exDie =
-      typed.exDie ??
-      typed.players.some((player) => typeof player.supplyDie === 'number');
+      variant !== 'seasons' &&
+      (typed.exDie ??
+        typed.players.some((player) => typeof player.supplyDie === 'number'));
     return {
       ...typed,
-      variant: variantOf(typed),
+      variant,
+      season,
       exDie,
       players: typed.players.map((player) => ({
         ...player,
@@ -97,6 +117,7 @@ function normalize(state: StoredYatzyState): YatzyState {
     finished: legacy.finished,
     variant: 'scandinavian',
     exDie: false,
+    season: null,
     players: [
       {
         dice: legacy.dice,
@@ -203,7 +224,109 @@ function scoreAmericanCategory(
       return sum(dice);
     case 'yatzy':
       return fiveOfAKindFace(dice) !== null ? 50 : 0;
+    default:
+      return 0;
   }
+}
+
+export interface SeasonFaceStats {
+  water: number;
+  earth: number;
+  fire: number;
+  air: number;
+  summon: number;
+  transmute: number;
+  card: number;
+  crystals: number;
+  pips: number[];
+}
+
+export function seasonFaceStats(season: YatzySeason, dice: readonly number[]): SeasonFaceStats {
+  const stats: SeasonFaceStats = {
+    water: 0,
+    earth: 0,
+    fire: 0,
+    air: 0,
+    summon: 0,
+    transmute: 0,
+    card: 0,
+    crystals: 0,
+    pips: [],
+  };
+  const diceDefs = yatzySeasonDice(season);
+  for (let index = 0; index < DICE_COUNT; index += 1) {
+    const face = diceDefs[index]?.faces[(dice[index] ?? 1) - 1];
+    if (!face) continue;
+    const rewards = face.rewards;
+    if (rewards.summon) stats.summon += 1;
+    if (rewards.transmute) stats.transmute += 1;
+    if (rewards.card) stats.card += 1;
+    stats.crystals += rewards.crystals ?? 0;
+    stats.water += rewards.water ?? 0;
+    stats.earth += rewards.earth ?? 0;
+    stats.fire += rewards.fire ?? 0;
+    stats.air += rewards.air ?? 0;
+    stats.pips.push(face.pip);
+  }
+  return stats;
+}
+
+function seasonElementCount(stats: SeasonFaceStats, category: YatzyCategory): number {
+  for (const element of yatzyElements) {
+    if (YATZY_ELEMENT_CATEGORIES[element] === category) return stats[element];
+  }
+  return 0;
+}
+
+/** 从已经汇总的骰面奖励计算一个四季骰格子的分数。 */
+export function scoreSeasonCategoryFromStats(
+  category: YatzyCategory,
+  stats: SeasonFaceStats,
+  season: YatzySeason,
+): number {
+  if (Object.values(YATZY_ELEMENT_CATEGORIES).includes(category)) {
+    return seasonElementCount(stats, category) * yatzyElementMultiplier(season, category);
+  }
+  const pipsTotal = stats.pips.reduce((total, pip) => total + pip, 0);
+  switch (category) {
+    case 'stars':
+      return stats.summon * 4;
+    case 'crystals':
+      return stats.crystals * 2;
+    case 'steps':
+      return pipsTotal * 2;
+    case 'cards':
+      return stats.card * 15;
+    case 'transmute':
+      return stats.transmute * 5;
+    case 'triad':
+      return yatzyElements.every((element) => stats[element] >= 1) ? 20 : 0;
+    case 'starCrystal':
+      return stats.summon >= 2 && stats.crystals >= 6 ? 30 : 0;
+    case 'starCrystalCard':
+      return stats.summon >= 1 && stats.crystals >= 1 && stats.card >= 1 ? 40 : 0;
+    case 'allPips':
+      return stats.pips.length === DICE_COUNT &&
+        stats.pips.every((pip) => pip === stats.pips[0])
+        ? 40
+        : 0;
+    case 'elementTide': {
+      const info = YATZY_SEASON_INFO[season];
+      const active = [...info.richElements, info.scarceElement];
+      return Math.max(...active.map((element) => stats[element])) * 3;
+    }
+    default:
+      return 0;
+  }
+}
+
+/** 四季骰计分：骰子点数数组是五个位置的骰面编号（1–6），不是点数。 */
+export function scoreSeasonCategory(
+  category: YatzyCategory,
+  dice: readonly number[],
+  season: YatzySeason,
+): number {
+  return scoreSeasonCategoryFromStats(category, seasonFaceStats(season, dice), season);
 }
 
 /** 单个格子的得分（不含额外五同奖励）；未满足条件返回 0（规则允许填 0）。 */
@@ -212,7 +335,9 @@ export function scoreCategory(
   dice: readonly number[],
   variant: YatzyVariant = 'scandinavian',
   scores: Partial<Record<YatzyCategory, number>> = {},
+  season: YatzySeason | null = null,
 ): number {
+  if (variant === 'seasons') return scoreSeasonCategory(category, dice, season ?? 'winter');
   if (variant === 'american') return scoreAmericanCategory(category, dice, scores);
 
   const counts = countsOf(dice);
@@ -265,6 +390,8 @@ export function scoreCategory(
       return sum(dice);
     case 'yatzy':
       return counts.some((count) => count === 5) ? 50 : 0;
+    default:
+      return 0;
   }
 }
 
@@ -278,15 +405,23 @@ export function yahtzeeBonusOf(
   return fiveOfAKindFace(dice) !== null && scores.yatzy === 50 ? 100 : 0;
 }
 
-export function upperSubtotalOf(scores: Partial<Record<YatzyCategory, number>>): number {
-  return YATZY_UPPER.reduce((total, category) => total + (scores[category] ?? 0), 0);
+export function upperSubtotalOf(
+  scores: Partial<Record<YatzyCategory, number>>,
+  variant: YatzyVariant = 'scandinavian',
+  season: YatzySeason | null = null,
+): number {
+  return yatzyUpperFor(variant, season).reduce(
+    (total, category) => total + (scores[category] ?? 0),
+    0,
+  );
 }
 
 export function upperBonusOf(
   scores: Partial<Record<YatzyCategory, number>>,
   variant: YatzyVariant = 'scandinavian',
+  season: YatzySeason | null = null,
 ): number {
-  return upperSubtotalOf(scores) >= YATZY_UPPER_BONUS_TARGET
+  return upperSubtotalOf(scores, variant, season) >= yatzyUpperBonusTarget(variant)
     ? YATZY_VARIANT_UPPER_BONUS[variant]
     : 0;
 }
@@ -294,8 +429,9 @@ export function upperBonusOf(
 export function lowerTotalOf(
   scores: Partial<Record<YatzyCategory, number>>,
   variant: YatzyVariant = 'scandinavian',
+  season: YatzySeason | null = null,
 ): number {
-  return YATZY_VARIANT_LOWER[variant].reduce(
+  return yatzyLowerFor(variant, season).reduce(
     (total, category) => total + (scores[category] ?? 0),
     0,
   );
@@ -305,11 +441,12 @@ export function totalOf(
   scores: Partial<Record<YatzyCategory, number>>,
   variant: YatzyVariant = 'scandinavian',
   yahtzeeBonus = 0,
+  season: YatzySeason | null = null,
 ): number {
   return (
-    upperSubtotalOf(scores) +
-    upperBonusOf(scores, variant) +
-    lowerTotalOf(scores, variant) +
+    upperSubtotalOf(scores, variant, season) +
+    upperBonusOf(scores, variant, season) +
+    lowerTotalOf(scores, variant, season) +
     yahtzeeBonus
   );
 }
@@ -317,8 +454,9 @@ export function totalOf(
 function filledCount(
   scores: Partial<Record<YatzyCategory, number>>,
   variant: YatzyVariant,
+  season: YatzySeason | null,
 ): number {
-  return YATZY_VARIANT_CATEGORIES[variant].filter(
+  return yatzyCategoriesFor(variant, season).filter(
     (category) => scores[category] !== undefined,
   ).length;
 }
@@ -345,20 +483,36 @@ function initialPlayer(rng: RandomSource, supplyDie: number | null): YatzyPlayer
   };
 }
 
-function allFilled(players: readonly YatzyPlayerState[], variant: YatzyVariant): boolean {
+function allFilled(
+  players: readonly YatzyPlayerState[],
+  variant: YatzyVariant,
+  season: YatzySeason | null,
+): boolean {
   return players.every(
-    (player) => filledCount(player.scores, variant) === YATZY_VARIANT_CATEGORIES[variant].length,
+    (player) =>
+      filledCount(player.scores, variant, season) ===
+      yatzyCategoriesFor(variant, season).length,
   );
 }
 
-function totalsOf(players: readonly YatzyPlayerState[], variant: YatzyVariant): number[] {
-  return players.map((player) => totalOf(player.scores, variant, player.yahtzeeBonus ?? 0));
+function totalsOf(
+  players: readonly YatzyPlayerState[],
+  variant: YatzyVariant,
+  season: YatzySeason | null,
+): number[] {
+  return players.map((player) =>
+    totalOf(player.scores, variant, player.yahtzeeBonus ?? 0, season),
+  );
 }
 
 /** 唯一最高分才算胜者；平局返回 null（个人主页记平局）。 */
-function winnerOf(players: readonly YatzyPlayerState[], variant: YatzyVariant): number | null {
+function winnerOf(
+  players: readonly YatzyPlayerState[],
+  variant: YatzyVariant,
+  season: YatzySeason | null,
+): number | null {
   if (players.length < 2) return null;
-  const totals = totalsOf(players, variant);
+  const totals = totalsOf(players, variant, season);
   const best = Math.max(...totals);
   const leaders = totals
     .map((total, seat) => ({ total, seat }))
@@ -369,12 +523,13 @@ function winnerOf(players: readonly YatzyPlayerState[], variant: YatzyVariant): 
 function rankingsOf(
   players: readonly YatzyPlayerState[],
   variant: YatzyVariant,
+  season: YatzySeason | null,
 ): Array<{
   seat: number;
   rank: number;
   score: number;
 }> {
-  const rows = totalsOf(players, variant)
+  const rows = totalsOf(players, variant, season)
     .map((score, seat) => ({ seat, score }))
     .sort((a, b) => b.score - a.score || a.seat - b.seat);
 
@@ -392,32 +547,35 @@ function playerView(
   globalFinished: boolean,
   variant: YatzyVariant,
   exDie: boolean,
+  season: YatzySeason | null,
 ): YatzyPlayerView {
-  const categories = YATZY_VARIANT_CATEGORIES[variant];
-  const filled = filledCount(player.scores, variant);
+  const categories = yatzyCategoriesFor(variant, season);
+  const filled = filledCount(player.scores, variant, season);
   const finished = filled === categories.length;
   const waiting = !finished && !globalFinished && filled >= round;
   const active = !finished && !waiting && !globalFinished;
   const yahtzeeBonus = player.yahtzeeBonus ?? 0;
+  // 经典规则保持旧版 15 格视图（北美多出的 pair 格为 null），四季只返回当季 13 格。
+  const viewCategories = variant === 'seasons' ? categories : YATZY_CATEGORIES;
 
   const scores = Object.fromEntries(
-    YATZY_CATEGORIES.map((category) => [category, player.scores[category] ?? null]),
+    viewCategories.map((category) => [category, player.scores[category] ?? null]),
   ) as Record<YatzyCategory, number | null>;
 
   const diceByCategory = Object.fromEntries(
-    YATZY_CATEGORIES.map((category) => [
+    viewCategories.map((category) => [
       category,
       player.diceByCategory?.[category]?.slice() ?? null,
     ]),
   ) as Record<YatzyCategory, number[] | null>;
 
   const potential = Object.fromEntries(
-    YATZY_CATEGORIES.map((category) => [
+    viewCategories.map((category) => [
       category,
       active &&
       categories.includes(category) &&
       player.scores[category] === undefined
-        ? scoreCategory(category, player.dice, variant, player.scores)
+        ? scoreCategory(category, player.dice, variant, player.scores, season)
         : null,
     ]),
   ) as Record<YatzyCategory, number | null>;
@@ -433,13 +591,13 @@ function playerView(
     diceByCategory,
     potential,
     potentialYahtzeeBonus: active ? yahtzeeBonusOf(player.dice, player.scores, variant) : 0,
-    upperSubtotal: upperSubtotalOf(player.scores),
-    upperBonus: upperBonusOf(player.scores, variant),
+    upperSubtotal: upperSubtotalOf(player.scores, variant, season),
+    upperBonus: upperBonusOf(player.scores, variant, season),
     upperBonusValue: YATZY_VARIANT_UPPER_BONUS[variant],
-    upperBonusTarget: YATZY_UPPER_BONUS_TARGET,
+    upperBonusTarget: yatzyUpperBonusTarget(variant),
     yahtzeeBonus,
-    lowerTotal: lowerTotalOf(player.scores, variant),
-    total: totalOf(player.scores, variant, yahtzeeBonus),
+    lowerTotal: lowerTotalOf(player.scores, variant, season),
+    total: totalOf(player.scores, variant, yahtzeeBonus, season),
     finished,
     waiting,
   };
@@ -451,12 +609,15 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
       throw new Error(`骰戏支持 1–${MAX_PLAYERS} 名玩家`);
     }
     const variant = variantOf(options ?? {});
-    const exDie = options?.exDie === '1';
+    const exDie = variant !== 'seasons' && options?.exDie === '1';
+    const season =
+      variant === 'seasons' ? yatzySeasons[rng.int(yatzySeasons.length)] : null;
     return {
       round: 1,
       finished: false,
       variant,
       exDie,
+      season,
       players: Array.from({ length: playerCount }, () =>
         initialPlayer(rng, exDie ? rng.int(6) + 1 : null),
       ),
@@ -466,8 +627,9 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
   reduce(state, seat, action, ctx): ReduceResult<YatzyState> {
     const current = normalize(state);
     const variant = variantOf(current);
-    const categories = YATZY_VARIANT_CATEGORIES[variant];
-    if (current.finished || allFilled(current.players, variant)) {
+    const season = seasonOf(current);
+    const categories = yatzyCategoriesFor(variant, season);
+    if (current.finished || allFilled(current.players, variant, season)) {
       return fail('game_over', '这局已经结束了');
     }
     if (seat < 0 || seat >= current.players.length) {
@@ -475,7 +637,7 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
     }
 
     const player = current.players[seat];
-    const filled = filledCount(player.scores, variant);
+    const filled = filledCount(player.scores, variant, season);
     if (filled === categories.length) {
       return fail('game_over', '你的格子已经填完了');
     }
@@ -557,7 +719,7 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
         return fail('category_taken', '这个格子已经填过了');
       }
 
-      const points = scoreCategory(category, player.dice, variant, player.scores);
+      const points = scoreCategory(category, player.dice, variant, player.scores, season);
       const bonus = yahtzeeBonusOf(player.dice, player.scores, variant);
       const yahtzeeBonus = (player.yahtzeeBonus ?? 0) + bonus;
       const scores = { ...player.scores, [category]: points };
@@ -566,7 +728,7 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
       const players = current.players.slice();
       players[seat] = { ...player, scores, diceByCategory, yahtzeeBonus };
 
-      const counts = players.map((entry) => filledCount(entry.scores, variant));
+      const counts = players.map((entry) => filledCount(entry.scores, variant, season));
       const done = counts.every((count) => count === categories.length);
       const roundDone = counts.every((count) => count >= current.round);
       const scoredEvent: GameEvent = {
@@ -575,12 +737,12 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
         category,
         points,
         yahtzeeBonus: bonus,
-        total: totalOf(scores, variant, yahtzeeBonus),
+        total: totalOf(scores, variant, yahtzeeBonus, season),
         waiting: !done && !roundDone,
       };
 
       if (done) {
-        const totals = totalsOf(players, variant);
+        const totals = totalsOf(players, variant, season);
         return {
           ok: true,
           state: { ...current, players, finished: true, round: categories.length },
@@ -588,7 +750,7 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
             scoredEvent,
             {
               type: 'game_over',
-              winner: winnerOf(players, variant),
+              winner: winnerOf(players, variant, season),
               totals,
               level: 'major',
             },
@@ -635,14 +797,24 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
   view(state, _viewerSeat, _active): YatzyGameView {
     const current = normalize(state);
     const variant = variantOf(current);
-    const finished = current.finished || allFilled(current.players, variant);
+    const season = seasonOf(current);
+    const finished = current.finished || allFilled(current.players, variant, season);
     return {
       variant,
       exDie: current.exDie === true,
+      season,
       round: current.round,
-      maxRounds: YATZY_VARIANT_CATEGORIES[variant].length,
+      maxRounds: yatzyCategoriesFor(variant, season).length,
       players: current.players.map((player, seat) =>
-        playerView(player, seat, current.round, finished, variant, current.exDie === true),
+        playerView(
+          player,
+          seat,
+          current.round,
+          finished,
+          variant,
+          current.exDie === true,
+          season,
+        ),
       ),
       finished,
     };
@@ -650,19 +822,20 @@ export const yatzy: GameEngine<YatzyState, YatzyGameView, YatzyAction, YatzyOpti
 
   finished(state) {
     const current = normalize(state);
-    return current.finished || allFilled(current.players, variantOf(current));
+    return current.finished || allFilled(current.players, variantOf(current), seasonOf(current));
   },
   // 单人局没有对手；多人局只有唯一最高分算胜者，平局返回 null。
   winner: (state) => {
     const current = normalize(state);
-    return winnerOf(current.players, variantOf(current));
+    return winnerOf(current.players, variantOf(current), seasonOf(current));
   },
   // 所有人同时行动，没有先后手。
   turn: () => null,
   rankings(state) {
     const current = normalize(state);
     const variant = variantOf(current);
-    if (!current.finished && !allFilled(current.players, variant)) return [];
-    return rankingsOf(current.players, variant);
+    const season = seasonOf(current);
+    if (!current.finished && !allFilled(current.players, variant, season)) return [];
+    return rankingsOf(current.players, variant, season);
   },
 };

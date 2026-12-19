@@ -352,6 +352,45 @@
   font-weight: 700;
 }
 
+.yz-die.is-seasonal {
+  height: 112px;
+  max-width: 76px;
+  gap: 5px;
+  padding: 6px;
+}
+
+.yz-die.is-seasonal .yz-die-caption {
+  font-size: 9px;
+}
+
+.yz-season-face {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.yz-die-faces {
+  display: grid;
+  grid-template-columns: repeat(3, 14px);
+  grid-template-rows: repeat(2, 14px);
+  gap: 2px;
+}
+
+.yz-die-mini {
+  width: 14px;
+  height: 14px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  object-fit: cover;
+  opacity: 0.5;
+}
+
+.yz-die-mini.is-current {
+  border-color: var(--accent);
+  opacity: 1;
+}
+
 .yz-die {
   display: flex;
   flex: 1 1 0;
@@ -423,6 +462,26 @@
 .yz-die.is-held .yz-die-caption {
   color: var(--accent);
   font-weight: 700;
+}
+
+.yz-season {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in oklab, var(--accent) 24%, var(--border));
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.yz-season strong {
+  color: var(--accent);
+  font-family: var(--serif);
+  font-size: 14px;
 }
 
 /* ----------------------------- controls --------------------------- */
@@ -676,6 +735,27 @@
     border-radius: 9px;
   }
 
+  .yz-die.is-seasonal {
+    height: 104px;
+    min-width: 48px;
+    padding: 4px;
+  }
+
+  .yz-season-face {
+    width: 36px;
+    height: 36px;
+  }
+
+  .yz-die-faces {
+    grid-template-columns: repeat(3, 11px);
+    grid-template-rows: repeat(2, 11px);
+  }
+
+  .yz-die-mini {
+    width: 11px;
+    height: 11px;
+  }
+
   .yz-die-face {
     grid-template-columns: repeat(3, 6px);
     grid-template-rows: repeat(3, 6px);
@@ -710,6 +790,26 @@
 @media (max-width: 400px) {
   .yz-die {
     height: 64px;
+  }
+
+  .yz-die.is-seasonal {
+    height: 88px;
+  }
+
+  .yz-season-face {
+    width: 30px;
+    height: 30px;
+  }
+
+  .yz-die-faces {
+    grid-template-columns: repeat(3, 10px);
+    grid-template-rows: repeat(2, 10px);
+    gap: 1px;
+  }
+
+  .yz-die-mini {
+    width: 10px;
+    height: 10px;
   }
 
   .yz-die-caption {

@@ -1,4 +1,10 @@
-import type { YatzyCategory, YatzyVariant } from '@bgx/protocol/games/yatzy';
+import {
+  YATZY_ELEMENT_CATEGORIES,
+  yatzyElementMultiplier,
+  type YatzyCategory,
+  type YatzySeason,
+  type YatzyVariant,
+} from '@bgx/protocol/games/yatzy';
 
 /** 计分格的中文名；UI、规则提示和战绩图共用，避免三处文案漂移。 */
 export const YATZY_LABELS: Record<YatzyCategory, string> = {
@@ -17,6 +23,20 @@ export const YATZY_LABELS: Record<YatzyCategory, string> = {
   fullHouse: '葫芦',
   chance: '机会',
   yatzy: 'Yatzy',
+  elementWater: '水元素',
+  elementEarth: '土元素',
+  elementFire: '火元素',
+  elementAir: '风元素',
+  stars: '星标',
+  crystals: '水晶',
+  steps: '步数',
+  cards: '抽牌',
+  transmute: '转化',
+  triad: '三相调和',
+  starCrystal: '星晶共鸣',
+  starCrystalCard: '星·晶·牌',
+  allPips: '五步同值',
+  elementTide: '元素之潮',
 };
 
 /** 北美规则里五同格叫 Yahtzee。 */
@@ -31,6 +51,16 @@ export const YATZY_SHORT_LABELS: Record<YatzyCategory, string> = {
 
 export function yatzyLabelsFor(
   variant: YatzyVariant,
+  season: YatzySeason | null = null,
 ): Record<YatzyCategory, string> {
-  return variant === 'american' ? YATZY_AMERICAN_LABELS : YATZY_LABELS;
+  const base = variant === 'american' ? YATZY_AMERICAN_LABELS : YATZY_LABELS;
+  if (variant !== 'seasons' || !season) return base;
+  const labels: Record<YatzyCategory, string> = { ...base };
+  for (const [element, category] of Object.entries(YATZY_ELEMENT_CATEGORIES)) {
+    const multiplier = yatzyElementMultiplier(season, category);
+    if (multiplier > 0) {
+      labels[category] = `${labels[category]} ×${multiplier}`;
+    }
+  }
+  return labels;
 }

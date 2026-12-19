@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
 import type { GameEvent } from '@bgx/protocol';
 import {
+  YATZY_SEASON_INFO,
   YATZY_VARIANT_LABELS,
-  YATZY_VARIANT_LOWER,
-  YATZY_VARIANT_UPPER,
   yatzyCatalog,
+  yatzyLowerFor,
+  yatzySeasonDice,
+  yatzyUpperFor,
   type YatzyAction,
   type YatzyCategory,
+  type YatzyElement,
   type YatzyGameView,
   type YatzyPlayerView,
+  type YatzySeason,
+  type YatzySeasonDieFace,
 } from '@bgx/protocol/games/yatzy';
 import type { GamePanelProps, GameUiPlugin } from '../types';
 import { yatzyLabelsFor } from './labels';
@@ -16,6 +21,56 @@ import { saveResultImage } from './resultImage';
 import './styles.css';
 
 /** 3×3 点位；数字是骰面，数组是该骰面亮起的格位。 */
+const ELEMENT_LABELS: Record<YatzyElement, string> = {
+  water: '水',
+  earth: '土',
+  fire: '火',
+  air: '风',
+};
+
+const SEASON_FACE_ROLLS = [1, 2, 3, 4, 5, 6] as const;
+
+function seasonFaceUrl(season: YatzySeason, dieIndex: number, roll: number): string {
+  const { letter } = YATZY_SEASON_INFO[season];
+  return `${import.meta.env.BASE_URL}yatzy-seasons/dice/${letter}${dieIndex + 1}r${roll}.webp`;
+}
+
+function seasonFaceFor(
+  season: YatzySeason,
+  dieIndex: number,
+  roll: number,
+): YatzySeasonDieFace | undefined {
+  return yatzySeasonDice(season)[dieIndex]?.faces.find((face) => face.roll === roll);
+}
+
+function seasonFaceLabel(face: YatzySeasonDieFace): string {
+  const parts: string[] = [];
+  if (face.rewards.summon) parts.push('星标');
+  for (const element of ['water', 'earth', 'fire', 'air'] as const) {
+    const count = face.rewards[element];
+    if (count) parts.push(`${ELEMENT_LABELS[element]}×${count}`);
+  }
+  if (face.rewards.crystals) parts.push(`水晶×${face.rewards.crystals}`);
+  if (face.rewards.card) parts.push('抽牌');
+  if (face.rewards.transmute) parts.push('转化');
+  parts.push(`步数${face.pip}`);
+  return parts.join('、');
+}
+
+function seasonFaceShort(face: YatzySeasonDieFace): string {
+  const parts: string[] = [];
+  if (face.rewards.summon) parts.push('星');
+  for (const element of ['water', 'earth', 'fire', 'air'] as const) {
+    const count = face.rewards[element];
+    if (count) parts.push(`${ELEMENT_LABELS[element]}${count}`);
+  }
+  if (face.rewards.crystals) parts.push(`晶${face.rewards.crystals}`);
+  if (face.rewards.card) parts.push('牌');
+  if (face.rewards.transmute) parts.push('转');
+  parts.push(`步${face.pip}`);
+  return parts.join(' ');
+}
+
 const PIPS: Record<number, number[]> = {
   1: [4],
   2: [0, 8],
@@ -25,7 +80,25 @@ const PIPS: Record<number, number[]> = {
   6: [0, 2, 3, 5, 6, 8],
 };
 
-function DieFace({ value }: { value: number }) {
+function DieFace({
+  value,
+  season,
+  dieIndex,
+}: {
+  value: number;
+  season?: YatzySeason;
+  dieIndex?: number;
+}) {
+  if (season && dieIndex !== undefined) {
+    return (
+      <img
+        className="yz-season-face"
+        src={seasonFaceUrl(season, dieIndex, value)}
+        alt=""
+        draggable={false}
+      />
+    );
+  }
   return (
     <span className="yz-die-face" aria-hidden>
       {Array.from({ length: 9 }, (_, index) => (
@@ -40,28 +113,50 @@ function Die({
   held,
   swapTarget,
   disabled,
+  season,
+  dieIndex,
   onToggle,
 }: {
   value: number;
   held: boolean;
   swapTarget: boolean;
   disabled: boolean;
+  season?: YatzySeason;
+  dieIndex?: number;
   onToggle: () => void;
 }) {
+  const face =
+    season && dieIndex !== undefined ? seasonFaceFor(season, dieIndex, value) : undefined;
+  const faceName = face
+    ? `${season ? YATZY_SEASON_INFO[season].label : ''}第 ${Number(dieIndex) + 1} 颗，${seasonFaceLabel(face)}`
+    : `${value} 点`;
   return (
     <button
       type="button"
-      className={`yz-die${held ? ' is-held' : ''}${swapTarget ? ' is-swap-target' : ''}`}
+      className={`yz-die${season ? ' is-seasonal' : ''}${held ? ' is-held' : ''}${swapTarget ? ' is-swap-target' : ''}`}
       onClick={onToggle}
       disabled={disabled}
       aria-pressed={swapTarget ? undefined : held}
       aria-label={
         swapTarget
-          ? `${value} 点，点按与供应骰置换`
-          : `${value} 点${held ? '，已保留' : '，点按保留'}`
+          ? `${faceName}，点按与供应骰置换`
+          : `${faceName}${held ? '，已保留' : '，点按保留'}`
       }
     >
-      <DieFace value={value} />
+      <DieFace value={value} season={season} dieIndex={dieIndex} />
+      {season && dieIndex !== undefined && (
+        <span className="yz-die-faces" aria-hidden>
+          {SEASON_FACE_ROLLS.map((roll) => (
+            <img
+              key={roll}
+              className={`yz-die-mini${roll === value ? ' is-current' : ''}`}
+              src={seasonFaceUrl(season, dieIndex, roll)}
+              alt=""
+              draggable={false}
+            />
+          ))}
+        </span>
+      )}
       <span className="yz-die-caption">
         {swapTarget ? '与供应骰置换' : held ? '保留' : '点按保留'}
       </span>
@@ -215,14 +310,23 @@ function eventText(
 ): string | null {
   const seat = typeof event.seat === 'number' ? event.seat : null;
   const who = seat === null ? '有人' : playerName(view, seat);
-  const labels = yatzyLabelsFor(view.game.variant);
+  const labels = yatzyLabelsFor(view.game.variant, view.game.season);
   switch (event.type) {
     case 'match_started':
       return `${view.players.length} 人同时开局，每人五颗骰子${view.game.exDie ? '和一颗 EX 供应骰' : ''}。`;
     case 'round_started':
       return `第 ${String(event.round ?? '')} 轮开始，所有人重新掷骰。`;
     case 'rolled': {
-      const dice = Array.isArray(event.dice) ? event.dice.join(' · ') : '';
+      const rawDice = Array.isArray(event.dice) ? event.dice : [];
+      const dice =
+        view.game.variant === 'seasons' && view.game.season
+          ? rawDice
+              .map((value, index) => {
+                const face = seasonFaceFor(view.game.season as YatzySeason, index, value);
+                return `第 ${index + 1} 颗：${face ? seasonFaceShort(face) : value}`;
+              })
+              .join('；')
+          : rawDice.join(' · ');
       return `${who} 掷出 ${dice}。`;
     }
     case 'held':
@@ -284,9 +388,11 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
   const [savingImage, setSavingImage] = useState(false);
   const [imageState, setImageState] = useState<'idle' | 'done' | 'error'>('idle');
 
-  const labels = yatzyLabelsFor(game.variant);
-  const upperCategories = YATZY_VARIANT_UPPER[game.variant];
-  const lowerCategories = YATZY_VARIANT_LOWER[game.variant];
+  const labels = yatzyLabelsFor(game.variant, game.season);
+  const upperCategories = yatzyUpperFor(game.variant, game.season);
+  const lowerCategories = yatzyLowerFor(game.variant, game.season);
+  const seasonInfo = game.season ? YATZY_SEASON_INFO[game.season] : null;
+  const variantLabel = `${YATZY_VARIANT_LABELS[game.variant]}${seasonInfo ? ` · ${seasonInfo.label}` : ''}`;
 
   useEffect(() => {
     if (mySeat !== null) {
@@ -416,7 +522,7 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
                 {isSelf && <em>你</em>}
               </p>
               <p className="yz-player-sub">
-                {YATZY_VARIANT_LABELS[game.variant]} · {rankLabel(game.players, player.seat)} /{' '}
+                {variantLabel} · {rankLabel(game.players, player.seat)} /{' '}
                 {game.players.length} 人 · 总分 {player.total}
               </p>
             </div>
@@ -442,6 +548,18 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
             </div>
           </div>
 
+          {seasonInfo && (
+            <div className="yz-season">
+              <strong>{seasonInfo.label}</strong>
+              <span>
+                {seasonInfo.richElements
+                  .map((element) => `${ELEMENT_LABELS[element]}×2`)
+                  .join('、')} · 欠缺 {ELEMENT_LABELS[seasonInfo.scarceElement]}×3 ·{' '}
+                {ELEMENT_LABELS[seasonInfo.missingElement]} 不出现
+              </span>
+            </div>
+          )}
+
           {waiting ? (
             <div className="yz-idle">
               <strong>{idleText}</strong>
@@ -462,6 +580,8 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
                       value={value}
                       held={player.held[index]}
                       swapTarget={swapArmed}
+                      season={game.season ?? undefined}
+                      dieIndex={index}
                       disabled={
                         locked ||
                         game.finished ||
@@ -665,7 +785,7 @@ export const plugin: GameUiPlugin<YatzyGameView> = {
   statusLine(view) {
     const game = view.game;
     if (game.finished) return `共 ${game.players.length} 人 · ${game.maxRounds} 回合已结束`;
-    return `第 ${game.round} 轮 · ${game.players.length} 人同时行动 · ${YATZY_VARIANT_LABELS[game.variant]}`;
+    return `第 ${game.round} 轮 · ${game.players.length} 人同时行动 · ${YATZY_VARIANT_LABELS[game.variant]}${game.season ? ` · ${YATZY_SEASON_INFO[game.season].label}` : ''}`;
   },
   playerBadge(view, seat) {
     const player = view.game.players.find((p) => p.seat === seat);
@@ -682,7 +802,7 @@ export const plugin: GameUiPlugin<YatzyGameView> = {
       return { text: `第 ${String(event.round ?? '')} 轮开始，所有人重新掷骰`, tone: 'info' };
     }
     if (event.type === 'scored' && typeof event.category === 'string') {
-      const label = yatzyLabelsFor('scandinavian')[event.category as YatzyCategory] ?? '这一格';
+      const label = yatzyLabelsFor('seasons')[event.category as YatzyCategory] ?? '这一格';
       const bonus = Number(event.yahtzeeBonus ?? 0);
       return {
         text: `${label} +${String(event.points ?? 0)} 分${bonus > 0 ? `（含五同奖励 +${bonus}）` : ''}`,

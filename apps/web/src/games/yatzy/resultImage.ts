@@ -1,10 +1,12 @@
 import {
+  YATZY_SEASON_INFO,
   YATZY_VARIANT_LABELS,
-  YATZY_VARIANT_LOWER,
-  YATZY_VARIANT_UPPER,
+  yatzyLowerFor,
+  yatzyUpperFor,
   type YatzyCategory,
   type YatzyGameView,
   type YatzyPlayerView,
+  type YatzySeason,
 } from '@bgx/protocol/games/yatzy';
 import type { StartedMatchView } from '../types';
 import { yatzyLabelsFor } from './labels';
@@ -117,13 +119,69 @@ function formatDate(timestamp: number): string {
     .replaceAll('/', '.');
 }
 
+type SeasonFaceImages = Map<string, HTMLImageElement>;
+
+function seasonFaceKey(dieIndex: number, roll: number): string {
+  return `${dieIndex}:${roll}`;
+}
+
+function loadImage(url: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => resolve(null);
+    image.src = url;
+  });
+}
+
+async function loadSeasonFaceImages(season: YatzySeason): Promise<SeasonFaceImages> {
+  const { letter } = YATZY_SEASON_INFO[season];
+  const images: SeasonFaceImages = new Map();
+  await Promise.all(
+    Array.from({ length: 5 }, (_, dieIndex) =>
+      Array.from({ length: 6 }, async (_, faceIndex) => {
+        const roll = faceIndex + 1;
+        const image = await loadImage(
+          `${import.meta.env.BASE_URL}yatzy-seasons/dice/${letter}${dieIndex + 1}r${roll}.webp`,
+        );
+        if (image) images.set(seasonFaceKey(dieIndex, roll), image);
+      }),
+    ).flat(),
+  );
+  return images;
+}
+
 function drawDie(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   size: number,
   value: number,
+  season?: YatzySeason,
+  image?: HTMLImageElement | null,
 ) {
+  if (season) {
+    ctx.save();
+    roundedRect(ctx, x, y, size, size, size * 0.16);
+    ctx.clip();
+    if (image) {
+      ctx.drawImage(image, x, y, size, size);
+    } else {
+      ctx.fillStyle = PANEL;
+      ctx.fillRect(x, y, size, size);
+      setFont(ctx, Math.max(9, size * 0.36), 700, 'sans');
+      ctx.fillStyle = MUTED;
+      ctx.textAlign = 'center';
+      ctx.fillText('?', x + size / 2, y + size * 0.63);
+      ctx.textAlign = 'left';
+    }
+    ctx.restore();
+    roundedRect(ctx, x, y, size, size, size * 0.16);
+    ctx.strokeStyle = LINE;
+    ctx.lineWidth = Math.max(0.9, size * 0.02);
+    ctx.stroke();
+    return;
+  }
   roundedRect(ctx, x, y, size, size, size * 0.16);
   ctx.fillStyle = PANEL;
   ctx.fill();
@@ -151,6 +209,8 @@ function drawScoreRow(
   dice: number[] | null,
   labels: Record<YatzyCategory, string>,
   rowHeight: number,
+  season?: YatzySeason,
+  images?: SeasonFaceImages,
 ) {
   const baseline = y + rowHeight * 0.6;
   setFont(ctx, 21, 500, 'serif');
@@ -161,17 +221,27 @@ function drawScoreRow(
   // 每格保留当时掷出的五颗骰子；旧对局没有记录时用一条短横线降级。
   const mini = rowHeight < 56 ? 24 : 30;
   const gap = 3;
+  // 四季元素标签带“元素 ×2/×3”，比经典标签宽，骰面起点右移避免压字。
+  const diceX = season ? x + 128 : x + 96;
   if (score !== null) {
     if (dice) {
       const diceTop = y + (rowHeight - 4 - mini) / 2;
       for (let index = 0; index < dice.length; index += 1) {
-        drawDie(ctx, x + 96 + index * (mini + gap), diceTop, mini, dice[index]);
+        drawDie(
+          ctx,
+          diceX + index * (mini + gap),
+          diceTop,
+          mini,
+          dice[index],
+          season,
+          season && images ? images.get(seasonFaceKey(index, dice[index])) : undefined,
+        );
       }
     } else {
       setFont(ctx, 13, 500, 'sans');
       ctx.fillStyle = MUTED;
       ctx.textAlign = 'left';
-      ctx.fillText('—', x + 102, baseline);
+      ctx.fillText('—', diceX + 6, baseline);
     }
   }
 
@@ -198,6 +268,8 @@ function drawSection(
   x: number,
   top: number,
   width: number,
+  season?: YatzySeason,
+  images?: SeasonFaceImages,
 ): number {
   // 北美的下区有 13 格，压缩行高让整张表与汇总区不重叠。
   const rowHeight = categories.length > 10 ? 44 : 60;
@@ -230,6 +302,8 @@ function drawSection(
       player.diceByCategory[category],
       labels,
       rowHeight,
+      season,
+      images,
     );
     y += rowHeight;
   }
@@ -239,12 +313,14 @@ function drawSection(
 function render(
   view: StartedMatchView<YatzyGameView>,
   player: YatzyPlayerView,
+  seasonImages?: SeasonFaceImages,
 ): HTMLCanvasElement {
   const game = view.game;
   const variant = game.variant;
-  const labels = yatzyLabelsFor(variant);
-  const upper = YATZY_VARIANT_UPPER[variant];
-  const lower = YATZY_VARIANT_LOWER[variant];
+  const season = game.season ?? undefined;
+  const labels = yatzyLabelsFor(variant, game.season);
+  const upper = yatzyUpperFor(variant, game.season);
+  const lower = yatzyLowerFor(variant, game.season);
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
@@ -267,7 +343,7 @@ function render(
   setFont(ctx, 13, 500, 'sans');
   ctx.fillStyle = MUTED;
   ctx.fillText(
-    `${YATZY_VARIANT_LABELS[variant]} · ${game.maxRounds} 回合${game.exDie ? ' · EX 骰' : ''}`,
+    `${YATZY_VARIANT_LABELS[variant]}${game.season ? ` · ${YATZY_SEASON_INFO[game.season].label}` : ''} · ${game.maxRounds} 回合${game.exDie ? ' · EX 骰' : ''}`,
     MARGIN + 54,
     107,
   );
@@ -337,6 +413,8 @@ function render(
     leftX,
     305,
     columnWidth,
+    season,
+    seasonImages,
   );
   const rightEnd = drawSection(
     ctx,
@@ -348,6 +426,8 @@ function render(
     rightX,
     305,
     columnWidth,
+    season,
+    seasonImages,
   );
 
   // 上区小计与奖励。
@@ -449,7 +529,10 @@ export async function saveResultImage(
   player: YatzyPlayerView,
 ): Promise<void> {
   if (!view.game.finished) throw new Error('对局还没结束');
-  const canvas = render(view, player);
+  const seasonImages = view.game.season
+    ? await loadSeasonFaceImages(view.game.season)
+    : undefined;
+  const canvas = render(view, player, seasonImages);
   const date = formatDate(view.endedAt ?? Date.now()).replaceAll('.', '');
   const prefix = view.game.players.length > 1 ? `p${player.seat + 1}-` : '';
   await download(canvas, `bgx-yatzy-${prefix}${player.total}-${date}.png`);

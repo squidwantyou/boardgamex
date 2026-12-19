@@ -4,12 +4,17 @@ import { Solver, Variant } from 'yatzy-solver';
 import {
   YATZY_UPPER,
   YATZY_VARIANT_CATEGORIES,
+  yatzyCategoriesFor,
   type YatzyAction,
   type YatzyCategory,
+  type YatzyClassicVariant,
+  type YatzySeason,
   type YatzyVariant,
 } from '@bgx/protocol/games/yatzy';
 import {
   scoreCategory,
+  scoreSeasonCategoryFromStats,
+  seasonFaceStats,
   yahtzeeBonusOf,
   type YatzyPlayerState,
   type YatzyState,
@@ -24,17 +29,17 @@ import {
  */
 const SOLVERS: Partial<Record<YatzyVariant, Solver>> = {};
 
-const SOLVER_VARIANT: Record<YatzyVariant, string> = {
+const SOLVER_VARIANT: Record<YatzyClassicVariant, string> = {
   scandinavian: 'yatzy-scandinavian',
   american: 'american',
 };
 
-const TABLE_FILE: Record<YatzyVariant, string> = {
+const TABLE_FILE: Record<YatzyClassicVariant, string> = {
   scandinavian: 'yatzy-scandinavian.f32.yzt.gz',
   american: 'american.f32.yzt.gz',
 };
 
-const SCANDINAVIAN_CATEGORY: Record<YatzyCategory, string> = {
+const SCANDINAVIAN_CATEGORY: Partial<Record<YatzyCategory, string>> = {
   ones: 'ones',
   twos: 'twos',
   threes: 'threes',
@@ -69,14 +74,14 @@ const AMERICAN_CATEGORY: Partial<Record<YatzyCategory, string>> = {
 };
 
 const SOLVER_CATEGORY: Record<
-  YatzyVariant,
+  YatzyClassicVariant,
   Partial<Record<YatzyCategory, string>>
 > = {
   scandinavian: SCANDINAVIAN_CATEGORY,
   american: AMERICAN_CATEGORY,
 };
 
-const FROM_SOLVER: Record<YatzyVariant, Map<string, YatzyCategory>> = {
+const FROM_SOLVER: Record<YatzyClassicVariant, Map<string, YatzyCategory>> = {
   scandinavian: new Map(
     Object.entries(SCANDINAVIAN_CATEGORY).map(([category, id]) => [id, category as YatzyCategory]),
   ),
@@ -86,10 +91,12 @@ const FROM_SOLVER: Record<YatzyVariant, Map<string, YatzyCategory>> = {
 };
 
 function variantOf(state: YatzyState): YatzyVariant {
-  return state.variant === 'american' ? 'american' : 'scandinavian';
+  return state.variant === 'american' || state.variant === 'seasons'
+    ? state.variant
+    : 'scandinavian';
 }
 
-function getSolver(variant: YatzyVariant): Solver {
+function getSolver(variant: YatzyClassicVariant): Solver {
   const cached = SOLVERS[variant];
   if (cached) return cached;
   // 表与源码同仓；gzip 后 4.5 MB / 1.8 MB，避免进仓库 8 MB / 4 MB 的原始 f32。
@@ -105,7 +112,7 @@ function getSolver(variant: YatzyVariant): Solver {
 }
 
 function situationOf(
-  variant: YatzyVariant,
+  variant: YatzyClassicVariant,
   player: YatzyPlayerState,
 ): string {
   const dice = player.dice.slice().sort((a, b) => a - b);
@@ -145,7 +152,7 @@ function targetHeld(dice: readonly number[], keep: readonly number[]): boolean[]
   return held;
 }
 
-function bestOptionValue(variant: YatzyVariant, player: YatzyPlayerState): number | null {
+function bestOptionValue(variant: YatzyClassicVariant, player: YatzyPlayerState): number | null {
   const options = getSolver(variant).optionValues(situationOf(variant, player));
   if (!options.length) return null;
   return Math.max(...options.map((option) => option.value));
@@ -157,7 +164,7 @@ function bestOptionValue(variant: YatzyVariant, player: YatzyPlayerState): numbe
  * 清掉该位置的保留标记，下一次调用再按求解器的 keep 调整。
  */
 function chooseSwap(
-  variant: YatzyVariant,
+  variant: YatzyClassicVariant,
   player: YatzyPlayerState,
 ): number | null {
   if (typeof player.supplyDie !== 'number' || player.supplyDie === null) return null;
@@ -181,6 +188,118 @@ function chooseSwap(
 }
 
 /**
+ * 四季骰 AI：不含求解表。对每个未用格子，尝试所有保留组合和下一次掷骰的
+ * 6^k 种结果，取“现在填 / 再掷一次后填”的较高期望，再在格子间选最高。
+ * 只向前看一掷，但会真正按季节骰面的符号分布计算，不依赖经典点数。
+ */
+function seasonBotAction(
+  player: YatzyPlayerState,
+  categories: readonly YatzyCategory[],
+  season: YatzySeason,
+): YatzyAction | null {
+  const open = categories.filter((category) => player.scores[category] === undefined);
+  if (!open.length) return null;
+
+  const currentStats = seasonFaceStats(season, player.dice);
+  const current = new Map<YatzyCategory, number>();
+  for (const category of open) {
+    current.set(
+      category,
+      scoreSeasonCategoryFromStats(category, currentStats, season),
+    );
+  }
+  const bestCurrent = (): YatzyCategory => {
+    let best = open[0];
+    let value = current.get(best) ?? 0;
+    for (const category of open) {
+      const score = current.get(category) ?? 0;
+      if (score > value) {
+        best = category;
+        value = score;
+      }
+    }
+    return best;
+  };
+  if (player.rollsUsed >= 3) return { type: 'score', category: bestCurrent() };
+
+  const expected = new Map<YatzyCategory, number>(current);
+  const masks = new Map<YatzyCategory, number>();
+  for (const category of open) masks.set(category, 0);
+
+  for (let mask = 0; mask < 31; mask += 1) {
+    const unheld: number[] = [];
+    for (let index = 0; index < player.dice.length; index += 1) {
+      if ((mask & (1 << index)) === 0) unheld.push(index);
+    }
+    const outcomeCount = 6 ** unheld.length;
+    const sums = new Map<YatzyCategory, number>();
+    for (const category of open) sums.set(category, 0);
+    const dice = player.dice.slice();
+
+    const visit = (position: number): void => {
+      if (position === unheld.length) {
+        const stats = seasonFaceStats(season, dice);
+        for (const category of open) {
+          sums.set(
+            category,
+            (sums.get(category) ?? 0) +
+              scoreSeasonCategoryFromStats(category, stats, season),
+          );
+        }
+        return;
+      }
+      const dieIndex = unheld[position];
+      for (let face = 1; face <= 6; face += 1) {
+        dice[dieIndex] = face;
+        visit(position + 1);
+      }
+    };
+    visit(0);
+
+    for (const category of open) {
+      const average = (sums.get(category) ?? 0) / outcomeCount;
+      if (average > (expected.get(category) ?? 0) + 1e-9) {
+        expected.set(category, average);
+        masks.set(category, mask);
+      }
+    }
+  }
+
+  let bestCategory = open[0];
+  let bestValue = current.get(bestCategory) ?? 0;
+  let bestMode: 'score' | 'reroll' = 'score';
+  let bestMask = 0;
+  for (const category of open) {
+    const currentScore = current.get(category) ?? 0;
+    if (currentScore > bestValue + 1e-9) {
+      bestCategory = category;
+      bestValue = currentScore;
+      bestMode = 'score';
+    }
+    const expectedScore = expected.get(category) ?? currentScore;
+    if (
+      expectedScore > currentScore + 1e-9 &&
+      expectedScore > bestValue + 1e-9
+    ) {
+      bestCategory = category;
+      bestValue = expectedScore;
+      bestMode = 'reroll';
+      bestMask = masks.get(category) ?? 0;
+    }
+  }
+
+  if (bestMode === 'score') return { type: 'score', category: bestCategory };
+
+  for (let index = 0; index < player.held.length; index += 1) {
+    const wantHeld = (bestMask & (1 << index)) !== 0;
+    if (player.held[index] !== wantHeld) {
+      return { type: 'hold', index, held: wantHeld };
+    }
+  }
+  return player.rollsUsed < 3 ? { type: 'roll' } : null;
+}
+
+/**
  * 返回 AI 的下一步。多步保留会逐颗返回 hold，服务器会连续推进；
  * 局面已等待/结束时返回 null。
  */
@@ -188,20 +307,27 @@ export function yatzyBotAction(state: YatzyState, seat: number): YatzyAction | n
   const player = state.players[seat];
   if (!player || state.finished) return null;
   const variant = variantOf(state);
-  const categories = YATZY_VARIANT_CATEGORIES[variant];
+  const season = variant === 'seasons' ? (state.season ?? 'winter') : null;
+  const categories = yatzyCategoriesFor(variant, season);
 
   const filled = categories.filter((category) => player.scores[category] !== undefined).length;
   if (filled >= categories.length || filled >= state.round) return null;
 
+  if (variant === 'seasons') {
+    return seasonBotAction(player, categories, season ?? 'winter');
+  }
+  const classicVariant: YatzyClassicVariant =
+    variant === 'american' ? 'american' : 'scandinavian';
+
   try {
     // EX 骰：先把供应骰置换进更划算的手牌，再让求解器决定保留/填分。
     if (state.exDie) {
-      const swapIndex = chooseSwap(variant, player);
+      const swapIndex = chooseSwap(classicVariant, player);
       if (swapIndex !== null) return { type: 'swap', index: swapIndex };
     }
 
-    const situation = situationOf(variant, player);
-    const options = getSolver(variant).optionValues(situation);
+    const situation = situationOf(classicVariant, player);
+    const options = getSolver(classicVariant).optionValues(situation);
     if (!options.length) return null;
 
     const best = Math.max(...options.map((option) => option.value));
@@ -213,7 +339,7 @@ export function yatzyBotAction(state: YatzyState, seat: number): YatzyAction | n
 
     if (chosen.action.startsWith('score ')) {
       const id = chosen.action.slice('score '.length);
-      const category = FROM_SOLVER[variant].get(id);
+      const category = FROM_SOLVER[classicVariant].get(id);
       if (!category) return null;
       return { type: 'score', category };
     }
@@ -254,8 +380,8 @@ export function yatzyBotAction(state: YatzyState, seat: number): YatzyAction | n
   for (const category of categories) {
     if (player.scores[category] !== undefined) continue;
     const score =
-      scoreCategory(category, player.dice, variant, player.scores) +
-      yahtzeeBonusOf(player.dice, player.scores, variant);
+      scoreCategory(category, player.dice, classicVariant, player.scores) +
+      yahtzeeBonusOf(player.dice, player.scores, classicVariant);
     if (score > bestScore) {
       bestScore = score;
       bestCategory = category;

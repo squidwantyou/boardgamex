@@ -1,15 +1,17 @@
 # 骰戏（Yatzy / 快艇骰子，1–4 人）
 
-BGX 的**同时行动**多人游戏。骰戏就是世界流行的「快艇骰子」（Yatzy，北美常称 Yahtzee）：每人 5 颗六面骰，开局可选斯堪的纳维亚 Yatzy（15 格、上区奖励 50）或北美 Yahtzee（13 格、上区奖励 35、额外五同奖励与 Joker），还可启用 **EX 骰**。支持 **1–4 人**：一人也能开局；多人则同一轮各自掷骰、各自填一格，等所有人都填完才进入下一轮，最后比总分。用同一套房间 / 动作 / 事件框架接入，创建时可选公开或私密：公开局会出现在大厅、任何人可以旁观，私密局只能凭邀请链接进入。
+BGX 的**同时行动**多人游戏。骰戏就是世界流行的「快艇骰子」（Yatzy，北美常称 Yahtzee）：每人 5 颗六面骰，开局可选斯堪的纳维亚 Yatzy（15 格、上区奖励 50）、北美 Yahtzee（13 格、上区奖励 35、额外五同奖励与 Joker）或 **四季骰**（随机季节、固定使用该季 5 颗原生骰面，13 格），前两种还可启用 **EX 骰**。支持 **1–4 人**：一人也能开局；多人则同一轮各自掷骰、各自填一格，等所有人都填完才进入下一轮，最后比总分。用同一套房间 / 动作 / 事件框架接入，创建时可选公开或私密：公开局会出现在大厅、任何人可以旁观，私密局只能凭邀请链接进入。
 
 - 协议：`packages/protocol/src/games/yatzy.ts`
 - 引擎：`apps/server/src/games/yatzy/engine.ts`
 - 引擎单测：`apps/server/src/games/yatzy/engine.test.ts`
 - AI：`apps/server/src/games/yatzy/ai.ts`（单测 `ai.test.ts`）
 - 价值表：`apps/server/assets/`（见 `assets/README.md`）
+- 四季骰数据：`packages/protocol/src/games/yatzy-season-dice.ts`（逐项复制自 `bgx_seasons/src/server/rules/dice.ts`；运行时不依赖 `bgx_seasons`）
+- 四季骰面图：`apps/web/public/yatzy-seasons/dice/`（120 张 webp，来自 `bgx_seasons` 原图）
 - UI：`apps/web/src/games/yatzy/index.tsx` + `styles.css`
 - 战绩图：`apps/web/src/games/yatzy/resultImage.ts`
-- e2e：`apps/web/scripts/e2e-yatzy.mjs`、`e2e-yatzy-ai.mjs`、`e2e-yatzy-variants.mjs`
+- e2e：`apps/web/scripts/e2e-yatzy.mjs`、`e2e-yatzy-ai.mjs`、`e2e-yatzy-variants.mjs`、`e2e-yatzy-seasons.mjs`
 - 框架接入测试：`apps/server/src/solo.test.ts`
 
 ## 规则
@@ -18,13 +20,13 @@ BGX 的**同时行动**多人游戏。骰戏就是世界流行的「快艇骰子
 
 | 选项 | 取值 | 默认 | 说明 |
 | --- | --- | --- | --- |
-| `variant` | `scandinavian` / `american` | `scandinavian` | 斯堪的纳维亚 Yatzy 或北美 Yahtzee 计分表 |
-| `exDie` | `'0'` / `'1'` | `'0'` | 是否启用 EX 供应骰；与两种计分规则都兼容 |
+| `variant` | `scandinavian` / `american` / `seasons` | `scandinavian` | 斯堪的纳维亚 Yatzy、北美 Yahtzee 或四季骰 |
+| `exDie` | `'0'` / `'1'` | `'0'` | 是否启用 EX 供应骰；与两种经典计分规则兼容；四季骰强制关闭 |
 | `opponents` | `'0'`–`'3'` | `'0'` | 开局补入的 AI 对手数 |
 
 ### 回合
 
-1. 斯堪的纳维亚一局 15 轮，北美一局 13 轮。每轮**所有玩家同时行动**，各自掷自己的 5 颗骰子、各自填一个还没用过的格子。
+1. 斯堪的纳维亚一局 15 轮，北美与四季骰一局 13 轮。每轮**所有玩家同时行动**，各自掷自己的 5 颗骰子、各自填一个还没用过的格子。
 2. 每轮首掷 5 颗骰，之后最多重掷 2 次（共 3 次掷骰）。
 3. 点骰子可保留/放回；重掷只掷没有保留的骰子。
 4. 可以在任意一次掷骰后停止，直接填分。
@@ -40,6 +42,51 @@ BGX 的**同时行动**多人游戏。骰戏就是世界流行的「快艇骰子
 - 换进来的骰子视为未保留（`held=false`），之后可以正常保留/重掷；供应区的骰子保持原值直到下次置换。
 - 可以反复置换；没有“每轮一次”限制。引擎不要求当前有重掷次数，因此最后一次掷骰后、填分前仍可置换。
 - 北美与斯堪的纳维亚规则下规则完全相同；AI 也会考虑是否置换。
+- 四季骰不使用 EX 骰（选 `seasons` 时 `exDie` 被强制关闭）。
+
+### 四季骰（13 格，随机季节）
+
+开局时按服务端随机源从冬、春、夏、秋中抽一个季节，本局固定使用该季原有的 5 颗骰子；每颗骰子的 6 个面与经典骰不同，**不能把点数 1–6 当作骰面数值使用**。状态里保存的 `dice` 仍是 1–6 的面序号，具体含义按季节骰数据查表：
+
+- 每个骰面由 `pip`（步数）、`rewards` 中的 `summon`（星标）、`transmute`（转化）、`card`（抽牌）、`crystals`（水晶）和四种元素组成。
+- 每季 5 颗骰子只覆盖 3 种元素：两个丰富元素（×2）、一个欠缺元素（×3）；第 4 种元素完全不出现（计分表不显示该格）。
+- 12 个骰面中步数 1/2/3 各出现两面，因此经典「掷骰」的 1–6 均匀分布仍然成立，只是每个面携带的符号不同。
+- 四季骰不使用 EX 骰，也没有北美额外五同/Joker。
+
+| 季节 | 主元素 | 丰富元素（×2） | 欠缺元素（×3） | 不出现的元素 |
+| --- | --- | --- | --- | --- |
+| 冬季 | 水 | 水、风 | 火 | 土 |
+| 春季 | 土 | 土、水 | 风 | 火 |
+| 夏季 | 火 | 火、土 | 水 | 风 |
+| 秋季 | 风 | 风、火 | 土 | 水 |
+
+#### 上区（3 格，奖励 30 → +25）
+
+当季 3 种元素各一格：每格按本局 5 颗骰子（填入时）中该元素图标总数 × 系数（丰富 ×2，欠缺 ×3）。三格小计达到 **30** 时奖励 **25**。当季不存在的元素没有格子，不能填。
+
+#### 下区（10 格）
+
+符号区（5 格）：
+
+| 格子 | 计分 |
+| --- | --- |
+| 星标 | 星标面数 ×4 |
+| 水晶 | 所有水晶点数之和 ×2 |
+| 步数 | 五颗骰子的 `pip` 之和 ×2 |
+| 抽牌 | 抽牌面数 ×15 |
+| 转化 | 转化面数 ×5 |
+
+组合区（5 格，固定分）：
+
+| 格子 | 条件 | 分数 |
+| --- | --- | --- |
+| 三相调和 | 当季 3 种元素图标各至少 1 个 | 20 |
+| 星晶共鸣 | 星标至少 2 个，且水晶合计至少 6 | 30 |
+| 星·晶·牌 | 星标、水晶、抽牌各至少 1 个 | 40 |
+| 五步同值 | 5 颗骰子的步数全部相同 | 40 |
+| 元素之潮 | 当季元素图标数量最大值 ×3 | 3 × max |
+
+一局填满 13 格即结束；总分 = 上区 + 上区奖励 + 下区。没有北美额外五同奖励。
 
 ### 上区
 
@@ -109,9 +156,10 @@ BGX 的**同时行动**多人游戏。骰戏就是世界流行的「快艇骰子
 
 ```ts
 {
-  variant: 'scandinavian' | 'american'; // 计分规则，旧对局缺省 scandinavian
+  variant: 'scandinavian' | 'american' | 'seasons'; // 计分规则，旧对局缺省 scandinavian
+  season?: YatzySeason | null;                 // 四季骰抽到的季节；其他规则为空
   exDie: boolean;                       // 是否启用 EX 骰，旧对局缺省 false
-  round: number;                        // 1–15（斯堪的纳维亚）/ 1–13（北美）
+  round: number;                        // 1–15（斯堪的纳维亚）/ 1–13（北美、四季骰）
   players: Array<{
     dice: number[];                     // 5 颗，1–6
     held: boolean[];                    // 5 个保留标记
@@ -148,7 +196,7 @@ BGX 的**同时行动**多人游戏。骰戏就是世界流行的「快艇骰子
 
 ```ts
 {
-  variant, exDie,
+  variant, exDie, season,
   round, maxRounds: 15 | 13, finished,
   players: Array<{
     seat, dice, held, supplyDie, rollsUsed, rollsLeft,
@@ -187,6 +235,7 @@ maxPlayers: 4,
 开局设置里的「AI 对手」可选 0–3 个；房主开始对局时，框架按空位补入 `AI 骰手 N` 座位。AI 与真人使用完全相同的状态和动作：自己掷骰、保留、置换、填分，不能看对手未公开的骰子，也不会获得额外重掷。
 
 - 引擎实现：`apps/server/src/games/yatzy/ai.ts`，通过 `GameEngine.botCount` / `botAction` 接入；`apps/server/src/matches.ts` 负责补座、串行调度和重启恢复。
+- 四季骰没有外部求解器价值表：AI 用单次重掷枚举（保留掩码 + 重掷结果）估算各开放格期望，择优填分或继续重掷；只使用本局已经公开的骰面。
 - 求解器：[`precisit/yatzy-solver`](https://github.com/precisit/yatzy-solver)（MIT，v1.0.0）。它同时提供斯堪的纳维亚与北美变体。
 - 两张精确表都只在服务端解压加载、不下发客户端：
   - 斯堪的纳维亚：`apps/server/assets/yatzy-scandinavian.f32.yzt.gz`，解压后 SHA-256 `91b0f362e2e7cd260f4b70a16cfbe6d67ee0ea66a71ee49d2cda5ab2d2323108`，最优期望总分 **248.4399894**。
@@ -209,6 +258,7 @@ BGX_ORIGIN=http://127.0.0.1:8790 BGX_BASE_PATH= BGX_SOCKET_PATH=/socket.io \
 - 默认导出当前选中的玩家，包含玩家名、日期、房间号、名次/总人数、总分、上区小计/奖励、当前变体的全部格子分数、额外五同奖励（北美）；
 - 每个已填格子左侧画出**填入该格时原始掷出的五颗骰子**，而不是只画最后一次掷骰；旧对局没有逐格记录时显示「—」；
 - 启用 EX 骰时，右上角保留最终供应骰点数；北美的 13 格下区自动压缩行高（44px），不与汇总区重叠；
+- 四季骰按季节加载 30 张骰面小图，战绩图每格画出当时 5 颗骰子的真实骰面；元素格标签较长，骰面起点右移避免压字；
 - 不请求接口、不上传分数，不增加服务端负担；
 - 固定纸色/墨色，不跟随站点主题，分享出去读起来一致；
 - 浏览器需要支持 Canvas 2D 与 `canvas.toBlob`；生成失败时按钮旁提示重试。
@@ -233,6 +283,10 @@ BGX_ORIGIN=http://127.0.0.1:8790 BGX_BASE_PATH= BGX_SOCKET_PATH=/socket.io \
 BGX_ORIGIN=http://127.0.0.1:8790 BGX_BASE_PATH= BGX_SOCKET_PATH=/socket.io \
   node apps/web/scripts/e2e-yatzy-variants.mjs
 
+# 四季骰：随机季节 → 当季 13 格 → 缺元素格拒绝 → 终局
+BGX_ORIGIN=http://127.0.0.1:8790 BGX_BASE_PATH= BGX_SOCKET_PATH=/socket.io \
+  node apps/web/scripts/e2e-yatzy-seasons.mjs
+
 # AI：建房补座 → 自动行动 → 斯堪的纳维亚 15 轮 / 北美 + EX 13 轮终局
 BGX_ORIGIN=http://127.0.0.1:8790 BGX_BASE_PATH= BGX_SOCKET_PATH=/socket.io \
   node apps/web/scripts/e2e-yatzy-ai.mjs
@@ -251,4 +305,5 @@ BGX_ORIGIN=http://127.0.0.1:8790 BGX_BASE_PATH= BGX_SOCKET_PATH=/socket.io \
 - 北美选项：13 格、上区奖励 35、三条/四条为总和、额外五同 +100、Joker 生效条件正确；
 - EX 选项：开局每人有供应骰，可置换且不消耗掷骰次数，跨轮保留；终局战绩图展示供应骰；
 - 北美终局「保存战绩图」的 13 行下区与汇总区不重叠；
+- 四季骰：随机抽到 4 季之一，5 颗骰面小图与当季数据一致，13 格填满终局，元素标签在战绩图中不压骰面；
 - 终局「保存战绩图」下载的 PNG 含当前玩家每格原始五颗骰子、名次/总人数；下载过程不发请求。

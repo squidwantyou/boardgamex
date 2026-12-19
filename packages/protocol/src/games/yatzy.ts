@@ -1,12 +1,22 @@
 import { z } from 'zod';
 import type { GameCatalog } from '../index.js';
+import {
+  YATZY_SEASON_INFO,
+  yatzyElements,
+  yatzySeasonDice,
+  yatzySeasons,
+  type YatzyElement,
+  type YatzySeason,
+} from './yatzy-season-dice.js';
+
+export * from './yatzy-season-dice.js';
 
 export const yatzyCatalog: GameCatalog = {
   id: 'yatzy',
   name: '骰戏',
-  tagline: '五颗骰子，两种经典计分表，一桌人同时开局',
+  tagline: '五颗骰子，经典计分表与四季骰，一桌人同时开局',
   description:
-    '骰戏就是世界流行的快艇骰子（Yatzy，北美常称 Yahtzee）：一到四人同时进行，每人有自己的五颗骰子；每回合最多掷三次，把点数填进一个格子。开局可选斯堪的纳维亚 Yatzy 或北美 Yahtzee 计分规则，也可启用 EX 骰。全部格子填满后比总分。',
+    '骰戏就是世界流行的快艇骰子（Yatzy，北美常称 Yahtzee）：一到四人同时进行，每人有自己的五颗骰子；每回合最多掷三次。开局可选斯堪的纳维亚 Yatzy、北美 Yahtzee 或四季骰规则；经典规则还可启用 EX 骰。全部格子填满后比总分。',
   minPlayers: 1,
   maxPlayers: 4,
   order: 20,
@@ -22,6 +32,10 @@ export const yatzyCatalog: GameCatalog = {
     '北美 Yahtzee：共 13 格，上区奖励 35 分。三条/四条得五颗总和；葫芦 25；小顺 30；大顺 40；Yahtzee 五同 50；机会为总和。',
     '北美 Yahtzee 的额外五同：Yahtzee 格已填 50 后，再掷出五同每格额外 +100；若 Yahtzee 格与对应点数上区格都已填，Joker 规则让五同在葫芦/小顺/大顺格按 25/30/40 计分。',
     'EX 骰：开局时每人额外掷一颗骰子放在供应区；自己的回合中任何时候，都可以选一颗手上的骰子与供应骰置换，不消耗掷骰次数。',
+    '四季骰：开局随机一个季节，本局固定使用该季节原有的 5 颗骰子；每季只包含 3 种元素（两个丰富元素、一个欠缺元素），不使用 EX 骰。',
+    '四季骰元素区：当季 3 种元素各一格，两个丰富元素按图标数 ×2，欠缺元素按图标数 ×3；三格合计达到 30 分奖励 25 分。',
+    '四季骰符号区：星标每颗 ×4；水晶点数合计 ×2；步数合计 ×2；抽牌每颗 ×15；转化每颗 ×5。',
+    '四季骰组合区：三相调和（当季 3 元素各至少 1 个）20 分；星晶共鸣（星标 ≥2 且水晶 ≥6）30 分；星·晶·牌（星标、水晶、抽牌各至少 1 个）40 分；五步同值（5 颗步数全同）40 分；元素之潮（当季最多的元素图标数 ×3）。',
     '全部格子填满后结算：上区 + 上区奖励 + 五同奖励（北美）+ 下区；总分最高者获胜，同分并列。',
   ],
   options: [
@@ -42,11 +56,12 @@ export const yatzyCatalog: GameCatalog = {
       id: 'variant',
       label: '计分规则',
       description:
-        '斯堪的纳维亚 Yatzy 共 15 格、上区奖励 50；北美 Yahtzee 共 13 格、上区奖励 35，并带额外五同奖励与 Joker。',
+        '斯堪的纳维亚 Yatzy 共 15 格、上区奖励 50；北美 Yahtzee 共 13 格、上区奖励 35，并带额外五同奖励与 Joker；四季骰共 13 格，开局随机一个季节并使用该季原有的 5 颗骰子。',
       type: 'select',
       choices: [
         { value: 'scandinavian', label: '斯堪的纳维亚 Yatzy' },
         { value: 'american', label: '北美 Yahtzee' },
+        { value: 'seasons', label: '四季骰（随机季节）' },
       ],
       default: 'scandinavian',
     },
@@ -54,7 +69,7 @@ export const yatzyCatalog: GameCatalog = {
       id: 'exDie',
       label: 'EX 骰',
       description:
-        '开局每人额外掷一颗骰子放进供应区；自己的回合中随时可以用手上骰子与它置换，不消耗掷骰次数。',
+        '开局每人额外掷一颗骰子放进供应区；自己的回合中随时可以用手上骰子与它置换，不消耗掷骰次数。仅经典规则生效，四季骰固定不使用 EX 骰。',
       type: 'select',
       choices: [
         { value: '0', label: '不使用' },
@@ -65,7 +80,9 @@ export const yatzyCatalog: GameCatalog = {
   ],
 };
 
-export const yatzyVariants = ['scandinavian', 'american'] as const;
+export const yatzyClassicVariants = ['scandinavian', 'american'] as const;
+export type YatzyClassicVariant = (typeof yatzyClassicVariants)[number];
+export const yatzyVariants = [...yatzyClassicVariants, 'seasons'] as const;
 export type YatzyVariant = (typeof yatzyVariants)[number];
 
 export const yatzyOptionsSchema = z
@@ -77,7 +94,7 @@ export const yatzyOptionsSchema = z
   .strict();
 export type YatzyOptions = z.infer<typeof yatzyOptionsSchema>;
 
-export const yatzyCategorySchema = z.enum([
+const yatzyCategoryValues = [
   'ones',
   'twos',
   'threes',
@@ -93,11 +110,48 @@ export const yatzyCategorySchema = z.enum([
   'fullHouse',
   'chance',
   'yatzy',
-]);
+  'elementWater',
+  'elementEarth',
+  'elementFire',
+  'elementAir',
+  'stars',
+  'crystals',
+  'steps',
+  'cards',
+  'transmute',
+  'triad',
+  'starCrystal',
+  'starCrystalCard',
+  'allPips',
+  'elementTide',
+] as const;
+
+export const yatzyCategorySchema = z.enum(yatzyCategoryValues);
 
 export type YatzyCategory = z.infer<typeof yatzyCategorySchema>;
 
-export const YATZY_CATEGORIES: readonly YatzyCategory[] = yatzyCategorySchema.options;
+/** 经典 15 格（斯堪的纳维亚）。四季骰用独立的季节类别集合，不会混入这里。 */
+export const YATZY_CATEGORIES: readonly YatzyCategory[] = [
+  'ones',
+  'twos',
+  'threes',
+  'fours',
+  'fives',
+  'sixes',
+  'onePair',
+  'twoPairs',
+  'threeOfAKind',
+  'fourOfAKind',
+  'smallStraight',
+  'largeStraight',
+  'fullHouse',
+  'chance',
+  'yatzy',
+];
+
+/** 全部协议的格子（经典 + 四季），用于视图里保持完整 Record。 */
+export const YATZY_ALL_CATEGORIES: readonly YatzyCategory[] = yatzyCategoryValues;
+
 
 export const YATZY_UPPER: readonly YatzyCategory[] = [
   'ones',
@@ -136,17 +190,26 @@ export const YATZY_AMERICAN_CATEGORIES: readonly YatzyCategory[] = [
   ...YATZY_AMERICAN_LOWER,
 ];
 
-export const YATZY_VARIANT_CATEGORIES: Record<YatzyVariant, readonly YatzyCategory[]> = {
+export const YATZY_VARIANT_CATEGORIES: Record<
+  YatzyClassicVariant,
+  readonly YatzyCategory[]
+> = {
   scandinavian: YATZY_CATEGORIES,
   american: YATZY_AMERICAN_CATEGORIES,
 };
 
-export const YATZY_VARIANT_UPPER: Record<YatzyVariant, readonly YatzyCategory[]> = {
+export const YATZY_VARIANT_UPPER: Record<
+  YatzyClassicVariant,
+  readonly YatzyCategory[]
+> = {
   scandinavian: YATZY_UPPER,
   american: YATZY_UPPER,
 };
 
-export const YATZY_VARIANT_LOWER: Record<YatzyVariant, readonly YatzyCategory[]> = {
+export const YATZY_VARIANT_LOWER: Record<
+  YatzyClassicVariant,
+  readonly YatzyCategory[]
+> = {
   scandinavian: YATZY_LOWER,
   american: YATZY_AMERICAN_LOWER,
 };
@@ -154,14 +217,105 @@ export const YATZY_VARIANT_LOWER: Record<YatzyVariant, readonly YatzyCategory[]>
 export const YATZY_VARIANT_LABELS: Record<YatzyVariant, string> = {
   scandinavian: '斯堪的纳维亚 Yatzy',
   american: '北美 Yahtzee',
+  seasons: '四季骰',
 };
 
-/** 上区奖励门槛：两种规则都是 63 分，但奖励分不同。 */
+/** 元素 → 元素区格子。 */
+export const YATZY_ELEMENT_CATEGORIES: Record<YatzyElement, YatzyCategory> = {
+  water: 'elementWater',
+  earth: 'elementEarth',
+  fire: 'elementFire',
+  air: 'elementAir',
+};
+
+export const YATZY_SEASON_SYMBOL_CATEGORIES: readonly YatzyCategory[] = [
+  'stars',
+  'crystals',
+  'steps',
+  'cards',
+  'transmute',
+];
+
+export const YATZY_SEASON_COMBO_CATEGORIES: readonly YatzyCategory[] = [
+  'triad',
+  'starCrystal',
+  'starCrystalCard',
+  'allPips',
+  'elementTide',
+];
+
+export const YATZY_SEASON_LOWER: readonly YatzyCategory[] = [
+  ...YATZY_SEASON_SYMBOL_CATEGORIES,
+  ...YATZY_SEASON_COMBO_CATEGORIES,
+];
+
+/** 每季元素区 3 格：两个丰富元素在前，欠缺元素在最后。 */
+export const YATZY_SEASON_UPPER: Record<YatzySeason, readonly YatzyCategory[]> = {
+  winter: ['elementWater', 'elementAir', 'elementFire'],
+  spring: ['elementEarth', 'elementWater', 'elementAir'],
+  summer: ['elementFire', 'elementEarth', 'elementWater'],
+  autumn: ['elementAir', 'elementFire', 'elementEarth'],
+};
+
+export const YATZY_SEASON_CATEGORIES: Record<YatzySeason, readonly YatzyCategory[]> = {
+  winter: [...YATZY_SEASON_UPPER.winter, ...YATZY_SEASON_LOWER],
+  spring: [...YATZY_SEASON_UPPER.spring, ...YATZY_SEASON_LOWER],
+  summer: [...YATZY_SEASON_UPPER.summer, ...YATZY_SEASON_LOWER],
+  autumn: [...YATZY_SEASON_UPPER.autumn, ...YATZY_SEASON_LOWER],
+};
+
+/** 某格的元素区乘数：丰富元素 ×2、欠缺元素 ×3、其余 0。 */
+export function yatzyElementMultiplier(
+  season: YatzySeason,
+  category: YatzyCategory,
+): number {
+  const info = YATZY_SEASON_INFO[season];
+  const element = yatzyElements.find(
+    (candidate) => YATZY_ELEMENT_CATEGORIES[candidate] === category,
+  );
+  if (!element) return 0;
+  if (info.richElements.includes(element)) return 2;
+  if (info.scarceElement === element) return 3;
+  return 0;
+}
+
+export function yatzyCategoriesFor(
+  variant: YatzyVariant,
+  season?: YatzySeason | null,
+): readonly YatzyCategory[] {
+  if (variant === 'seasons') return YATZY_SEASON_CATEGORIES[season ?? 'winter'];
+  return YATZY_VARIANT_CATEGORIES[variant];
+}
+
+export function yatzyUpperFor(
+  variant: YatzyVariant,
+  season?: YatzySeason | null,
+): readonly YatzyCategory[] {
+  if (variant === 'seasons') return YATZY_SEASON_UPPER[season ?? 'winter'];
+  return YATZY_VARIANT_UPPER[variant];
+}
+
+export function yatzyLowerFor(
+  variant: YatzyVariant,
+  season?: YatzySeason | null,
+): readonly YatzyCategory[] {
+  if (variant === 'seasons') return YATZY_SEASON_LOWER;
+  return YATZY_VARIANT_LOWER[variant];
+}
+
+export function yatzyUpperBonusTarget(variant: YatzyVariant): number {
+  return variant === 'seasons' ? 30 : 63;
+}
+
+/** 经典上区奖励门槛 63；四季骰元素区奖励门槛 30。 */
 export const YATZY_UPPER_BONUS_TARGET = 63;
 export const YATZY_UPPER_BONUS = 50;
+export const YATZY_SEASON_UPPER_BONUS_TARGET = 30;
+export const YATZY_SEASON_UPPER_BONUS = 25;
 export const YATZY_VARIANT_UPPER_BONUS: Record<YatzyVariant, number> = {
   scandinavian: 50,
   american: 35,
+  seasons: 25,
 };
 
 export interface YatzyPlayerView {
@@ -206,8 +360,10 @@ export interface YatzyPlayerView {
 export interface YatzyGameView {
   /** 本局采用的计分规则 */
   variant: YatzyVariant;
-  /** 是否启用 EX 骰 */
+  /** 是否启用 EX 骰（四季骰固定为 false） */
   exDie: boolean;
+  /** 四季骰本局随机到的季节；经典规则为 null */
+  season: YatzySeason | null;
   /** 当前共享回合，1–maxRounds；结束后固定为 maxRounds */
   round: number;
   maxRounds: number;

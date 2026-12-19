@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RandomSource } from '@bgx/protocol';
-import { YATZY_CATEGORIES, type YatzyCategory } from '@bgx/protocol/games/yatzy';
+import { YATZY_CATEGORIES, YATZY_SEASON_CATEGORIES, type YatzyCategory } from '@bgx/protocol/games/yatzy';
 import {
   scoreCategory,
   totalOf,
@@ -447,5 +447,61 @@ describe('yatzy engine: 北美规则与 EX 骰', () => {
     expect(totalOf(scores, 'american', 100)).toBe(150);
     expect(yatzy.view(state, 0, true).players[0].yahtzeeBonus).toBe(100);
     expect(yatzy.view(state, 0, true).players[0].total).toBe(150);
+  });
+});
+
+
+describe('yatzy engine: 四季骰', () => {
+  it('开局随机一个季节，使用该季 5 颗骰，固定 13 格且不启用 EX 骰', () => {
+    const state = yatzy.setup(2, { variant: 'seasons', exDie: '1' }, fakeRng(1));
+    expect(state.season).toBe('winter');
+    expect(state.exDie).toBe(false);
+    const view = yatzy.view(state, null, true);
+    expect(view.variant).toBe('seasons');
+    expect(view.season).toBe('winter');
+    expect(view.maxRounds).toBe(13);
+    expect(view.players.map((entry) => entry.supplyDie)).toEqual([null, null]);
+    expect(YATZY_SEASON_CATEGORIES.winter).toHaveLength(13);
+  });
+
+  it('四季计分：丰富元素 ×2、欠缺元素 ×3，符号与组合按骰面统计', () => {
+    const dice = [1, 1, 1, 1, 1];
+    expect(scoreCategory('elementWater', dice, 'seasons', {}, 'winter')).toBe(8);
+    expect(scoreCategory('elementFire', dice, 'seasons', {}, 'winter')).toBe(9);
+    expect(scoreCategory('elementEarth', dice, 'seasons', {}, 'winter')).toBe(0);
+    expect(scoreCategory('stars', dice, 'seasons', {}, 'winter')).toBe(12);
+    expect(scoreCategory('crystals', dice, 'seasons', {}, 'winter')).toBe(6);
+    expect(scoreCategory('steps', dice, 'seasons', {}, 'winter')).toBe(10);
+    expect(scoreCategory('cards', dice, 'seasons', {}, 'winter')).toBe(15);
+    expect(scoreCategory('transmute', dice, 'seasons', {}, 'winter')).toBe(0);
+    expect(scoreCategory('starCrystal', dice, 'seasons', {}, 'winter')).toBe(0);
+    expect(scoreCategory('starCrystalCard', dice, 'seasons', {}, 'winter')).toBe(40);
+    expect(scoreCategory('allPips', dice, 'seasons', {}, 'winter')).toBe(40);
+    expect(scoreCategory('elementTide', dice, 'seasons', {}, 'winter')).toBe(12);
+    expect(scoreCategory('triad', dice, 'seasons', {}, 'winter')).toBe(0);
+  });
+
+  it('四季上区奖励门槛 30、奖励 25，总分按当季计算', () => {
+    const scores = { elementWater: 10, elementAir: 10, elementFire: 10 };
+    expect(upperSubtotalOf(scores, 'seasons', 'winter')).toBe(30);
+    expect(upperBonusOf(scores, 'seasons', 'winter')).toBe(25);
+    expect(totalOf(scores, 'seasons', 0, 'winter')).toBe(55);
+  });
+
+  it('当季没有的元素格不可填，填分后照常进入下一轮并记录骰面', () => {
+    const state = stateWith(
+      { variant: 'seasons', season: 'winter', exDie: false, round: 1 },
+      { dice: [1, 1, 1, 1, 1], rollsUsed: 1 },
+    );
+    const blocked = yatzy.reduce(state, 0, { type: 'score', category: 'elementEarth' }, ctx);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) expect(blocked.code).toBe('category_unavailable');
+
+    const result = yatzy.reduce(state, 0, { type: 'score', category: 'stars' }, ctx);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.state.players[0].scores.stars).toBe(12);
+    expect(result.state.round).toBe(2);
+    expect(result.state.players[0].diceByCategory.stars).toEqual([1, 1, 1, 1, 1]);
   });
 });
