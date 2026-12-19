@@ -347,6 +347,10 @@ export function scoreSeasonCategoryFromStats(
         ? 50
         : 0;
     }
+    case 'fifteenTruth':
+      return stats.crystals === 15
+        ? yatzyElements.reduce((total, element) => total + stats[element], 0) * 6
+        : 0;
     default:
       return 0;
   }
@@ -587,7 +591,7 @@ function playerView(
   const waiting = !finished && !globalFinished && filled >= round;
   const active = !finished && !waiting && !globalFinished;
   const yahtzeeBonus = player.yahtzeeBonus ?? 0;
-  // 经典规则保持旧版 15 格视图（北美多出的 pair 格为 null），四季只返回当季 14 格。
+  // 经典规则保持旧版 15 格视图（北美多出的 pair 格为 null），四季只返回当季 15 格。
   const viewCategories = variant === 'seasons' ? categories : YATZY_CATEGORIES;
 
   const scores = Object.fromEntries(

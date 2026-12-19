@@ -34,7 +34,7 @@ export const yatzyCatalog: GameCatalog = {
     'EX 骰：开局时每人额外掷一颗骰子放在供应区；自己的回合中任何时候，都可以选一颗手上的骰子与供应骰置换，不消耗掷骰次数。',
     '四季骰：开局随机一个季节，本局固定使用该季节原有的 5 颗骰子；每季只包含 3 种元素（最富足、次富足、最稀有），不使用 EX 骰。',
     '四季骰上区：当季 3 种元素各一格，按图标数计分，最富足 ×1、次富足 ×2、最稀有 ×3；唤能每颗 ×4、水晶点数合计 ×2、步数合计 ×2、抽牌每颗 ×15、晶化每颗 ×5；上区合计达到 30 分奖励 25 分。',
-    '四季骰下区：三素均衡（当季 3 种元素的数量相同且各至少 1 个）35 分；十全盛宴（五颗骰子元素总数为 10）20 分；六圆晶（每颗骰子都只能是 6 水晶、抽牌或晶化骰面，且三种都出现）40 分；五步同值（5 颗步数全同）40 分；生命药剂（当季最多的元素图标数 ×4）；十全老人（同时包含步数 1、2、3，当季三种元素，6 水晶骰面，抽牌，晶化和唤能）50 分。',
+    '四季骰下区：三素均衡（当季 3 种元素的数量相同且各至少 1 个）35 分；十全盛宴（五颗骰子元素总数为 10）20 分；六圆晶（每颗骰子都只能是 6 水晶、抽牌或晶化骰面，且三种都出现）40 分；五步同值（5 颗步数全同）40 分；生命药剂（当季最多的元素图标数 ×4）；十全老人（同时包含步数 1、2、3，当季三种元素，6 水晶骰面，抽牌，晶化和唤能）50 分；十五之理（五颗骰子水晶总数恰好为 15 时，按元素图标总数每颗 6 分）。',
     '全部格子填满后结算：上区 + 上区奖励 + 五同奖励（北美）+ 下区；总分最高者获胜，同分并列。',
   ],
   options: [
@@ -55,7 +55,7 @@ export const yatzyCatalog: GameCatalog = {
       id: 'variant',
       label: '计分规则',
       description:
-        '斯堪的纳维亚 Yatzy 共 15 格、上区奖励 50；北美 Yahtzee 共 13 格、上区奖励 35，并带额外五同奖励与 Joker；四季骰共 14 格，开局随机一个季节并使用该季原有的 5 颗骰子。',
+        '斯堪的纳维亚 Yatzy 共 15 格、上区奖励 50；北美 Yahtzee 共 13 格、上区奖励 35，并带额外五同奖励与 Joker；四季骰共 15 格，开局随机一个季节并使用该季原有的 5 颗骰子。',
       type: 'select',
       choices: [
         { value: 'scandinavian', label: '斯堪的纳维亚 Yatzy' },
@@ -124,6 +124,7 @@ const yatzyCategoryValues = [
   'allPips',
   'elementTide',
   'tenElders',
+  'fifteenTruth',
 ] as const;
 
 export const yatzyCategorySchema = z.enum(yatzyCategoryValues);
@@ -243,9 +244,10 @@ export const YATZY_SEASON_COMBO_CATEGORIES: readonly YatzyCategory[] = [
   'allPips',
   'elementTide',
   'tenElders',
+  'fifteenTruth',
 ];
 
-/** 四季骰下区：6 个组合格（含十全老人）。 */
+/** 四季骰下区：7 个组合格（含十全老人、十五之理）。 */
 export const YATZY_SEASON_LOWER: readonly YatzyCategory[] = YATZY_SEASON_COMBO_CATEGORIES;
 
 /** 每季上区：3 个元素格（最富足、次富足、最稀有）加 5 个符号格。 */

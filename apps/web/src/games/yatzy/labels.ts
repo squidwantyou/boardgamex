@@ -38,6 +38,7 @@ export const YATZY_LABELS: Record<YatzyCategory, string> = {
   allPips: '五步同值',
   elementTide: '生命药剂',
   tenElders: '十全老人',
+  fifteenTruth: '十五之理',
 };
 
 /** 北美规则里五同格叫 Yahtzee。 */

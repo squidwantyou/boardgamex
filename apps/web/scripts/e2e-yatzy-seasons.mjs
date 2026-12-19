@@ -11,7 +11,7 @@ const BASE_PATH = process.env.BGX_BASE_PATH ?? '';
 const SOCKET_PATH = process.env.BGX_SOCKET_PATH ?? '/socket.io';
 const BASE = `${ORIGIN}${BASE_PATH}`;
 const SYMBOL_CATEGORIES = ['stars', 'crystals', 'steps', 'cards', 'transmute'];
-const COMBO_CATEGORIES = ['triad', 'starCrystal', 'starCrystalCard', 'allPips', 'elementTide', 'tenElders'];
+const COMBO_CATEGORIES = ['triad', 'starCrystal', 'starCrystalCard', 'allPips', 'elementTide', 'tenElders', 'fifteenTruth'];
 const SEASON_ELEMENTS = {
   winter: ['elementWater', 'elementAir', 'elementFire'],
   spring: ['elementEarth', 'elementWater', 'elementAir'],
@@ -132,10 +132,10 @@ async function main() {
   const game = started.game;
   const player = game.players[0];
   check(
-    '四季骰开局：随机季节、14 格、5 颗骰子、关闭 EX',
+    '四季骰开局：随机季节、15 格、5 颗骰子、关闭 EX',
     ['winter', 'spring', 'summer', 'autumn'].includes(game.season) &&
       game.variant === 'seasons' &&
-      game.maxRounds === 14 &&
+      game.maxRounds === 15 &&
       game.exDie === false &&
       player.supplyDie === null &&
       player.dice.length === 5,
@@ -161,12 +161,12 @@ async function main() {
   const finalPlayer = view.game.players[0];
   const filled = Object.entries(finalPlayer.scores).filter(([, score]) => score !== null);
   check(
-    '四季骰 14 格填满即终局',
+    '四季骰 15 格填满即终局',
     view.status === 'finished' &&
       view.game.finished === true &&
-      view.game.maxRounds === 14 &&
+      view.game.maxRounds === 15 &&
       view.game.season === game.season &&
-      filled.length === 14 &&
+      filled.length === 15 &&
       elements.every((category) => finalPlayer.scores[category] !== null) &&
       !(missing in finalPlayer.scores),
   );

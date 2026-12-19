@@ -452,16 +452,16 @@ describe('yatzy engine: 北美规则与 EX 骰', () => {
 
 
 describe('yatzy engine: 四季骰', () => {
-  it('开局随机一个季节，使用该季 5 颗骰，固定 14 格且不启用 EX 骰', () => {
+  it('开局随机一个季节，使用该季 5 颗骰，固定 15 格且不启用 EX 骰', () => {
     const state = yatzy.setup(2, { variant: 'seasons', exDie: '1' }, fakeRng(1));
     expect(state.season).toBe('winter');
     expect(state.exDie).toBe(false);
     const view = yatzy.view(state, null, true);
     expect(view.variant).toBe('seasons');
     expect(view.season).toBe('winter');
-    expect(view.maxRounds).toBe(14);
+    expect(view.maxRounds).toBe(15);
     expect(view.players.map((entry) => entry.supplyDie)).toEqual([null, null]);
-    expect(YATZY_SEASON_CATEGORIES.winter).toHaveLength(14);
+    expect(YATZY_SEASON_CATEGORIES.winter).toHaveLength(15);
   });
 
   it('四季计分：最富足×1、次富足×2、最稀有×3，符号与组合按新规则计分', () => {
@@ -480,14 +480,19 @@ describe('yatzy engine: 四季骰', () => {
     expect(scoreCategory('elementTide', dice, 'seasons', {}, 'winter')).toBe(16);
     expect(scoreCategory('triad', dice, 'seasons', {}, 'winter')).toBe(0);
     expect(scoreCategory('tenElders', dice, 'seasons', {}, 'winter')).toBe(0);
+    expect(scoreCategory('fifteenTruth', dice, 'seasons', {}, 'winter')).toBe(0);
   });
 
-  it('四季组合计分：三素均衡 35、十全盛宴 20、六圆晶 40、十全老人 50', () => {
+  it('四季组合计分：三素均衡 35、十全盛宴 20、六圆晶 40、十全老人 50、十五之理', () => {
     expect(scoreCategory('triad', [1, 1, 3, 5, 5], 'seasons', {}, 'winter')).toBe(35);
     expect(scoreCategory('starCrystal', [1, 3, 2, 1, 1], 'seasons', {}, 'winter')).toBe(20);
     expect(scoreCategory('starCrystalCard', [2, 5, 1, 2, 2], 'seasons', {}, 'winter')).toBe(40);
     expect(scoreCategory('tenElders', [1, 5, 1, 6, 3], 'seasons', {}, 'winter')).toBe(50);
     expect(scoreCategory('tenElders', [1, 1, 3, 5, 5], 'seasons', {}, 'winter')).toBe(0);
+    // 冬季：6+6+3 水晶共 15，元素共 6 个（2+2+2），每个元素 6 分。
+    expect(scoreCategory('fifteenTruth', [3, 5, 6, 2, 3], 'seasons', {}, 'winter')).toBe(36);
+    // 水晶总数为 16 时不得分。
+    expect(scoreCategory('fifteenTruth', [3, 5, 6, 2, 4], 'seasons', {}, 'winter')).toBe(0);
   });
 
   it('四季上区奖励门槛 30、奖励 25，总分按当季计算', () => {
