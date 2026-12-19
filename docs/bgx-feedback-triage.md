@@ -31,6 +31,7 @@
 | 164 | 12-14 17:32 | 其他 | 请无视 #156/#157；宝箱与土心回合末结算保持原样；放逐二次点击把提交按钮放更易找的位置即可 | 四季 | 已处理（四季班 12-15 23:04 按裁定关闭 #156/#157/#163，并给 #162 补按钮吸顶，T9.40） | 12-15 06:01 框架班 inbox 整理转出；四季班 12-16 04:04 交接确认已按裁定执行 |
 | 165 | 12-14 17:34 | 建议 | 「结束回合」和「撤回」按钮放到不同位置（可右对齐，注意手机版），「结束回合」可为红色 | 四季 | 已修复（四季班 12-15 23:04 部署 `index-uWOx4LXX.js` / CSS `index-DPBlWEcI.css`，T9.41） | 12-15 06:01 框架班 inbox 整理转出；四季班改 `bgx_seasons/src/web/Panel.tsx` 与 `table.css` |
 | 141 | 12-08 10:08 | 建议 | 自己的棋盘上落点/被炸的 UI 与对手棋盘不一致；炸空标记太不显眼 | 框架 | 已修复（12-19 06:04 部署，提交 `17e30a1`，入口 `index-BSEO4Xuk.js` / CSS `index-BUW_4UBC.css`） | 12-19 06:01 框架班从 DB（`game_id='plane-bomb'`）补录；`apps/web/src/games/plane-bomb/PlaneBombGame.tsx` 弹着格不再叠加飞机底图类，双方统一 `○/✕/💥`（miss 由 `·` 改 `○`）；`apps/web/src/styles.css` 提高 `.pb-miss` 对比度；SSR 对拍通过 |
+| 167 | 12-19 11:46 | 建议 | 主页显示每个游戏的 Elo 排行榜单 | 框架 | 已修复（2026-12-20 06:06 部署，提交 `4b6e441`，入口 `index-DjYkAnXx.js` / CSS `index-PrSY6Sti.css`） | 12-20 06:01 框架班 inbox 补录。实现：`GET /api/leaderboards` 每游戏 top5+参与人数（默认 5，范围 1..20，只取已结算真人），大厅 `Leaderboards` 卡片展示，昵称链接主页；server 27 文件 195 tests、SSR 1923 次 5.906ms，线上双视口截图 `apps/web/shots/202612200604-leaderboard/`，点击昵称进 `/p/:id`。 |
 
 ## 新增条目的格式
 
