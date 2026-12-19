@@ -22,7 +22,7 @@ export const plugin: GamePlugin<
   actionType: (action) => action.type,
   actionSchema: yatzyActionSchema,
   optionSchema: yatzyOptionsSchema,
-  defaultOptions: { opponents: '0' },
+  defaultOptions: { opponents: '0', variant: 'scandinavian', exDie: '0' },
   botCount: (options) => Number(options.opponents ?? 0),
   botAction: (state, seat) => yatzyBotAction(state, seat),
 };

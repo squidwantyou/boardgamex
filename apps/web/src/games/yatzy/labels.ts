@@ -1,4 +1,4 @@
-import type { YatzyCategory } from '@bgx/protocol/games/yatzy';
+import type { YatzyCategory, YatzyVariant } from '@bgx/protocol/games/yatzy';
 
 /** 计分格的中文名；UI、规则提示和战绩图共用，避免三处文案漂移。 */
 export const YATZY_LABELS: Record<YatzyCategory, string> = {
@@ -19,6 +19,18 @@ export const YATZY_LABELS: Record<YatzyCategory, string> = {
   yatzy: 'Yatzy',
 };
 
+/** 北美规则里五同格叫 Yahtzee。 */
+export const YATZY_AMERICAN_LABELS: Record<YatzyCategory, string> = {
+  ...YATZY_LABELS,
+  yatzy: 'Yahtzee',
+};
+
 export const YATZY_SHORT_LABELS: Record<YatzyCategory, string> = {
   ...YATZY_LABELS,
 };
+
+export function yatzyLabelsFor(
+  variant: YatzyVariant,
+): Record<YatzyCategory, string> {
+  return variant === 'american' ? YATZY_AMERICAN_LABELS : YATZY_LABELS;
+}

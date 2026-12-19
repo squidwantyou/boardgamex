@@ -158,6 +158,8 @@ async function main() {
       guestWaiting.game === null,
   );
 
+  // 框架要求：除房主外的入座玩家准备后，房主才能开始。
+  await api(`/api/matches/${publicId}/ready`, { method: 'POST', cookie: guest.sid, body: { ready: true } });
   await api(`/api/matches/${publicId}/start`, { method: 'POST', cookie: host.sid });
   const hostStarted = await joinRoom(hostSocket, publicId);
   const guestStarted = await joinRoom(guestSocket, publicId);
@@ -276,6 +278,9 @@ async function main() {
     const user = await api('/api/me');
     await api(`/api/matches/${fourId}/join`, { method: 'POST', cookie: user.sid });
     guests.push(user);
+  }
+  for (const guest of guests) {
+    await api(`/api/matches/${fourId}/ready`, { method: 'POST', cookie: guest.sid, body: { ready: true } });
   }
   await api(`/api/matches/${fourId}/start`, { method: 'POST', cookie: host.sid });
   const fourView = await joinRoom(hostSocket, fourId);

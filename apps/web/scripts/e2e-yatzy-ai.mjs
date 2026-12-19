@@ -15,6 +15,11 @@ const CATEGORIES = [
   'onePair', 'twoPairs', 'threeOfAKind', 'fourOfAKind',
   'smallStraight', 'largeStraight', 'fullHouse', 'chance', 'yatzy',
 ];
+const AMERICAN_CATEGORIES = [
+  'ones', 'twos', 'threes', 'fours', 'fives', 'sixes',
+  'threeOfAKind', 'fourOfAKind', 'fullHouse',
+  'smallStraight', 'largeStraight', 'yatzy', 'chance',
+];
 
 let failures = 0;
 function check(name, ok, extra = '') {
@@ -164,6 +169,86 @@ async function main() {
     fourStarted.playerCount === 4 && fourStarted.players.filter((p) => p.bot).length === 3,
   );
 
+  // 北美计分表 + EX 骰：验证运行时能加载american表，AI 按 13 格打完。
+  const american = (await api('/api/matches', {
+    method: 'POST',
+    cookie: hostCookie,
+    body: {
+      gameId: 'yatzy',
+      visibility: 'public',
+      options: { opponents: '1', variant: 'american', exDie: '1' },
+    },
+  })).data.match;
+  const americanStarted = (await api(`/api/matches/${american.id}/start`, {
+    method: 'POST',
+    cookie: hostCookie,
+    body: {},
+  })).data.match;
+  check(
+    '北美 + EX 的 AI 房补齐 1 个 AI',
+    americanStarted.playerCount === 2 && americanStarted.players.filter((p) => p.bot).length === 1,
+  );
+
+  const americanSocket = await connect(hostCookie);
+  const americanSnapshot = (await new Promise((resolve) => {
+    americanSocket.once('snapshot', resolve);
+    americanSocket.emit('join', { t: 'join', matchId: american.id });
+  })).view;
+  let americanLatest = americanSnapshot;
+  check(
+    '北美 + EX 的 AI 房按 13 回合开局',
+    americanSnapshot.game?.variant === 'american' &&
+      americanSnapshot.game?.exDie === true &&
+      americanSnapshot.game?.maxRounds === 13,
+  );
+  americanSocket.on('update', (message) => {
+    if (message.view.matchId === american.id) americanLatest = message.view;
+  });
+
+  await waitUntil(
+    () => americanLatest.players.some((p) =>
+      p.bot && Object.values(americanLatest.game?.players.find((g) => g.seat === p.seat)?.scores ?? {})
+        .some((v) => v !== null)),
+    '北美 AI 首次填分',
+  );
+  for (const [index, category] of AMERICAN_CATEGORIES.entries()) {
+    await waitUntil(
+      () => americanLatest.game && !americanLatest.game.players[0].waiting && americanLatest.status === 'active',
+      `等待人类第 ${index + 1} 次北美行动`,
+    );
+    const updatePromise = waitFor(
+      americanSocket,
+      'update',
+      (message) => message.view.game?.players[0].scores[category] !== null,
+      `人类填北美 ${category}`,
+    );
+    americanSocket.emit('action', {
+      t: 'action',
+      matchId: american.id,
+      actionId: `e2e-ai-american-${Date.now()}-${index}`,
+      action: { type: 'score', category },
+    });
+    americanLatest = (await updatePromise).view;
+    await waitUntil(
+      () => americanLatest.status === 'finished' ||
+        (americanLatest.game ? !americanLatest.game.players[0].waiting : false),
+      `第 ${index + 1} 轮北美可再次行动`,
+    );
+  }
+  await waitUntil(() => americanLatest.status === 'finished', '北美 AI 终局');
+  check(
+    '北美 + EX AI 打完 13 格且没有一对/两对分数',
+    americanLatest.status === 'finished' &&
+      americanLatest.game?.players.every((p) => p.finished) &&
+      americanLatest.players
+        .filter((p) => p.bot)
+        .every((p) => {
+          const scores = americanLatest.game?.players.find((g) => g.seat === p.seat)?.scores ?? {};
+          return AMERICAN_CATEGORIES.filter((category) => scores[category] !== null).length === 13 &&
+            scores.onePair === null && scores.twoPairs === null;
+        }),
+  );
+  americanSocket.close();
   socket.close();
   console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
   process.exit(failures === 0 ? 0 : 1);

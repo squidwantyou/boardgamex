@@ -6,6 +6,7 @@ import {
   totalOf,
   upperBonusOf,
   upperSubtotalOf,
+  yahtzeeBonusOf,
   yatzy,
   type YatzyPlayerState,
   type YatzyState,
@@ -350,5 +351,101 @@ describe('yatzy engine: view and compatibility', () => {
     const result = yatzy.reduce(yatzy.setup(2, {}, rng), 2, { type: 'roll' }, ctx);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe('not_your_turn');
+  });
+});
+
+describe('yatzy engine: 北美规则与 EX 骰', () => {
+  it('北美计分：三条/四条取五颗总和，葫芦 25，小顺 30，大顺 40', () => {
+    expect(scoreCategory('threeOfAKind', [2, 2, 2, 6, 6], 'american')).toBe(18);
+    expect(scoreCategory('fourOfAKind', [4, 4, 4, 4, 6], 'american')).toBe(22);
+    expect(scoreCategory('fullHouse', [3, 3, 3, 2, 2], 'american')).toBe(25);
+    expect(scoreCategory('smallStraight', [1, 2, 3, 4, 4], 'american')).toBe(30);
+    expect(scoreCategory('largeStraight', [2, 3, 4, 5, 6], 'american')).toBe(40);
+    expect(scoreCategory('yatzy', [5, 5, 5, 5, 5], 'american')).toBe(50);
+    expect(upperBonusOf({ ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18 }, 'american')).toBe(35);
+    expect(upperSubtotalOf({ ones: 3, twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18 })).toBe(63);
+  });
+
+  it('Joker：五同且 Yahtzee 格与该点数上区格已填时，葫芦/顺子给满分；Yahtzee 记 0 也能触发', () => {
+    expect(
+      scoreCategory('fullHouse', [6, 6, 6, 6, 6], 'american', { yatzy: 50, sixes: 0 }),
+    ).toBe(25);
+    expect(
+      scoreCategory('smallStraight', [6, 6, 6, 6, 6], 'american', { yatzy: 50, sixes: 0 }),
+    ).toBe(30);
+    expect(
+      scoreCategory('largeStraight', [6, 6, 6, 6, 6], 'american', { yatzy: 50, sixes: 0 }),
+    ).toBe(40);
+    // 上区对应点数格没填时不触发 Joker。
+    expect(scoreCategory('fullHouse', [6, 6, 6, 6, 6], 'american', { yatzy: 50 })).toBe(0);
+    // free joker：Yahtzee 格记 0 也算已填。
+    expect(
+      scoreCategory('fullHouse', [6, 6, 6, 6, 6], 'american', { yatzy: 0, sixes: 0 }),
+    ).toBe(25);
+  });
+
+  it('额外五同奖励：Yahtzee 格为 50 才 +100，记 0 不给', () => {
+    expect(yahtzeeBonusOf([6, 6, 6, 6, 6], { yatzy: 50 }, 'american')).toBe(100);
+    expect(yahtzeeBonusOf([6, 6, 6, 6, 6], { yatzy: 0 }, 'american')).toBe(0);
+    expect(yahtzeeBonusOf([6, 6, 6, 6, 6], { yatzy: 50 }, 'scandinavian')).toBe(0);
+  });
+
+  it('北美开局 13 回合、上区奖励 35；EX 骰开启时每人获得一颗 1-6 的供应骰', () => {
+    const state = yatzy.setup(2, { variant: 'american', exDie: '1' }, fakeRng(6));
+    const view = yatzy.view(state, null, true);
+    expect(view.variant).toBe('american');
+    expect(view.maxRounds).toBe(13);
+    expect(view.exDie).toBe(true);
+    expect(view.players.map((p) => p.supplyDie)).toEqual([6, 6]);
+  });
+
+  it('EX 置换：骰子进入供应区、新骰子不保留；未开启 EX 时拒绝', () => {
+    const state = stateWith(
+      { round: 1, exDie: true },
+      {
+        dice: [1, 2, 3, 4, 5],
+        held: [true, false, false, false, false],
+        rollsUsed: 3,
+        supplyDie: 4,
+      },
+    );
+    const swapped = yatzy.reduce(state, 0, { type: 'swap', index: 0 }, ctx);
+    expect(swapped.ok).toBe(true);
+    if (!swapped.ok) return;
+    expect(swapped.state.players[0].dice).toEqual([4, 2, 3, 4, 5]);
+    expect(swapped.state.players[0].held).toEqual([false, false, false, false, false]);
+    expect(swapped.state.players[0].supplyDie).toBe(1);
+    expect(swapped.events[0]).toMatchObject({ type: 'swapped', seat: 0, index: 0, die: 4, supplyDie: 1 });
+
+    const blocked = yatzy.reduce(stateWith({ exDie: false }), 0, { type: 'swap', index: 0 }, ctx);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) expect(blocked.code).toBe('ex_die_disabled');
+
+    const bad = yatzy.reduce(state, 0, { type: 'swap', index: 9 }, ctx);
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.code).toBe('bad_action');
+  });
+
+  it('北美的额外五同奖励计入总分与排名', () => {
+    const scores = {
+      ones: 0, twos: 0, threes: 0, fours: 0, fives: 0, sixes: 0,
+      threeOfAKind: 0, fourOfAKind: 0, fullHouse: 0, smallStraight: 0,
+      largeStraight: 0, chance: 0, yatzy: 50,
+    };
+    const state = stateWith(
+      {
+        round: 7,
+        variant: 'american',
+        players: [
+          {
+            ...player({ dice: [6, 6, 6, 6, 6], scores }),
+            yahtzeeBonus: 100,
+          },
+        ],
+      },
+    );
+    expect(totalOf(scores, 'american', 100)).toBe(150);
+    expect(yatzy.view(state, 0, true).players[0].yahtzeeBonus).toBe(100);
+    expect(yatzy.view(state, 0, true).players[0].total).toBe(150);
   });
 });

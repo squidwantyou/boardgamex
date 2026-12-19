@@ -1,12 +1,13 @@
 import {
-  YATZY_LOWER,
-  YATZY_UPPER,
+  YATZY_VARIANT_LABELS,
+  YATZY_VARIANT_LOWER,
+  YATZY_VARIANT_UPPER,
   type YatzyCategory,
   type YatzyGameView,
   type YatzyPlayerView,
 } from '@bgx/protocol/games/yatzy';
 import type { StartedMatchView } from '../types';
-import { YATZY_LABELS } from './labels';
+import { yatzyLabelsFor } from './labels';
 
 /**
  * 把已结束的 Yatzy 玩家计分表画成一张 1080×1350 的 PNG。
@@ -148,38 +149,42 @@ function drawScoreRow(
   category: YatzyCategory,
   score: number | null,
   dice: number[] | null,
+  labels: Record<YatzyCategory, string>,
+  rowHeight: number,
 ) {
+  const baseline = y + rowHeight * 0.6;
   setFont(ctx, 21, 500, 'serif');
   ctx.fillStyle = INK;
   ctx.textAlign = 'left';
-  ctx.fillText(YATZY_LABELS[category], x + 4, y + 36);
+  ctx.fillText(labels[category], x + 4, baseline);
 
   // 每格保留当时掷出的五颗骰子；旧对局没有记录时用一条短横线降级。
-  const mini = 30;
+  const mini = rowHeight < 56 ? 24 : 30;
   const gap = 3;
   if (score !== null) {
     if (dice) {
+      const diceTop = y + (rowHeight - 4 - mini) / 2;
       for (let index = 0; index < dice.length; index += 1) {
-        drawDie(ctx, x + 96 + index * (mini + gap), y + 15, mini, dice[index]);
+        drawDie(ctx, x + 96 + index * (mini + gap), diceTop, mini, dice[index]);
       }
     } else {
       setFont(ctx, 13, 500, 'sans');
       ctx.fillStyle = MUTED;
       ctx.textAlign = 'left';
-      ctx.fillText('—', x + 102, y + 36);
+      ctx.fillText('—', x + 102, baseline);
     }
   }
 
   setFont(ctx, 23, 700, 'sans');
   ctx.fillStyle = score === 0 ? MUTED : INK;
   ctx.textAlign = 'right';
-  ctx.fillText(score === null ? '—' : String(score), x + width - 8, y + 36);
+  ctx.fillText(score === null ? '—' : String(score), x + width - 8, baseline);
 
   ctx.strokeStyle = SOFT_LINE;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.moveTo(x + 2, y + 58);
-  ctx.lineTo(x + width - 2, y + 58);
+  ctx.moveTo(x + 2, y + rowHeight - 2);
+  ctx.lineTo(x + width - 2, y + rowHeight - 2);
   ctx.stroke();
 }
 
@@ -189,10 +194,13 @@ function drawSection(
   subtitle: string,
   categories: readonly YatzyCategory[],
   player: YatzyPlayerView,
+  labels: Record<YatzyCategory, string>,
   x: number,
   top: number,
   width: number,
 ): number {
+  // 北美的下区有 13 格，压缩行高让整张表与汇总区不重叠。
+  const rowHeight = categories.length > 10 ? 44 : 60;
   setFont(ctx, 17, 700, 'sans');
   ctx.fillStyle = MUTED;
   ctx.textAlign = 'left';
@@ -212,8 +220,18 @@ function drawSection(
 
   let y = top + 24;
   for (const category of categories) {
-    drawScoreRow(ctx, x, y, width, category, player.scores[category], player.diceByCategory[category]);
-    y += 60;
+    drawScoreRow(
+      ctx,
+      x,
+      y,
+      width,
+      category,
+      player.scores[category],
+      player.diceByCategory[category],
+      labels,
+      rowHeight,
+    );
+    y += rowHeight;
   }
   return y;
 }
@@ -223,6 +241,10 @@ function render(
   player: YatzyPlayerView,
 ): HTMLCanvasElement {
   const game = view.game;
+  const variant = game.variant;
+  const labels = yatzyLabelsFor(variant);
+  const upper = YATZY_VARIANT_UPPER[variant];
+  const lower = YATZY_VARIANT_LOWER[variant];
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
@@ -244,7 +266,11 @@ function render(
   ctx.fillText('骰戏', MARGIN, 107);
   setFont(ctx, 13, 500, 'sans');
   ctx.fillStyle = MUTED;
-  ctx.fillText('YATZY · 快艇骰子 · 十五回合', MARGIN + 54, 107);
+  ctx.fillText(
+    `${YATZY_VARIANT_LABELS[variant]} · ${game.maxRounds} 回合${game.exDie ? ' · EX 骰' : ''}`,
+    MARGIN + 54,
+    107,
+  );
 
   const playerName = view.players.find((entry) => entry.seat === player.seat)?.name ?? '玩家';
   const rank = 1 + game.players.filter((entry) => entry.total > player.total).length;
@@ -289,11 +315,40 @@ function render(
   ctx.textAlign = 'left';
   ctx.fillText('每格左侧是填入时的五颗骰子', MARGIN, 262);
 
+  // EX 骰：把供应区的点数也留在战绩图上，方便回看整局。
+  if (game.exDie && player.supplyDie !== null) {
+    setFont(ctx, 12, 500, 'sans');
+    ctx.fillStyle = MUTED;
+    ctx.textAlign = 'right';
+    ctx.fillText('EX 供应骰', WIDTH - MARGIN - 40, 262);
+    drawDie(ctx, WIDTH - MARGIN - 32, 242, 32, player.supplyDie);
+  }
+
   const leftX = MARGIN;
   const rightX = 560;
   const columnWidth = 440;
-  const leftEnd = drawSection(ctx, '上区', '6 格 + 奖励', YATZY_UPPER, player, leftX, 305, columnWidth);
-  drawSection(ctx, '下区', '9 种组合', YATZY_LOWER, player, rightX, 305, columnWidth);
+  const leftEnd = drawSection(
+    ctx,
+    '上区',
+    `${upper.length} 格 + 奖励`,
+    upper,
+    player,
+    labels,
+    leftX,
+    305,
+    columnWidth,
+  );
+  const rightEnd = drawSection(
+    ctx,
+    '下区',
+    `${lower.length} 种组合`,
+    lower,
+    player,
+    labels,
+    rightX,
+    305,
+    columnWidth,
+  );
 
   // 上区小计与奖励。
   const bonusTop = leftEnd + 24;
@@ -324,35 +379,40 @@ function render(
     bonusTop + 64,
   );
 
-  const lowerTotal = Math.max(0, player.total - player.upperSubtotal - player.upperBonus);
-  const summaryY = Math.max(bonusTop + 140, 950);
+  const summaryLineY = Math.max(bonusTop + 12 + 92 + 36, rightEnd + 30, 930);
+  const summaryY = summaryLineY + 42;
 
   ctx.strokeStyle = LINE;
   ctx.beginPath();
-  ctx.moveTo(MARGIN, summaryY - 42);
-  ctx.lineTo(WIDTH - MARGIN, summaryY - 42);
+  ctx.moveTo(MARGIN, summaryLineY);
+  ctx.lineTo(WIDTH - MARGIN, summaryLineY);
   ctx.stroke();
 
-  setFont(ctx, 15, 500, 'sans');
-  ctx.fillStyle = MUTED;
-  ctx.textAlign = 'left';
-  ctx.fillText('上区', MARGIN, summaryY);
-  ctx.fillText('奖励', MARGIN + 150, summaryY);
-  ctx.fillText('下区', MARGIN + 300, summaryY);
-  ctx.fillText('总分', MARGIN + 450, summaryY);
-
-  setFont(ctx, 24, 700, 'sans');
-  ctx.fillStyle = INK;
-  ctx.fillText(String(player.upperSubtotal), MARGIN, summaryY + 36);
-  ctx.fillText(`+${player.upperBonus}`, MARGIN + 150, summaryY + 36);
-  ctx.fillText(String(lowerTotal), MARGIN + 300, summaryY + 36);
-  ctx.fillStyle = ACCENT;
-  ctx.fillText(String(player.total), MARGIN + 450, summaryY + 36);
+  const parts = [
+    { label: '上区', value: String(player.upperSubtotal) },
+    { label: '上区奖励', value: `+${player.upperBonus}` },
+    ...(variant === 'american'
+      ? [{ label: '五同奖励', value: `+${player.yahtzeeBonus}` }]
+      : []),
+    { label: '下区', value: String(player.lowerTotal) },
+    { label: '总分', value: String(player.total), accent: true },
+  ];
+  const partWidth = (WIDTH - MARGIN * 2) / parts.length;
+  parts.forEach((part, index) => {
+    const x = MARGIN + index * partWidth;
+    setFont(ctx, 15, 500, 'sans');
+    ctx.fillStyle = MUTED;
+    ctx.textAlign = 'left';
+    ctx.fillText(part.label, x, summaryY);
+    setFont(ctx, 24, 700, 'sans');
+    ctx.fillStyle = part.accent ? ACCENT : INK;
+    ctx.fillText(part.value, x, summaryY + 36);
+  });
 
   setFont(ctx, 24, 500, 'serif');
   ctx.fillStyle = INK;
   ctx.textAlign = 'left';
-  ctx.fillText('十五回合，落定。', MARGIN, 1110);
+  ctx.fillText(`${game.maxRounds} 回合，落定。`, MARGIN, 1110);
 
   setFont(ctx, 13, 500, 'sans');
   ctx.fillStyle = MUTED;

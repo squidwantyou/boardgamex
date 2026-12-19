@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { GameEvent } from '@bgx/protocol';
 import {
-  YATZY_LOWER,
-  YATZY_UPPER,
+  YATZY_VARIANT_LABELS,
+  YATZY_VARIANT_LOWER,
+  YATZY_VARIANT_UPPER,
   yatzyCatalog,
   type YatzyAction,
   type YatzyCategory,
@@ -10,7 +11,7 @@ import {
   type YatzyPlayerView,
 } from '@bgx/protocol/games/yatzy';
 import type { GamePanelProps, GameUiPlugin } from '../types';
-import { YATZY_LABELS as LABELS, YATZY_SHORT_LABELS as SHORT_LABELS } from './labels';
+import { yatzyLabelsFor } from './labels';
 import { saveResultImage } from './resultImage';
 import './styles.css';
 
@@ -24,45 +25,90 @@ const PIPS: Record<number, number[]> = {
   6: [0, 2, 3, 5, 6, 8],
 };
 
+function DieFace({ value }: { value: number }) {
+  return (
+    <span className="yz-die-face" aria-hidden>
+      {Array.from({ length: 9 }, (_, index) => (
+        <i key={index} className={`yz-pip${PIPS[value]?.includes(index) ? ' is-on' : ''}`} />
+      ))}
+    </span>
+  );
+}
+
 function Die({
   value,
   held,
+  swapTarget,
   disabled,
   onToggle,
 }: {
   value: number;
   held: boolean;
+  swapTarget: boolean;
   disabled: boolean;
   onToggle: () => void;
 }) {
   return (
     <button
       type="button"
-      className={`yz-die${held ? ' is-held' : ''}`}
+      className={`yz-die${held ? ' is-held' : ''}${swapTarget ? ' is-swap-target' : ''}`}
       onClick={onToggle}
       disabled={disabled}
-      aria-pressed={held}
-      aria-label={`${value} 点${held ? '，已保留' : '，点按保留'}`}
+      aria-pressed={swapTarget ? undefined : held}
+      aria-label={
+        swapTarget
+          ? `${value} 点，点按与供应骰置换`
+          : `${value} 点${held ? '，已保留' : '，点按保留'}`
+      }
     >
-      <span className="yz-die-face" aria-hidden>
-        {Array.from({ length: 9 }, (_, index) => (
-          <i key={index} className={`yz-pip${PIPS[value]?.includes(index) ? ' is-on' : ''}`} />
-        ))}
+      <DieFace value={value} />
+      <span className="yz-die-caption">
+        {swapTarget ? '与供应骰置换' : held ? '保留' : '点按保留'}
       </span>
-      <span className="yz-die-caption">{held ? '保留' : '点按保留'}</span>
     </button>
+  );
+}
+
+function SupplyDie({
+  value,
+  armed,
+  disabled,
+  onToggle,
+}: {
+  value: number;
+  armed: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="yz-supply">
+      <span className="yz-supply-label">EX 供应区</span>
+      <button
+        type="button"
+        className={`yz-die yz-supply-die${armed ? ' is-armed' : ''}`}
+        onClick={onToggle}
+        disabled={disabled}
+        aria-pressed={armed}
+        aria-label={armed ? `${value} 点供应骰，再点一下取消置换` : `${value} 点供应骰，点按后选择手上骰子置换`}
+      >
+        <DieFace value={value} />
+        <span className="yz-die-caption">{armed ? '选一颗手上骰子' : '点按置换'}</span>
+      </button>
+    </div>
   );
 }
 
 function ScoreRows({
   categories,
   player,
+  labels,
   locked,
   pending,
   onPick,
 }: {
   categories: readonly YatzyCategory[];
   player: YatzyPlayerView;
+  labels: Record<YatzyCategory, string>;
   locked: boolean;
   pending: YatzyCategory | null;
   onPick: (category: YatzyCategory) => void;
@@ -73,6 +119,7 @@ function ScoreRows({
         const score = player.scores[category];
         const used = score !== null;
         const potential = player.potential[category];
+        const bonus = !used && player.potentialYahtzeeBonus > 0;
         return (
           <button
             key={category}
@@ -80,11 +127,18 @@ function ScoreRows({
             className={`yz-row${used ? ' is-used' : ''}${pending === category ? ' is-pending' : ''}`}
             onClick={() => onPick(category)}
             disabled={used || locked || player.finished}
-            aria-label={`${LABELS[category]}${used ? `，已得 ${score} 分` : `，当前可填 ${potential ?? 0} 分`}`}
+            aria-label={`${labels[category]}${used ? `，已得 ${score} 分` : `，当前可填 ${potential ?? 0} 分${bonus ? `，另有五同奖励 ${player.potentialYahtzeeBonus} 分` : ''}`}`}
           >
-            <span className="yz-row-label">{LABELS[category]}</span>
+            <span className="yz-row-label">{labels[category]}</span>
             <span className="yz-row-score">
-              {used ? score : <span className="yz-row-potential">{potential ?? 0}</span>}
+              {used ? (
+                score
+              ) : (
+                <span className="yz-row-potential">
+                  {potential ?? 0}
+                  {bonus && <em className="yz-row-bonus">+{player.potentialYahtzeeBonus}</em>}
+                </span>
+              )}
             </span>
           </button>
         );
@@ -161,9 +215,10 @@ function eventText(
 ): string | null {
   const seat = typeof event.seat === 'number' ? event.seat : null;
   const who = seat === null ? '有人' : playerName(view, seat);
+  const labels = yatzyLabelsFor(view.game.variant);
   switch (event.type) {
     case 'match_started':
-      return `${view.players.length} 人同时开局，每人五颗骰子。`;
+      return `${view.players.length} 人同时开局，每人五颗骰子${view.game.exDie ? '和一颗 EX 供应骰' : ''}。`;
     case 'round_started':
       return `第 ${String(event.round ?? '')} 轮开始，所有人重新掷骰。`;
     case 'rolled': {
@@ -172,13 +227,16 @@ function eventText(
     }
     case 'held':
       return `${who} ${event.held ? '保留' : '放回'}第 ${Number(event.index) + 1} 颗骰子。`;
+    case 'swapped':
+      return `${who} 把第 ${Number(event.index) + 1} 颗骰子（${String(event.die ?? '')}）与供应骰（${String(event.supplyDie ?? '')}）置换。`;
     case 'scored': {
       const category = event.category as YatzyCategory;
-      const label = LABELS[category] ?? '一格';
-      return `${who} 把${label}填成 ${String(event.points ?? 0)} 分${event.waiting ? '，等待其他人' : ''}。`;
+      const label = labels[category] ?? '一格';
+      const bonus = Number(event.yahtzeeBonus ?? 0);
+      return `${who} 把${label}填成 ${String(event.points ?? 0)} 分${bonus > 0 ? `，另加五同奖励 ${bonus} 分` : ''}${event.waiting ? '，等待其他人' : ''}。`;
     }
     case 'game_over':
-      return '十五回合结束，比分已定。';
+      return `${view.game.maxRounds} 回合结束，比分已定。`;
     default:
       return null;
   }
@@ -222,8 +280,13 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
   const game = view.game;
   const [activeSeat, setActiveSeat] = useState<number | null>(mySeat);
   const [pending, setPending] = useState<YatzyCategory | null>(null);
+  const [swapArmed, setSwapArmed] = useState(false);
   const [savingImage, setSavingImage] = useState(false);
   const [imageState, setImageState] = useState<'idle' | 'done' | 'error'>('idle');
+
+  const labels = yatzyLabelsFor(game.variant);
+  const upperCategories = YATZY_VARIANT_UPPER[game.variant];
+  const lowerCategories = YATZY_VARIANT_LOWER[game.variant];
 
   useEffect(() => {
     if (mySeat !== null) {
@@ -250,6 +313,7 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
 
   useEffect(() => {
     setPending(null);
+    setSwapArmed(false);
     setImageState('idle');
   }, [activeSeat]);
 
@@ -258,7 +322,11 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
   }, [player, pending]);
 
   if (!player) {
-    return <div className="yz"><p className="yz-live-empty">正在等待玩家…</p></div>;
+    return (
+      <div className="yz">
+        <p className="yz-live-empty">正在等待玩家…</p>
+      </div>
+    );
   }
 
   function send(action: YatzyAction) {
@@ -269,6 +337,7 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
   function roll() {
     if (locked || game.finished || player.rollsLeft <= 0 || player.held.every(Boolean)) return;
     setPending(null);
+    setSwapArmed(false);
     send({ type: 'roll' });
   }
 
@@ -277,9 +346,26 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
     send({ type: 'hold', index, held: !player.held[index] });
   }
 
+  function clickDie(index: number) {
+    if (swapArmed) {
+      setSwapArmed(false);
+      setPending(null);
+      send({ type: 'swap', index });
+      return;
+    }
+    toggleHold(index);
+  }
+
+  function toggleSwap() {
+    if (locked || game.finished || !game.exDie || player.supplyDie === null) return;
+    setPending(null);
+    setSwapArmed((armed) => !armed);
+  }
+
   function score(category: YatzyCategory) {
     if (locked || game.finished || player.scores[category] !== null) return;
     setPending(null);
+    setSwapArmed(false);
     send({ type: 'score', category });
   }
 
@@ -298,12 +384,13 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
   }
 
   const pendingPoints = pending === null ? 0 : (player.potential[pending] ?? 0);
+  const pendingBonus = pending === null ? 0 : player.potentialYahtzeeBonus;
   const allHeld = player.held.every(Boolean);
   const waiting = player.waiting || (player.finished && !game.finished);
   const idleText = player.waiting
     ? '这一轮已经填分，等待其他玩家。'
     : player.finished
-      ? '十五格已经填满，等待其他玩家结算。'
+      ? '全部格子已经填满，等待其他玩家结算。'
       : !isSelf
         ? '这是其他玩家的计分表。切回自己的标签页操作。'
         : '';
@@ -329,7 +416,8 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
                 {isSelf && <em>你</em>}
               </p>
               <p className="yz-player-sub">
-                {rankLabel(game.players, player.seat)} / {game.players.length} 人 · 总分 {player.total}
+                {YATZY_VARIANT_LABELS[game.variant]} · {rankLabel(game.players, player.seat)} /{' '}
+                {game.players.length} 人 · 总分 {player.total}
               </p>
             </div>
             <span className={`yz-state${waiting ? ' is-waiting' : ''}`}>
@@ -347,7 +435,9 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
                 第 <b>{game.round}</b> / {game.maxRounds} 回合
               </span>
               <span className={player.rollsLeft > 0 ? '' : 'is-muted'}>
-                {game.finished ? '十五回合已结束' : `还可掷 ${player.rollsLeft} 次`}
+                {game.finished
+                  ? `${game.maxRounds} 回合已结束`
+                  : `还可掷 ${player.rollsLeft} 次`}
               </span>
             </div>
           </div>
@@ -361,16 +451,34 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
             </div>
           ) : (
             <>
-              <div className="yz-dice-row" aria-label={`${playerName(view, player.seat)}的五颗骰子`}>
-                {player.dice.map((value, index) => (
-                  <Die
-                    key={index}
-                    value={value}
-                    held={player.held[index]}
-                    disabled={locked || game.finished || player.rollsLeft <= 0}
-                    onToggle={() => toggleHold(index)}
+              <div className="yz-tray">
+                <div
+                  className="yz-dice-row"
+                  aria-label={`${playerName(view, player.seat)}的五颗骰子`}
+                >
+                  {player.dice.map((value, index) => (
+                    <Die
+                      key={index}
+                      value={value}
+                      held={player.held[index]}
+                      swapTarget={swapArmed}
+                      disabled={
+                        locked ||
+                        game.finished ||
+                        (!swapArmed && player.rollsLeft <= 0)
+                      }
+                      onToggle={() => clickDie(index)}
+                    />
+                  ))}
+                </div>
+                {game.exDie && player.supplyDie !== null && (
+                  <SupplyDie
+                    value={player.supplyDie}
+                    armed={swapArmed}
+                    disabled={locked || game.finished}
+                    onToggle={toggleSwap}
                   />
-                ))}
+                )}
               </div>
 
               <div className="yz-controls">
@@ -389,11 +497,17 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
                 <span className="yz-hint">
                   {game.finished
                     ? '这一局已经结算'
-                    : player.rollsLeft <= 0
-                      ? '没有重掷机会了，选一个格子填入'
-                      : allHeld
-                        ? '五颗都保留了；放回一颗才能重掷'
-                        : '点骰子保留，再掷其余的点数'}
+                    : swapArmed
+                      ? '点一颗手上的骰子，与 EX 供应骰置换'
+                      : player.rollsLeft <= 0
+                        ? game.exDie
+                          ? '没有重掷机会了；可以置换 EX 骰或直接填分'
+                          : '没有重掷机会了，选一个格子填入'
+                        : allHeld
+                          ? '五颗都保留了；放回一颗才能重掷'
+                          : game.exDie
+                            ? '点骰子保留；也可以点 EX 供应骰来置换'
+                            : '点骰子保留，再掷其余的点数'}
                 </span>
               </div>
             </>
@@ -405,15 +519,21 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
                 {!isSelf
                   ? `这是 ${playerName(view, player.seat)} 的计分表。`
                   : game.players.length === 1
-                    ? '十五回合结束。这局已经计入你的单人挑战记录。'
-                    : `十五回合结束。你排${rankLabel(game.players, player.seat)}，共 ${game.players.length} 人。`}
+                    ? `${game.maxRounds} 回合结束。这局已经计入你的单人挑战记录。`
+                    : `${game.maxRounds} 回合结束。你排${rankLabel(game.players, player.seat)}，共 ${game.players.length} 人。`}
               </span>
             ) : player.waiting ? (
               <span>这一轮已经填分，等待其他玩家完成。</span>
             ) : pending ? (
               <>
                 <span>
-                  已选 <b>{SHORT_LABELS[pending]}</b>，填入可得 <b>{pendingPoints}</b> 分
+                  已选 <b>{labels[pending]}</b>，填入可得{' '}
+                  <b>{pendingPoints + pendingBonus}</b> 分
+                  {pendingBonus > 0 && (
+                    <span className="yz-confirm-bonus">
+                      （含额外五同 +{pendingBonus}）
+                    </span>
+                  )}
                 </span>
                 <span className="yz-confirm-actions">
                   <button type="button" className="btn btn-primary btn-sm" onClick={() => score(pending)}>
@@ -435,11 +555,12 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
             <section className="yz-section" aria-label="上区">
               <div className="yz-section-head">
                 <h2>上区</h2>
-                <span>凑满 {player.upperBonusTarget} 分奖 50</span>
+                <span>凑满 {player.upperBonusTarget} 分奖 {player.upperBonusValue}</span>
               </div>
               <ScoreRows
-                categories={YATZY_UPPER}
+                categories={upperCategories}
                 player={player}
+                labels={labels}
                 locked={locked}
                 pending={pending}
                 onPick={setPending}
@@ -449,7 +570,9 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
                   小计 <b>{player.upperSubtotal}</b> / {player.upperBonusTarget}
                 </span>
                 <span className={player.upperBonus > 0 ? 'is-earned' : ''}>
-                  {player.upperBonus > 0 ? '+50 已达成' : '奖励 +50'}
+                  {player.upperBonus > 0
+                    ? `+${player.upperBonusValue} 已达成`
+                    : `奖励 +${player.upperBonusValue}`}
                 </span>
               </div>
               <div className="yz-bonus-track" aria-hidden>
@@ -464,15 +587,28 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
             <section className="yz-section" aria-label="下区">
               <div className="yz-section-head">
                 <h2>下区</h2>
-                <span>九种组合</span>
+                <span>
+                  {lowerCategories.length} 种组合 · 小计 {player.lowerTotal}
+                </span>
               </div>
               <ScoreRows
-                categories={YATZY_LOWER}
+                categories={lowerCategories}
                 player={player}
+                labels={labels}
                 locked={locked}
                 pending={pending}
                 onPick={setPending}
               />
+              {game.variant === 'american' && (
+                <div className="yz-bonus">
+                  <span>
+                    额外五同奖励 <b>{player.yahtzeeBonus}</b>
+                  </span>
+                  <span className={player.yahtzeeBonus > 0 ? 'is-earned' : ''}>
+                    {player.yahtzeeBonus > 0 ? '已累计' : 'Yahtzee 格填 50 后每颗 +100'}
+                  </span>
+                </div>
+              )}
             </section>
           </div>
 
@@ -480,7 +616,7 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
             <div className="yz-result">
               <div className="yz-result-copy">
                 <strong>保存这张战绩图</strong>
-                <span>包含这位玩家的十五格分数和每格原始骰子；只在本机处理，不上传。</span>
+                <span>包含这位玩家的全部格子分数和每格原始骰子；只在本机处理，不上传。</span>
               </div>
               <button
                 type="button"
@@ -522,14 +658,14 @@ export const plugin: GameUiPlugin<YatzyGameView> = {
     if (mySeat === null) return `观战中 · ${game.players.length} 人同时挑战`;
     if (!mine) return '等待入座';
     if (mine.waiting) return `第 ${game.round} 轮 · 已填分，等待其他人`;
-    if (mine.finished) return '十五格已填满，等待结算';
+    if (mine.finished) return '全部格子已填满，等待结算';
     if (mine.rollsLeft <= 0) return `第 ${game.round} 轮 · 选一个格子填入`;
     return `第 ${game.round} 轮，掷骰或直接填分`;
   },
   statusLine(view) {
     const game = view.game;
-    if (game.finished) return `共 ${game.players.length} 人 · 十五回合已结束`;
-    return `第 ${game.round} 轮 · ${game.players.length} 人同时行动 · 各自独立计分`;
+    if (game.finished) return `共 ${game.players.length} 人 · ${game.maxRounds} 回合已结束`;
+    return `第 ${game.round} 轮 · ${game.players.length} 人同时行动 · ${YATZY_VARIANT_LABELS[game.variant]}`;
   },
   playerBadge(view, seat) {
     const player = view.game.players.find((p) => p.seat === seat);
@@ -546,11 +682,15 @@ export const plugin: GameUiPlugin<YatzyGameView> = {
       return { text: `第 ${String(event.round ?? '')} 轮开始，所有人重新掷骰`, tone: 'info' };
     }
     if (event.type === 'scored' && typeof event.category === 'string') {
-      const label = LABELS[event.category as YatzyCategory] ?? '这一格';
-      return { text: `${label} +${String(event.points ?? 0)} 分`, tone: 'success' };
+      const label = yatzyLabelsFor('scandinavian')[event.category as YatzyCategory] ?? '这一格';
+      const bonus = Number(event.yahtzeeBonus ?? 0);
+      return {
+        text: `${label} +${String(event.points ?? 0)} 分${bonus > 0 ? `（含五同奖励 +${bonus}）` : ''}`,
+        tone: 'success',
+      };
     }
     if (event.type === 'game_over') {
-      return { text: '十五回合结束，比分已定', tone: 'success' };
+      return { text: '全部回合结束，比分已定', tone: 'success' };
     }
     return null;
   },

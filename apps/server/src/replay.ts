@@ -47,7 +47,11 @@ function recoverReplay(row: MatchRow, engine: AnyGamePlugin, playerCount: number
   let state: unknown;
   const frames: Array<{ seq: number; state: unknown; events: GameEvent[] }> = [];
   try {
-    state = engine.setup(playerCount, engine.optionSchema.parse(JSON.parse(row.options)), createRng(row.seed || row.id));
+    state = engine.setup(
+      playerCount,
+      engine.optionSchema.parse({ ...engine.defaultOptions, ...JSON.parse(row.options) }),
+      createRng(row.seed || row.id),
+    );
     frames.push({ seq: Number(actions[0]!.seq) - 1, state, events: [] });
     for (const action of actions) {
       const parsed = engine.actionSchema.parse(JSON.parse(action.payload));
