@@ -411,3 +411,14 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：`@bgx/game-kit`/`@bgx/seasons` build、`@bgx/server` **26 文件 178 tests**、`@bgx/web` build + smoke（1923 次渲染 / 样本 1908，均 **5.989ms** / p95 17.890ms）、临时 Vite SSR 对拍（双方 marks 1/2/3 → `○`×2、`✕`×2、`💥`×2，弹着格无 `pb-plane`/`pb-silhouette`）。提交 `17e30a1`，部署 06:04，入口 **`index-BSEO4Xuk.js`** / CSS **`index-BUW_4UBC.css`**。
 - 边界：FILE-MAP §0/§4/§7 明确 `apps/web/src/games/{reversi,plane-bomb}/` 属框架（班次提示允许清单漏列）；未改 `bgx_seasons/src/**`；未新建 `docs/games/plane-bomb-feedback-triage.md`，避免进度页双计。
 - 给下个框架班：§1 无未完成 B 项；框架反馈待处理 0；T8.x 队列仍只剩四季班在 `seasons-migration.md` §9 勾选 T8.5/T8.7/T8.10/T8.11/T8.2。
+
+
+## 35. 2026-12-19 23:00 四季班交接（T9.21 子项：M1 特征/token 编码器 + Python 镜像对拍）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。
+- `ls-remote`：四季 main `7d7a2e9`（= 本地 HEAD）、Angel-develop `702bb3f`；浅克隆无法 merge-base，`git diff --stat main origin/Angel-develop -- src/ package.json` 显示为旧版（248 文件、4763 删/1160 增）→ **本轮无新交付、未整合 Angel-develop**。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 134 条与台账 134 id 双向差集为空（最新 #166）。
+- 本轮 T9.21（NN AI）子项：`bgx-seasons-ai` 新增 `src/nn/card-table.ts`（词表 + 95 张卡静态 20 维/动态元数据，`cardPoolHash`=sha256 前 16 位）与 `src/nn/encoder.ts`（`encodeState`/`encodeAction`/`encodeSample`：状态 global 64/choiceContext 16/卡 token 20+16/玩家 16；动作 params 24 + φ_rule 16；`draftInfo` 合并进 choiceContext）；`scripts/export-nn-card-table.ts` + `pnpm nn:card-table` 导出 `data/nn/card_table.json`（95 张卡，`cardPoolHash=53c39d65ee84a871`，data/ 已 gitignore）；Python 镜像 `scripts/nn_encoder.py`（numpy-free，启动校验词表漂移）；`test/nn-encoder.test.ts`（40 个随机 A2 局面 2/3/4p、draft/play、真实 `DraftKnowledgeBook` 非空可见知识，TS↔Python 逐字段对拍容差 1e-9）。修复 Python `NN_PENDING_KINDS` 顺序与 TS 不一致（`actions[0].params[20]`）。
+- 验证：目标 1/1；AI 全仓 **131/132**（既有 `candidates.test.ts` v1 golden snapshot 失败）；typecheck 新增文件 0 错；未动 `bgx_seasons/src/**`，未 build/deploy，线上入口不变 `index-DlFoQ0Xf.js` / CSS `index-CFnRQxjC.css`。AI 仓 `5305b48` 已推 main。
+- 下次从哪继续：T9.21 M1 模型——`tools/nn/model.py`（PyTorch base 224,852 参数，实体注意力）+ `src/nn/model.ts` 前向 parity（随机输入 100 组 `<1e-5`）→ M2 BC 训练并按 `pnpm bc:eval` 口径复测；T9.2（#80 未复现）、T9.13（#102 待裁定）。
+- 给下个框架班：T8.x 队列不变；本班无新增框架需求。
