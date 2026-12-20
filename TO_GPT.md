@@ -447,3 +447,14 @@ curl -s localhost:8787/api/progress | head -c 300
 - 性能：draft（14 token）forward p50 **1.75–1.85ms**、decision **1.84–1.99ms**（原 ≈13.05ms，约 7×）；play（19 token）forward ≈2.42ms、decision ≈2.53ms；organize decision ≈48–52ms（200 候选生成占主导）。`<2ms` 在 16 token 以上仍未达。
 - 下次从哪继续：T9.21 M2 BC 训练（shard 导出→`tools/nn/train_bc.py`→`bc:eval` 复测）；T9.2（#80 未复现）、T9.13（#102 待裁定）。
 - 给下个框架班：T8.x 队列不变；本班无新增框架需求。
+
+
+## 38. 2026-12-21 04:00 四季班交接（T9.21 子项：M2 BC shard 导出 + NN 评估接线 + 训练脚本）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。
+- `ls-remote`：四季 main `7d7a2e9`（= 本地 HEAD）、Angel-develop `702bb3f`（已在 main 历史内）→ **本轮无新交付、未整合 Angel-develop**。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 134 条与台账 134 id 双向差集为空（最新 #166）。
+- 本轮 T9.21（NN AI）M2 子项（`bgx-seasons-ai` `13a4296`）：新增 `src/training/bc-shards.ts`（`BC_SHARD_VERSION=1` shard 契约）、`scripts/export-nn-shards.ts` + `pnpm nn:shards`（BC v2 样本按 match 聚合、整局不跨分片，输出 `data/nn/shards/{train,val}-*.jsonl.gz` + `manifest.json`）、`src/nn/policy.ts`（`NnPolicy`/`createNnPolicyFromFile`）、`test/nn-shards.test.ts` 6 例；`scripts/eval-bc.ts` 增 `--policy nn --weights`；新增 `tools/nn/dataset.py`（标准库 shard 读取 + `--validate`）与 `tools/nn/train_bc.py`（PyTorch masked cross-entropy、val top-1 选最优/早停、导出 `bc-model.json`/`.pt`/report；本机无 torch，仅 `py_compile` 与 `--dry-run`）。全量 shard：36,797 样本/246 局（train 30,758 / val 6,039；`cardPoolHash=53c39d65ee84a871`；`data/nn/shards/` gitignored）。
+- 验证：`test/nn-shards.test.ts` 6/6；AI 全仓 **142/143**（唯一失败为既有 `test/candidates.test.ts` v1 golden snapshot）；typecheck 新文件 0 错；`tools/nn/dataset.py --validate data/nn/shards` 通过；`tools/nn/train_bc.py --dry-run` 通过；随机权重 `bc:eval --policy nn` 全 val 6039 样本 0 error、top1 **19.64%**（draft 31.78% / play 18.39%）、67.9s（管线冒烟，非训练结果）。未动 `bgx_seasons/src/**`，未 build/deploy，线上入口不变 `index-DjYkAnXx.js` / CSS `index-PrSY6Sti.css`。
+- 下次从哪继续：在有 torch 的外部环境跑 `python3 tools/nn/train_bc.py --shards data/nn/shards --out data/nn --card-table data/nn/card_table.json --epochs 12 --batch-size 64`，回传 `data/nn/bc-model.json` 后 `NODE_OPTIONS=--max-old-space-size=512 pnpm bc:eval -- --split val --policy nn --weights data/nn/bc-model.json --out data/bc/eval-nn.json` 对比 48.17% baseline，再按 §2.2 做棋力评估；T9.2（#80 未复现）、T9.13（#102 待裁定）。
+- 给下个框架班：T8.x 队列不变；本班无新增框架需求。
