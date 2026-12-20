@@ -545,26 +545,40 @@ body.pv-body {
   border-bottom-color: var(--pv-accent);
 }
 .pv-options {
-  display: grid;
+  display: block;
+}
+/* 复用共享的 GameOptions，仅在本页改成纵向和纸排法。 */
+.pv-options .game-options {
   gap: 18px;
 }
-.pv-option {
-  display: grid;
-  gap: 8px;
+/* 四季的 console.css 会按 #option-consoleMode 把共享组件排成三列/两列；
+   大厅折页里选项区较窄，始终按单列阅读。 */
+.pv-options .game-options:has(#option-consoleMode) {
+  display: flex;
+  flex-direction: column;
 }
-.pv-option-label {
+.pv-options .game-options:has(#option-consoleMode) > .option-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pv-options .option-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+.pv-options .option-label {
   font-size: 10.5px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--pv-muted);
 }
-.pv-option select {
+.pv-options .option-select {
   width: 100%;
   appearance: none;
   border: 0;
   border-bottom: 1px solid var(--pv-line-strong);
   border-radius: 0;
-  background: transparent;
+  background-color: transparent;
   padding: 6px 22px 8px 0;
   font-family: var(--pv-serif);
   font-size: 15px;
@@ -577,16 +591,20 @@ body.pv-body {
   background-size: 5px 5px, 5px 5px;
   background-repeat: no-repeat;
 }
-.pv-option select:focus {
+.pv-options .option-select:focus {
   outline: none;
   border-color: var(--pv-accent);
+  box-shadow: none;
 }
-.pv-checks {
+.pv-options .option-select:disabled {
+  opacity: 0.65;
+}
+.pv-options .option-choices {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 22px;
 }
-.pv-check {
+.pv-options .option-check {
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -595,7 +613,7 @@ body.pv-body {
   color: var(--pv-ink-soft);
   cursor: pointer;
 }
-.pv-check input {
+.pv-options .option-check input {
   appearance: none;
   display: grid;
   place-items: center;
@@ -606,11 +624,11 @@ body.pv-body {
   background: transparent;
   cursor: pointer;
 }
-.pv-check input:checked {
+.pv-options .option-check input:checked {
   border-color: var(--pv-accent);
   background: var(--pv-accent);
 }
-.pv-check input:checked::after {
+.pv-options .option-check input:checked::after {
   content: '';
   width: 4px;
   height: 7px;
@@ -618,9 +636,16 @@ body.pv-body {
   border-width: 0 1px 1px 0;
   transform: rotate(42deg) translate(-1px, -1px);
 }
-.pv-check input:disabled {
+.pv-options .option-check input:disabled {
   opacity: 0.35;
   cursor: default;
+}
+.pv-options .option-desc {
+  margin: 0;
+  font-family: var(--pv-serif);
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--pv-muted);
 }
 
 /* ---------- 你的对局（私密房关掉页面也能回来） ---------- */

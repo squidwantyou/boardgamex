@@ -171,6 +171,9 @@
       · 验证：`@bgx/game-kit`/`@bgx/seasons` build、`@bgx/server` **26 文件 178 tests**、`@bgx/web` build（`index-BSEO4Xuk.js` / `index-BUW_4UBC.css`）、smoke 1923 次渲染 / 样本 1908，均 **5.989ms** / p95 17.890ms；临时 Vite SSR 对拍双方 marks 1/2/3 → `○`×2、`✕`×2、`💥`×2，弹着格无 `pb-plane`/`pb-silhouette`。
       · 边界：FILE-MAP §0/§4/§7 明确 `apps/web/src/games/{reversi,plane-bomb}/` 归框架（班次提示允许清单漏列）；未改 `bgx_seasons/**`；#141 在框架台账记为单条，未新建 `docs/games/plane-bomb-feedback-triage.md`，避免进度页双计。
 
+- [ ] **B37 统一开局选项组件 + 大厅补回选项说明**（2026-12-21 自选）：大厅 `Preview.tsx` 的 `OptionRow` 与房间/等待页 `components/GameOptions.tsx` 是两套实现，大厅完全不展示 `GameOptionDefinition.description` 与多选项说明。目标：删掉 Preview 的重复实现，改用共享 `GameOptions`；保留大厅和纸/极主题版式，把扩展包、规则变体等说明显示出来；同步清理 `.pv-option*` 旧样式。
+      · 验证：game-kit/seasons build、`@bgx/server` tests、web build、SSR smoke、线上 Desktop/390 截图（规则展开、切游戏、无 pageerror/横向溢出）。
+
 - [x] **B36 / #167 大厅 Elo 排行榜**（2026-12-20 06:06 完成，提交 `4b6e441`，部署 `index-DjYkAnXx.js` / `index-PrSY6Sti.css`）：大厅「规则与设置」下新增 5 张榜单卡，每游戏展示参与人数与前 5 名（名次/昵称/Elo，昵称链接 `/p/:id`；局数胜负平在 title 提示）；空榜给「还没有结算的对局」。服务端新增 `apps/server/src/leaderboards.ts` 与 `GET /api/leaderboards?limit=`（默认 5，1..20），只读 `player_ratings` 已结算真人（`games>0`、排除 `bot:%`），按 Elo/局数/昵称稳定排序；协议加 `EloLeaderboard` 类型，game-kit 加 `api.leaderboards()`，大厅每 30 秒与聚焦刷新。测试新增 `leaderboards.test.ts` 2 例，server **27 文件 195 tests**；web build、SSR 1923 次均 5.906ms；线上接口 5 游戏、桌面/手机截图 `apps/web/shots/202612200604-leaderboard/`（5 卡 × 5 行、25 个主页链接、无横向溢出、无 pageerror，点击昵称进主页）。
 
 ## §2 规则

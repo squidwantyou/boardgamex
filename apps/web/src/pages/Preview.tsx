@@ -1,7 +1,7 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { GameOptionDefinition } from '@bgx/protocol';
 import { FeedbackDialog } from '../components/FeedbackDialog';
+import { GameOptions } from '../components/GameOptions';
 import { Leaderboards } from '../components/Leaderboards';
 import { Toast } from '../components/Toast';
 import { hueOf, timeAgo } from '../lib/format';
@@ -11,71 +11,6 @@ import '../styles/preview.css';
 import { ThemeSwitch } from '../lib/theme';
 
 const SEAT_CN = ['一', '二', '三', '四', '五', '六'];
-
-function OptionRow({
-  def,
-  value,
-  disabled,
-  onChange,
-}: {
-  def: GameOptionDefinition;
-  value: unknown;
-  disabled: boolean;
-  onChange: (patch: Record<string, unknown>) => void;
-}) {
-  const isMulti = def.type === 'multi';
-  const selected = Array.isArray(value) ? value : value ? [String(value)] : [];
-
-  if (isMulti) {
-    return (
-      <div className="pv-option">
-        <span className="pv-option-label">{def.label}</span>
-        <div className="pv-checks">
-          {def.choices.map((choice) => {
-            const checked = selected.includes(choice.value);
-            const locked = Boolean(choice.disabled && !checked);
-            return (
-              <label className="pv-check" key={choice.value} title={locked ? choice.description : undefined}>
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  disabled={disabled || locked}
-                  onChange={() => {
-                    const next = checked
-                      ? selected.filter((item) => item !== choice.value)
-                      : [...selected, choice.value];
-                    onChange({ [def.id]: next });
-                  }}
-                />
-                <span>{choice.label}</span>
-              </label>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="pv-option">
-      <label className="pv-option-label" htmlFor={`pv-option-${def.id}`}>
-        {def.label}
-      </label>
-      <select
-        id={`pv-option-${def.id}`}
-        value={typeof value === 'string' ? value : ''}
-        disabled={disabled}
-        onChange={(event: ChangeEvent<HTMLSelectElement>) => onChange({ [def.id]: event.target.value })}
-      >
-        {def.choices.map((choice) => (
-          <option key={choice.value} value={choice.value} disabled={choice.disabled && choice.value !== value}>
-            {choice.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
 
 export function Preview() {
   const {
@@ -302,17 +237,14 @@ export function Preview() {
               </ul>
               {options.length > 0 && (
                 <div className="pv-options">
-                  {options.map((def) => (
-                    <OptionRow
-                      key={def.id}
-                      def={def}
-                      value={createOptions[def.id] ?? def.default}
-                      disabled={creating !== null}
-                      onChange={(patch) =>
-                        setCreateOptions((prev) => ({ ...prev, ...patch }) as typeof prev)
-                      }
-                    />
-                  ))}
+                  <GameOptions
+                    definitions={options}
+                    values={createOptions}
+                    disabled={creating !== null}
+                    onChange={(patch) =>
+                      setCreateOptions((prev) => ({ ...prev, ...patch }) as typeof prev)
+                    }
+                  />
                 </div>
               )}
             </div>

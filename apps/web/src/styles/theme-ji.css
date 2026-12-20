@@ -633,17 +633,17 @@ html[data-theme='ji'] .pv-rules li::before {
 html[data-theme='ji'] .pv-rules-ext a {
   border-bottom-color: color-mix(in oklab, var(--ji-rust) 55%, transparent);
 }
-html[data-theme='ji'] .pv-option-label {
+html[data-theme='ji'] .pv-options .option-label {
   font-family: var(--mono);
   font-size: 9.5px;
   letter-spacing: 0.28em;
   color: var(--ji-rust);
 }
-html[data-theme='ji'] .pv-option select {
+html[data-theme='ji'] .pv-options .option-select {
   font-size: 16px;
   font-style: italic;
 }
-html[data-theme='ji'] .pv-check {
+html[data-theme='ji'] .pv-options .option-check {
   font-size: 14.5px;
 }
 
