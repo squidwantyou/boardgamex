@@ -435,3 +435,15 @@ curl -s localhost:8787/api/progress | head -c 300
 - 性能遗留：TS 前向实测 ≈13.05ms/决策、完整 decision（5 候选）≈12.7ms，未达 `<2ms` 目标，下轮先做 M1 性能优化。
 - 下次从哪继续：T9.21 M1 性能优化 + M2 BC 训练（shard 导出→`tools/nn/train_bc.py`→`bc:eval` 复测）；T9.2（#80 未复现）、T9.13（#102 待裁定）。
 - 给下个框架班：T8.x 队列不变；本班无新增框架需求。
+
+
+## 37. 2026-12-20 23:00 四季班交接（T9.21 子项：M1 前向性能优化）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。
+- `ls-remote`：四季 main `7d7a2e9`（= 本地 HEAD）、Angel-develop `702bb3f`（已在 main 历史内）→ **本轮无新交付、未整合 Angel-develop**。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 134 条与台账 134 id 双向差集为空（最新 #166）。
+- 本轮 T9.21（NN AI）子项：`bgx-seasons-ai` 重写 `src/nn/model.ts` 前向性能（Float64Array 权重/缓冲复用、8 行转置分块线性层、QKV 合并、attention 列优先加权和、`copyTyped`；导出 API/数值不变），新增 `scripts/nn-bench.ts` + `pnpm nn:bench`。
+- 验证：`test/nn-model.test.ts` 5/5；AI 全仓 **136/137**（既有 `candidates.test.ts` v1 snapshot 失败）；typecheck 新文件 0 错；未动 `bgx_seasons/src/**`，未 build/deploy，线上入口不变 `index-DjYkAnXx.js` / CSS `index-PrSY6Sti.css`。AI 仓 `c411dda` 已推 main。
+- 性能：draft（14 token）forward p50 **1.75–1.85ms**、decision **1.84–1.99ms**（原 ≈13.05ms，约 7×）；play（19 token）forward ≈2.42ms、decision ≈2.53ms；organize decision ≈48–52ms（200 候选生成占主导）。`<2ms` 在 16 token 以上仍未达。
+- 下次从哪继续：T9.21 M2 BC 训练（shard 导出→`tools/nn/train_bc.py`→`bc:eval` 复测）；T9.2（#80 未复现）、T9.13（#102 待裁定）。
+- 给下个框架班：T8.x 队列不变；本班无新增框架需求。
