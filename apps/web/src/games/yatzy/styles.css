@@ -639,6 +639,16 @@
   letter-spacing: 0.01em;
 }
 
+.yz-row-max {
+  margin-left: 6px;
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
 .yz-row-score {
   min-width: 2ch;
   font-size: 15px;

@@ -1215,7 +1215,10 @@ export function MatchPage() {
               <h2>提示</h2>
             </div>
             <ul className="rule-list compact">
-              {(gameUi?.meta.rules ?? ['刷新页面不会丢局，重新进入房间即可继续。']).map((rule) => (
+              {(
+                gameUi?.rulesFor?.(view?.options ?? {}) ??
+                gameUi?.meta.rules ?? ['刷新页面不会丢局，重新进入房间即可继续。']
+              ).map((rule) => (
                 <li key={rule}>{rule}</li>
               ))}
             </ul>

@@ -5,6 +5,8 @@ import {
   YATZY_VARIANT_LABELS,
   yatzyCatalog,
   yatzyLowerFor,
+  yatzyMaxScores,
+  yatzyRulesFor,
   yatzySeasonDice,
   yatzyUpperFor,
   type YatzyAction,
@@ -197,6 +199,7 @@ function ScoreRows({
   categories,
   player,
   labels,
+  maxScores,
   locked,
   pending,
   onPick,
@@ -204,6 +207,7 @@ function ScoreRows({
   categories: readonly YatzyCategory[];
   player: YatzyPlayerView;
   labels: Record<YatzyCategory, string>;
+  maxScores: Partial<Record<YatzyCategory, number>>;
   locked: boolean;
   pending: YatzyCategory | null;
   onPick: (category: YatzyCategory) => void;
@@ -214,6 +218,7 @@ function ScoreRows({
         const score = player.scores[category];
         const used = score !== null;
         const potential = player.potential[category];
+        const maxScore = maxScores[category];
         const bonus = !used && player.potentialYahtzeeBonus > 0;
         return (
           <button
@@ -224,7 +229,12 @@ function ScoreRows({
             disabled={used || locked || player.finished}
             aria-label={`${labels[category]}${used ? `，已得 ${score} 分` : `，当前可填 ${potential ?? 0} 分${bonus ? `，另有五同奖励 ${player.potentialYahtzeeBonus} 分` : ''}`}`}
           >
-            <span className="yz-row-label">{labels[category]}</span>
+            <span className="yz-row-label">
+              {labels[category]}
+              {maxScore !== undefined && (
+                <span className="yz-row-max">最高 {maxScore}</span>
+              )}
+            </span>
             <span className="yz-row-score">
               {used ? (
                 score
@@ -389,6 +399,7 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
   const [imageState, setImageState] = useState<'idle' | 'done' | 'error'>('idle');
 
   const labels = yatzyLabelsFor(game.variant, game.season);
+  const maxScores = yatzyMaxScores(game.variant, game.season);
   const upperCategories = yatzyUpperFor(game.variant, game.season);
   const lowerCategories = yatzyLowerFor(game.variant, game.season);
   const seasonInfo = game.season ? YATZY_SEASON_INFO[game.season] : null;
@@ -681,6 +692,7 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
                 categories={upperCategories}
                 player={player}
                 labels={labels}
+                maxScores={maxScores}
                 locked={locked}
                 pending={pending}
                 onPick={setPending}
@@ -715,6 +727,7 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
                 categories={lowerCategories}
                 player={player}
                 labels={labels}
+                maxScores={maxScores}
                 locked={locked}
                 pending={pending}
                 onPick={setPending}
@@ -766,6 +779,13 @@ export const plugin: GameUiPlugin<YatzyGameView> = {
     title: yatzyCatalog.name,
     icon: '🎲',
     seats: ['甲', '乙', '丙', '丁'],
+  },
+  rulesFor(options) {
+    const variant =
+      options.variant === 'american' || options.variant === 'seasons'
+        ? options.variant
+        : 'scandinavian';
+    return yatzyRulesFor(variant, options.exDie === '1');
   },
   Panel,
   headline(view, mySeat) {

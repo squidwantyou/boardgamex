@@ -223,7 +223,9 @@ export function Preview() {
             <summary>《{gameTitle}》· 规则与设置</summary>
             <div className="pv-fold-body">
               <ul className="pv-rules">
-                {(selectedUi?.meta.rules ?? []).map((rule) => (
+                {(
+                  selectedUi?.rulesFor?.(createOptions) ?? selectedUi?.meta.rules ?? []
+                ).map((rule) => (
                   <li key={rule}>{rule}</li>
                 ))}
                 {selectedGame === 'seasons' && (

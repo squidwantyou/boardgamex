@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { GameEvent, GameOptionDefinition, MatchView } from '@bgx/protocol';
+import type { GameEvent, GameOptionDefinition, GameOptionValues, MatchView } from '@bgx/protocol';
 
 /** waiting 阶段没有引擎状态；对局页只在 game 非空时调用插件。 */
 export type StartedMatchView<V = unknown> = MatchView<V> & { game: V };
@@ -45,6 +45,8 @@ export interface GamePanelProps<V = unknown> {
  */
 export interface GameUiPlugin<V = unknown> {
   meta: GameUiMeta;
+  /** 按本局选项返回展示用的规则文案；不提供时使用 meta.rules。 */
+  rulesFor?(options: GameOptionValues): string[];
   Panel: ComponentType<GamePanelProps<V>>;
   headline(view: StartedMatchView<V>, mySeat: number | null): string;
   statusLine(view: StartedMatchView<V>): string;

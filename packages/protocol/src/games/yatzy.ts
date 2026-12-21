@@ -7,9 +7,67 @@ import {
   yatzySeasons,
   type YatzyElement,
   type YatzySeason,
+  type YatzySeasonDie,
 } from './yatzy-season-dice.js';
 
 export * from './yatzy-season-dice.js';
+
+export const yatzyClassicVariants = ['scandinavian', 'american'] as const;
+export type YatzyClassicVariant = (typeof yatzyClassicVariants)[number];
+export const yatzyVariants = [...yatzyClassicVariants, 'seasons'] as const;
+export type YatzyVariant = (typeof yatzyVariants)[number];
+
+const YATZY_COMMON_RULES = [
+  '骰戏就是世界流行的「快艇骰子」（Yatzy，北美常称 Yahtzee）：1–4 人同时进行，每人有自己的 5 颗骰子。',
+  '开局可加入 1–3 个 AI 对手，并选择计分规则；经典模式还可启用 EX 骰。',
+  '每一轮所有人同时行动：各自掷骰、保留、填一格；等所有人都填完这一轮，才一起进入下一轮。',
+  '每回合最多掷三次：首掷之后可以重掷任意颗没有保留的骰子。',
+  '点一下骰子保留它，再点一下放回；保留的骰子不会被重掷。',
+  '每回合必须选一个还没用过的格子填分，可以填 0，填过就不能改。',
+] as const;
+
+const YATZY_EX_RULE =
+  'EX 骰（本局启用）：开局时每人额外掷一颗骰子放在供应区；自己的回合中任何时候，都可以选一颗手上的骰子与供应骰置换，不消耗掷骰次数。';
+
+const YATZY_MODE_RULES: Record<YatzyVariant, readonly string[]> = {
+  scandinavian: [
+    '【斯堪的纳维亚 Yatzy】本局共 15 格。',
+    '上区：一点到六点各一格，只累计对应点数的骰子；上区合计达到 63 分奖励 50 分。',
+    '下区：一对取最大对子；两对取两个不同点数对子之和；三条/四条按构成点数 ×3/×4；小顺 15、大顺 20；葫芦为严格 3+2 且计五颗总和；Yatzy 五同 50；机会为五颗骰子总和。',
+    '结算：上区 + 上区奖励 + 下区。',
+  ],
+  american: [
+    '【北美 Yahtzee】本局共 13 格。',
+    '上区：一点到六点各一格，只累计对应点数的骰子；上区合计达到 63 分奖励 35 分。',
+    '下区：三条/四条按五颗骰子总和计分；葫芦 25；小顺 30；大顺 40；Yahtzee 五同 50；机会为五颗骰子总和。',
+    '额外五同：Yahtzee 格已填 50 后，再掷出五同，其他格每格额外 +100；若 Yahtzee 格与对应点数上区格都已填，Joker 规则让五同在葫芦/小顺/大顺格分别按 25/30/40 计分。',
+    '结算：上区 + 上区奖励 + 五同奖励 + 下区。',
+  ],
+  seasons: [
+    '【四季骰】开局随机一个季节，本局固定使用该季节原有的 5 颗骰子；每季只有 3 种元素（最富足、次富足、最稀有），不使用 EX 骰。',
+    '上区（8 格）：当季 3 种元素各一格，按图标数计分，最富足 ×1、次富足 ×2、最稀有 ×3；唤能每颗 ×4、水晶点数合计 ×2、步数合计 ×2、抽牌每颗 ×15、晶化每颗 ×5；上区合计达到 30 分奖励 25 分。',
+    '下区（7 格）：三素均衡（当季 3 种元素数量相同且各至少 1 个）35 分；十全盛宴（五颗骰子元素总数为 10）20 分；六圆晶（每颗骰子都只能是 6 水晶、抽牌或晶化骰面，且三种都出现）40 分；五步同值 40 分。',
+    '下区其余：生命药剂（当季最多的元素图标数 ×4）；十全老人（同时包含步数 1、2、3，当季三种元素，6 水晶骰面，抽牌，晶化和唤能）50 分；十五之理（五颗骰子水晶总点数恰好为 15 时，按元素图标总数每颗 6 分）。',
+    '结算：上区 + 上区奖励 + 下区。',
+  ],
+};
+
+const YATZY_ALL_RULES: string[] = [
+  ...YATZY_COMMON_RULES,
+  ...YATZY_MODE_RULES.scandinavian,
+  ...YATZY_MODE_RULES.american,
+  ...YATZY_MODE_RULES.seasons,
+  YATZY_EX_RULE,
+];
+
+/** 按模式和选项返回本局要展示的规则；四季骰永远不显示 EX 规则。 */
+export function yatzyRulesFor(variant: YatzyVariant, exDie = false): string[] {
+  return [
+    ...YATZY_COMMON_RULES,
+    ...YATZY_MODE_RULES[variant],
+    ...(variant !== 'seasons' && exDie ? [YATZY_EX_RULE] : []),
+  ];
+}
 
 export const yatzyCatalog: GameCatalog = {
   id: 'yatzy',
@@ -20,23 +78,7 @@ export const yatzyCatalog: GameCatalog = {
   minPlayers: 1,
   maxPlayers: 4,
   order: 20,
-  rules: [
-    '骰戏就是世界流行的「快艇骰子」（Yatzy，北美常称 Yahtzee）：一到四人同时进行，每人有自己的五颗骰子。',
-    '开局设置里可以加入 1–3 个 AI 对手，也可以选择计分规则和是否启用 EX 骰。',
-    '每一轮所有人同时行动：各自掷骰、保留、填一格；等所有人都填完这一轮，才一起进入下一轮。',
-    '每回合最多掷三次：首掷之后可以重掷任意颗没有保留的骰子。',
-    '点一下骰子保留它，再点一下放回；保留的骰子不会被重掷。',
-    '每回合必须选一个还没用过的格子填分，可以填 0，填过就不能改。',
-    '上区（一点到六点）：只加对应点数的骰子；上区小计达到 63 分触发奖励。',
-    '斯堪的纳维亚 Yatzy：共 15 格，上区奖励 50 分。一对取最大对子；两对是两个不同点数的对子之和；三条/四条按构成点数×3/×4；小顺 15、大顺 20；葫芦为严格 3+2 且得五颗总和；Yatzy 五同 50；机会为总和。',
-    '北美 Yahtzee：共 13 格，上区奖励 35 分。三条/四条得五颗总和；葫芦 25；小顺 30；大顺 40；Yahtzee 五同 50；机会为总和。',
-    '北美 Yahtzee 的额外五同：Yahtzee 格已填 50 后，再掷出五同每格额外 +100；若 Yahtzee 格与对应点数上区格都已填，Joker 规则让五同在葫芦/小顺/大顺格按 25/30/40 计分。',
-    'EX 骰：开局时每人额外掷一颗骰子放在供应区；自己的回合中任何时候，都可以选一颗手上的骰子与供应骰置换，不消耗掷骰次数。',
-    '四季骰：开局随机一个季节，本局固定使用该季节原有的 5 颗骰子；每季只包含 3 种元素（最富足、次富足、最稀有），不使用 EX 骰。',
-    '四季骰上区：当季 3 种元素各一格，按图标数计分，最富足 ×1、次富足 ×2、最稀有 ×3；唤能每颗 ×4、水晶点数合计 ×2、步数合计 ×2、抽牌每颗 ×15、晶化每颗 ×5；上区合计达到 30 分奖励 25 分。',
-    '四季骰下区：三素均衡（当季 3 种元素的数量相同且各至少 1 个）35 分；十全盛宴（五颗骰子元素总数为 10）20 分；六圆晶（每颗骰子都只能是 6 水晶、抽牌或晶化骰面，且三种都出现）40 分；五步同值（5 颗步数全同）40 分；生命药剂（当季最多的元素图标数 ×4）；十全老人（同时包含步数 1、2、3，当季三种元素，6 水晶骰面，抽牌，晶化和唤能）50 分；十五之理（五颗骰子水晶总数恰好为 15 时，按元素图标总数每颗 6 分）。',
-    '全部格子填满后结算：上区 + 上区奖励 + 五同奖励（北美）+ 下区；总分最高者获胜，同分并列。',
-  ],
+  rules: YATZY_ALL_RULES,
   options: [
     {
       id: 'opponents',
@@ -78,11 +120,6 @@ export const yatzyCatalog: GameCatalog = {
     },
   ],
 };
-
-export const yatzyClassicVariants = ['scandinavian', 'american'] as const;
-export type YatzyClassicVariant = (typeof yatzyClassicVariants)[number];
-export const yatzyVariants = [...yatzyClassicVariants, 'seasons'] as const;
-export type YatzyVariant = (typeof yatzyVariants)[number];
 
 export const yatzyOptionsSchema = z
   .object({
@@ -319,6 +356,117 @@ export const YATZY_VARIANT_UPPER_BONUS: Record<YatzyVariant, number> = {
   american: 35,
   seasons: 25,
 };
+
+/** 经典规则的各牌型理论最高分（只看该格本身，不含上区奖励）。 */
+const YATZY_CLASSIC_MAX: Record<
+  YatzyClassicVariant,
+  Partial<Record<YatzyCategory, number>>
+> = {
+  scandinavian: {
+    ones: 5,
+    twos: 10,
+    threes: 15,
+    fours: 20,
+    fives: 25,
+    sixes: 30,
+    onePair: 12,
+    twoPairs: 22,
+    threeOfAKind: 18,
+    fourOfAKind: 24,
+    smallStraight: 15,
+    largeStraight: 20,
+    fullHouse: 28,
+    chance: 30,
+    yatzy: 50,
+  },
+  american: {
+    ones: 5,
+    twos: 10,
+    threes: 15,
+    fours: 20,
+    fives: 25,
+    sixes: 30,
+    threeOfAKind: 30,
+    fourOfAKind: 30,
+    fullHouse: 25,
+    smallStraight: 30,
+    largeStraight: 40,
+    yatzy: 50,
+    chance: 30,
+  },
+};
+
+function yatzyMaxElementsWithCrystals(
+  dice: readonly YatzySeasonDie[],
+  targetCrystals: number,
+): number {
+  let states = new Map<number, number>([[0, 0]]);
+  for (const die of dice) {
+    const next = new Map<number, number>();
+    for (const [crystals, elements] of states) {
+      for (const face of die.faces) {
+        const totalCrystals = crystals + (face.rewards.crystals ?? 0);
+        if (totalCrystals > targetCrystals) continue;
+        const totalElements =
+          elements + yatzyElements.reduce((total, element) => total + (face.rewards[element] ?? 0), 0);
+        const previous = next.get(totalCrystals);
+        if (previous === undefined || totalElements > previous) {
+          next.set(totalCrystals, totalElements);
+        }
+      }
+    }
+    states = next;
+  }
+  return states.get(targetCrystals) ?? 0;
+}
+
+function yatzySeasonMaxScores(season: YatzySeason): Partial<Record<YatzyCategory, number>> {
+  const dice = yatzySeasonDice(season);
+  const info = YATZY_SEASON_INFO[season];
+  const active = [info.element, info.secondaryElement, info.scarceElement];
+  const maxElementIcons = (element: YatzyElement) =>
+    dice.reduce(
+      (total, die) =>
+        total +
+        Math.max(...die.faces.map((face) => face.rewards[element] ?? 0)),
+      0,
+    );
+  const maxDiceWith = (predicate: (face: YatzySeasonDie['faces'][number]) => boolean) =>
+    dice.filter((die) => die.faces.some(predicate)).length;
+
+  const scores: Partial<Record<YatzyCategory, number>> = {};
+  for (const element of yatzyElements) {
+    const category = YATZY_ELEMENT_CATEGORIES[element];
+    scores[category] = maxElementIcons(element) * yatzyElementMultiplier(season, category);
+  }
+  scores.stars = maxDiceWith((face) => Boolean(face.rewards.summon)) * 4;
+  scores.crystals = dice.reduce(
+    (total, die) =>
+      total + Math.max(...die.faces.map((face) => face.rewards.crystals ?? 0)),
+    0,
+  ) * 2;
+  scores.steps =
+    dice.reduce((total, die) => total + Math.max(...die.faces.map((face) => face.pip)), 0) * 2;
+  scores.cards = maxDiceWith((face) => Boolean(face.rewards.card)) * 15;
+  scores.transmute = maxDiceWith((face) => Boolean(face.rewards.transmute)) * 5;
+  scores.triad = 35;
+  scores.starCrystal = 20;
+  scores.starCrystalCard = 40;
+  scores.allPips = 40;
+  scores.elementTide = Math.max(...active.map(maxElementIcons)) * 4;
+  scores.tenElders = 50;
+  scores.fifteenTruth = yatzyMaxElementsWithCrystals(dice, 15) * 6;
+  return scores;
+}
+
+/** 某模式（四季骰还需指定季节）的各牌型理论最高分；不支持的牌型不出现。 */
+export function yatzyMaxScores(
+  variant: YatzyVariant,
+  season?: YatzySeason | null,
+): Partial<Record<YatzyCategory, number>> {
+  if (variant === 'seasons') return yatzySeasonMaxScores(season ?? 'winter');
+  return { ...YATZY_CLASSIC_MAX[variant] };
+}
 
 export interface YatzyPlayerView {
   /** 座位号，0 起 */
