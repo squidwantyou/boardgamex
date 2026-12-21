@@ -529,3 +529,5 @@
  
 - 2026-12-21 16:26 · 骰戏四季骰计分改版（m02165，提交 `246b824`）：十全盛宴→魔法书；六圆晶→晶化魔盘（至少 3 颗骰子提供水晶才有分，得分=各骰水晶数之和 + 2×含水晶骰子数，否则 0）；唤能每个 2 分、水晶每个 1 分、步数每步 1 分、抽牌每张 6 分、晶化每个有晶化能力的骰子 3 分；五步同值 25 分；上区奖励门槛 90、奖励 35；十全老人→无需特权（至少 2 个抽牌骰子、至少 1 个唤能、当季 3 种元素、至少 1 个晶化骰子），20 分。同步协议规则/最高分、服务端计分与统计、界面标签与帮助文案、测试和 `docs/games/yatzy.md`；`bgx_seasons` 只读未改。
 - 2026-12-21 16:26 · 验证：`@bgx/server` **28 文件 198 tests** 全过；`e2e-yatzy` 23 项、`e2e-yatzy-variants` 6 项、`e2e-yatzy-seasons` 6 项、`e2e-yatzy-ai` 12 项全过；protocol/server/web build 通过；本地 Playwright 四季房检查到新名称/新分值、最高 29/25，旧名称消失，0 pageerror。部署 `bash scripts/deploy-local.sh` 于 **2026-12-21 16:26:24** 完成，healthz `{"ok":true}`，线上入口 `index-DriUZTsF.js` / CSS `index-C8LcZkVi.css`；生产 `/bgx/api/games` 已验证规则含魔法书/晶化魔盘/无需特权/90 分奖励 35 分且旧名已移除。
+ 
+- 2026-12-21 16:29 · 骰戏规则提示逐项分行（m02338，提交 `3ada4db`）：把 `YATZY_MODE_RULES` 三种模式及 `YATZY_EX_RULES` 拆成每条规则一个数组元素，界面按行显示；规则内容、计分和最高分不变。完整服务端测试 28 文件 198 项通过；本地/线上构建通过；部署 `2026-12-21 16:29:33` 完成，healthz ok，线上入口 `index-_Gaw6btw.js` / CSS `index-C8LcZkVi.css`；生产 `/bgx/api/games` 的 50 条规则中无内含换行，旧名称已不存在。`bgx_seasons` 未改。
