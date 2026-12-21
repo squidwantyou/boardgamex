@@ -1,7 +1,8 @@
 /**
  * 公开 Elo 排行榜。
  *
- * 只读取 player_ratings 里已经结算过的真人账号；默认每个游戏取前 5 名。
+ * 只读取 player_ratings 里已经结算过的真人账号；默认每个游戏取前 5 名，
+ * 独立榜单页可以一次取到 500 名（当前全部玩家规模之上）。
  * 榜单不暴露私密对局，也不参与任何结算逻辑。
  */
 import type { EloLeaderboard, EloLeaderboardEntry } from '@bgx/protocol';
@@ -9,9 +10,9 @@ import { db } from './db.js';
 import { listGames } from './games/registry.js';
 
 export const DEFAULT_LEADERBOARD_LIMIT = 5;
-const MAX_LEADERBOARD_LIMIT = 20;
+const MAX_LEADERBOARD_LIMIT = 500;
 
-/** 把调用方传入的名次数量收敛到 1..20；非法值回落到默认 5。 */
+/** 把调用方传入的名次数量收敛到 1..500；非法值回落到默认 5。 */
 export function normalizeLeaderboardLimit(limit: number | undefined): number {
   if (limit === undefined || !Number.isFinite(limit)) return DEFAULT_LEADERBOARD_LIMIT;
   return Math.max(1, Math.min(MAX_LEADERBOARD_LIMIT, Math.trunc(limit)));

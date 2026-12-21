@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { isSoloGame } from '@bgx/protocol';
-import type { EloLeaderboard, GameMeta, GameOptionValues, MatchSummary } from '@bgx/protocol';
+import type { GameMeta, GameOptionValues, MatchSummary } from '@bgx/protocol';
 import { api, errorMessage } from '../../lib/api';
 import { useMe } from '../../hooks/useMe';
 import { useToast } from '../../hooks/useToast';
@@ -9,7 +9,6 @@ import { getGameUi, listGameUis } from '../../games';
 import { defaultOptionValues } from '../../components/GameOptions';
 
 const POLL_MS = 3000;
-const LEADERBOARD_POLL_MS = 30000;
 
 /**
  * 大厅的全部状态与动作，与具体布局无关。
@@ -27,7 +26,6 @@ export function useLobby() {
     defaultOptionValues(gameUis[0]?.meta.options ?? []),
   );
   const [matches, setMatches] = useState<MatchSummary[]>([]);
-  const [leaderboards, setLeaderboards] = useState<EloLeaderboard[]>([]);
   const [mine, setMine] = useState<MatchSummary[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [pollError, setPollError] = useState('');
@@ -54,14 +52,6 @@ export function useLobby() {
     setCreateOptions(defaultOptionValues(getGameUi(selectedGame)?.meta.options ?? []));
   }, [selectedGame]);
 
-  const refreshLeaderboards = useCallback(async () => {
-    try {
-      const res = await api.leaderboards();
-      setLeaderboards(res.boards);
-    } catch {
-      // 榜单不是开桌的必要数据；旧服务端或临时失败时保留上一次结果。
-    }
-  }, []);
 
   useEffect(() => {
     api
@@ -83,18 +73,6 @@ export function useLobby() {
     };
   }, [refresh]);
 
-  useEffect(() => {
-    void refreshLeaderboards();
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void refreshLeaderboards();
-    }, LEADERBOARD_POLL_MS);
-    const onFocus = () => void refreshLeaderboards();
-    window.addEventListener('focus', onFocus);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('focus', onFocus);
-    };
-  }, [refreshLeaderboards]);
 
   // 登录/改名后 me 会换人，立刻再拉一次，免得「你的对局」等下一轮轮询才更新。
   useEffect(() => {
@@ -173,7 +151,6 @@ export function useLobby() {
     gameUis,
     games,
     sorted,
-    leaderboards,
     mine,
     loaded,
     pollError,

@@ -85,7 +85,10 @@ export const api = {
   games: () => request<{ games: GameMeta[] }>('/games'),
   profile: (userId: string) =>
     request<PlayerProfile>(`/users/${encodeURIComponent(userId)}`),
-  leaderboards: () => request<{ boards: EloLeaderboard[] }>('/leaderboards'),
+  leaderboards: (limit?: number) =>
+    request<{ boards: EloLeaderboard[] }>(
+      `/leaderboards${limit === undefined ? '' : `?limit=${encodeURIComponent(String(limit))}`}`,
+    ),
   friends: () => request<FriendLists>('/friends'),
   requestFriend: (userId: string) =>
     request<{ relation: FriendRelation }>('/friends/request', {

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FeedbackDialog } from '../components/FeedbackDialog';
 import { GameOptions } from '../components/GameOptions';
-import { Leaderboards } from '../components/Leaderboards';
 import { Toast } from '../components/Toast';
 import { hueOf, timeAgo } from '../lib/format';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -16,7 +15,6 @@ export function Preview() {
   const {
     me,
     sorted,
-    leaderboards,
     mine,
     loaded,
     pollError,
@@ -252,8 +250,6 @@ export function Preview() {
             </div>
           </details>
 
-          <Leaderboards boards={leaderboards} />
-
           {mine.length > 0 && (
             <section className="pv-mine" aria-labelledby="pv-mine-title">
               <p className="pv-label" id="pv-mine-title">
@@ -405,6 +401,10 @@ export function Preview() {
             <button type="button" className="pv-contact-link" onClick={() => setFeedbackOpen(true)}>
               报告问题
             </button>
+            <span aria-hidden>·</span>
+            <Link to="/leaderboards" className="pv-contact-link">
+              Elo 排名
+            </Link>
             <span aria-hidden>·</span>
             <a
               className="pv-contact-link"

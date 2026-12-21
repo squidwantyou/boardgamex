@@ -113,7 +113,7 @@ describe('公开 Elo 排行榜（反馈 #167）', () => {
     expect(smallA.entries.map((entry) => entry.name)).toEqual(['A', 'C']);
     expect(smallA.total).toBe(6);
 
-    expect(normalizeLeaderboardLimit(999)).toBe(20);
+    expect(normalizeLeaderboardLimit(999)).toBe(500);
     expect(normalizeLeaderboardLimit(Number.NaN)).toBe(5);
   });
 });

@@ -417,14 +417,22 @@ body.pv-body {
 }
 .pv-games-panel {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* 永远单行：游戏再多也只横向滚动，不换行。未来游戏多时再做动态折叠。 */
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(190px, 1fr);
   gap: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
   background: var(--pv-panel);
   border: 1px solid var(--pv-panel-2);
 }
 .pv-game {
   padding: 26px 26px 28px;
   border-left: 1px solid rgba(201, 191, 172, 0.45);
+  scroll-snap-align: start;
   transition: background-color 0.26s ease;
 }
 .pv-game:first-child {

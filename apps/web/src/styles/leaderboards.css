@@ -1,0 +1,26 @@
+/* 独立 Elo 榜单页：沿用大厅的榜卡样式，但不继承大厅整页的底色和安全区。 */
+.leaderboard-page {
+  max-width: 1280px;
+  padding: 24px 24px 64px;
+}
+.leaderboard-page .leaderboard-pv {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+.leaderboard-page .pv-leaders {
+  padding: 12px 0 0;
+}
+@media (max-width: 680px) {
+  .leaderboard-page {
+    padding: 18px 14px 48px;
+  }
+  .leaderboard-page .pv-leaders-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .leaderboard-page .pv-leaders-note {
+    text-align: left;
+  }
+}
