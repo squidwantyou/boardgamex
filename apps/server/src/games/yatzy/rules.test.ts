@@ -20,6 +20,11 @@ describe('yatzy rules text', () => {
     expect(seasons).toContain('十五之理');
     expect(seasons).not.toContain('斯堪的纳维亚 Yatzy');
     expect(seasons).not.toContain('北美 Yahtzee');
+    expect(seasons).toContain('魔法书');
+    expect(seasons).toContain('晶化魔盘');
+    expect(seasons).toContain('无需特权');
+    expect(seasons).toContain('90 分奖励 35 分');
+    expect(seasons).not.toContain('十全老人');
     expect(seasons).not.toContain('EX 骰（本局启用）');
   });
 });
@@ -59,17 +64,17 @@ describe('yatzy theoretical maximum scores', () => {
       elementAir: 14,
       elementFire: 18,
       elementEarth: 0,
-      stars: 20,
-      crystals: 38,
-      steps: 30,
-      cards: 45,
-      transmute: 25,
+      stars: 10,
+      crystals: 19,
+      steps: 15,
+      cards: 18,
+      transmute: 15,
       triad: 35,
       starCrystal: 20,
-      starCrystalCard: 40,
-      allPips: 40,
+      starCrystalCard: 29,
+      allPips: 25,
       elementTide: 40,
-      tenElders: 50,
+      tenElders: 20,
       fifteenTruth: 48,
     });
     expect(yatzyMaxScores('seasons', 'spring')).toMatchObject({

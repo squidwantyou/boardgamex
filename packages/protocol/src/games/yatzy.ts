@@ -45,9 +45,9 @@ const YATZY_MODE_RULES: Record<YatzyVariant, readonly string[]> = {
   ],
   seasons: [
     '【四季骰】开局随机一个季节，本局固定使用该季节原有的 5 颗骰子；每季只有 3 种元素（最富足、次富足、最稀有），不使用 EX 骰。',
-    '上区（8 格）：当季 3 种元素各一格，按图标数计分，最富足 ×1、次富足 ×2、最稀有 ×3；唤能每颗 ×4、水晶点数合计 ×2、步数合计 ×2、抽牌每颗 ×15、晶化每颗 ×5；上区合计达到 30 分奖励 25 分。',
-    '下区（7 格）：三素均衡（当季 3 种元素数量相同且各至少 1 个）35 分；十全盛宴（五颗骰子元素总数为 10）20 分；六圆晶（每颗骰子都只能是 6 水晶、抽牌或晶化骰面，且三种都出现）40 分；五步同值 40 分。',
-    '下区其余：生命药剂（当季最多的元素图标数 ×4）；十全老人（同时包含步数 1、2、3，当季三种元素，6 水晶骰面，抽牌，晶化和唤能）50 分；十五之理（五颗骰子水晶总点数恰好为 15 时，按元素图标总数每颗 6 分）。',
+    '上区（8 格）：当季 3 种元素各一格，按图标数计分，最富足 ×1、次富足 ×2、最稀有 ×3；唤能每个 2 分、水晶每个 1 分、步数每步 1 分、抽牌每张 6 分、晶化每个有晶化能力的骰子 3 分；上区合计达到 90 分奖励 35 分。',
+    '下区（7 格）：三素均衡（当季 3 种元素数量相同且各至少 1 个）35 分；魔法书（五颗骰子元素总数为 10）20 分；晶化魔盘（至少 3 颗骰子提供水晶时，各骰水晶数之和 + 2×含水晶的骰子数）按条件得分，否则 0 分；五步同值 25 分。',
+    '下区其余：生命药剂（当季最多的元素图标数 ×4）；无需特权（至少 2 个抽牌骰子、至少 1 个唤能、当季至少 3 种元素、至少 1 个晶化骰子）20 分；十五之理（五颗骰子水晶总点数恰好为 15 时，按元素图标总数每颗 6 分）。',
     '结算：上区 + 上区奖励 + 下区。',
   ],
 };
@@ -97,7 +97,7 @@ export const yatzyCatalog: GameCatalog = {
       id: 'variant',
       label: '计分规则',
       description:
-        '斯堪的纳维亚 Yatzy 共 15 格、上区奖励 50；北美 Yahtzee 共 13 格、上区奖励 35，并带额外五同奖励与 Joker；四季骰共 15 格，开局随机一个季节并使用该季原有的 5 颗骰子。',
+        '斯堪的纳维亚 Yatzy 共 15 格、上区奖励 50；北美 Yahtzee 共 13 格、上区奖励 35，并带额外五同奖励与 Joker；四季骰共 15 格、上区 90 分奖励 35，开局随机一个季节并使用该季原有的 5 颗骰子。',
       type: 'select',
       choices: [
         { value: 'scandinavian', label: '斯堪的纳维亚 Yatzy' },
@@ -284,7 +284,7 @@ export const YATZY_SEASON_COMBO_CATEGORIES: readonly YatzyCategory[] = [
   'fifteenTruth',
 ];
 
-/** 四季骰下区：7 个组合格（含十全老人、十五之理）。 */
+/** 四季骰下区：7 个组合格（含无需特权、十五之理）。 */
 export const YATZY_SEASON_LOWER: readonly YatzyCategory[] = YATZY_SEASON_COMBO_CATEGORIES;
 
 /** 每季上区：3 个元素格（最富足、次富足、最稀有）加 5 个符号格。 */
@@ -343,18 +343,18 @@ export function yatzyLowerFor(
 }
 
 export function yatzyUpperBonusTarget(variant: YatzyVariant): number {
-  return variant === 'seasons' ? 30 : 63;
+  return variant === 'seasons' ? 90 : 63;
 }
 
-/** 经典上区奖励门槛 63；四季骰元素区奖励门槛 30。 */
+/** 经典上区奖励门槛 63；四季骰上区奖励门槛 90。 */
 export const YATZY_UPPER_BONUS_TARGET = 63;
 export const YATZY_UPPER_BONUS = 50;
-export const YATZY_SEASON_UPPER_BONUS_TARGET = 30;
-export const YATZY_SEASON_UPPER_BONUS = 25;
+export const YATZY_SEASON_UPPER_BONUS_TARGET = 90;
+export const YATZY_SEASON_UPPER_BONUS = 35;
 export const YATZY_VARIANT_UPPER_BONUS: Record<YatzyVariant, number> = {
   scandinavian: 50,
   american: 35,
-  seasons: 25,
+  seasons: 35,
 };
 
 /** 经典规则的各牌型理论最高分（只看该格本身，不含上区奖励）。 */
@@ -420,6 +420,22 @@ function yatzyMaxElementsWithCrystals(
   return states.get(targetCrystals) ?? 0;
 }
 
+function yatzyMaxCrystalPlate(dice: readonly YatzySeasonDie[]): number {
+  let best = 0;
+  const walk = (index: number, crystals: number, crystalDice: number): void => {
+    if (index === dice.length) {
+      if (crystalDice >= 3) best = Math.max(best, crystals + 2 * crystalDice);
+      return;
+    }
+    for (const face of dice[index].faces) {
+      const count = face.rewards.crystals ?? 0;
+      walk(index + 1, crystals + count, crystalDice + (count > 0 ? 1 : 0));
+    }
+  };
+  walk(0, 0, 0);
+  return best;
+}
+
 function yatzySeasonMaxScores(season: YatzySeason): Partial<Record<YatzyCategory, number>> {
   const dice = yatzySeasonDice(season);
   const info = YATZY_SEASON_INFO[season];
@@ -439,22 +455,22 @@ function yatzySeasonMaxScores(season: YatzySeason): Partial<Record<YatzyCategory
     const category = YATZY_ELEMENT_CATEGORIES[element];
     scores[category] = maxElementIcons(element) * yatzyElementMultiplier(season, category);
   }
-  scores.stars = maxDiceWith((face) => Boolean(face.rewards.summon)) * 4;
+  scores.stars = maxDiceWith((face) => Boolean(face.rewards.summon)) * 2;
   scores.crystals = dice.reduce(
     (total, die) =>
       total + Math.max(...die.faces.map((face) => face.rewards.crystals ?? 0)),
     0,
-  ) * 2;
+  );
   scores.steps =
-    dice.reduce((total, die) => total + Math.max(...die.faces.map((face) => face.pip)), 0) * 2;
-  scores.cards = maxDiceWith((face) => Boolean(face.rewards.card)) * 15;
-  scores.transmute = maxDiceWith((face) => Boolean(face.rewards.transmute)) * 5;
+    dice.reduce((total, die) => total + Math.max(...die.faces.map((face) => face.pip)), 0);
+  scores.cards = maxDiceWith((face) => Boolean(face.rewards.card)) * 6;
+  scores.transmute = maxDiceWith((face) => Boolean(face.rewards.transmute)) * 3;
   scores.triad = 35;
   scores.starCrystal = 20;
-  scores.starCrystalCard = 40;
-  scores.allPips = 40;
+  scores.starCrystalCard = yatzyMaxCrystalPlate(dice);
+  scores.allPips = 25;
   scores.elementTide = Math.max(...active.map(maxElementIcons)) * 4;
-  scores.tenElders = 50;
+  scores.tenElders = 20;
   scores.fifteenTruth = yatzyMaxElementsWithCrystals(dice, 15) * 6;
   return scores;
 }

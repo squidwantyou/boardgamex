@@ -33,11 +33,11 @@ export const YATZY_LABELS: Record<YatzyCategory, string> = {
   cards: '抽牌',
   transmute: '晶化',
   triad: '三素均衡',
-  starCrystal: '十全盛宴',
-  starCrystalCard: '六圆晶',
+  starCrystal: '魔法书',
+  starCrystalCard: '晶化魔盘',
   allPips: '五步同值',
   elementTide: '生命药剂',
-  tenElders: '十全老人',
+  tenElders: '无需特权',
   fifteenTruth: '十五之理',
 };
 
