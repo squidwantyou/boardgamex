@@ -5,7 +5,7 @@ import type { GameMeta, GameOptionValues, MatchSummary } from '@bgx/protocol';
 import { api, errorMessage } from '../../lib/api';
 import { useMe } from '../../hooks/useMe';
 import { useToast } from '../../hooks/useToast';
-import { getGameUi, listGameUis } from '../../games';
+import { getGameUiMeta, listGameUis } from '../../games';
 import { defaultOptionValues } from '../../components/GameOptions';
 
 const POLL_MS = 3000;
@@ -49,7 +49,7 @@ export function useLobby() {
   }, []);
 
   useEffect(() => {
-    setCreateOptions(defaultOptionValues(getGameUi(selectedGame)?.meta.options ?? []));
+    setCreateOptions(defaultOptionValues(getGameUiMeta(selectedGame)?.meta.options ?? []));
   }, [selectedGame]);
 
 
@@ -84,7 +84,7 @@ export function useLobby() {
     // 单人游戏也可以公开围观；公开/私密完全由玩家选择。
     setCreating(visibility);
     try {
-      const defs = getGameUi(selectedGame)?.meta.options ?? [];
+      const defs = getGameUiMeta(selectedGame)?.meta.options ?? [];
       const options = Object.fromEntries(
         defs.map((def) => [def.id, createOptions[def.id] ?? def.default]),
       );
@@ -133,7 +133,7 @@ export function useLobby() {
     return b.createdAt - a.createdAt;
   });
 
-  const selectedUi = getGameUi(selectedGame) ?? gameUis[0] ?? null;
+  const selectedUi = getGameUiMeta(selectedGame) ?? gameUis[0] ?? null;
   const liveGame = games.find((g) => g.id === selectedGame) ?? null;
   const selectedSolo = selectedUi ? isSoloGame(selectedUi.meta) : false;
   const pickerGames = gameUis.map((ui) => {

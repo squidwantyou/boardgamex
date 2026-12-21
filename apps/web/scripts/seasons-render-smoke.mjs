@@ -181,6 +181,28 @@ try {
   const plugin = pluginMod.plugin;
   if (typeof Panel !== 'function') throw new Error('Panel.tsx 未导出 SeasonsPanel');
 
+  // B39：大厅/等待页用的轻量 seasons meta（来自 @bgx/seasons/protocol）必须与真实插件一致，
+  // 否则按需加载后大厅展示会与对局内漂移；同时确认 loadGameUi 真能拿到带 Panel 的插件。
+  const stable = (value) =>
+    JSON.stringify(value, (_key, v) =>
+      v && typeof v === 'object' && !Array.isArray(v)
+        ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+        : v,
+    );
+  const hostGames = await server.ssrLoadModule('/src/games/index.ts');
+  if (hostGames.listGameUis()[0]?.meta.id !== 'seasons') {
+    throw new Error('B39：大厅游戏列表首位不是 seasons');
+  }
+  const hostSeasons = hostGames.getGameUiMeta('seasons');
+  if (!hostSeasons) throw new Error('B39：大厅 meta 缺少 seasons');
+  if (stable(hostSeasons.meta) !== stable(plugin.meta)) {
+    throw new Error('B39：大厅 seasons meta 与插件 meta 漂移，请同步 apps/web/src/games/index.ts');
+  }
+  const loadedSeasons = await hostGames.loadGameUi('seasons');
+  if (!loadedSeasons || typeof loadedSeasons.Panel !== 'function') {
+    throw new Error('B39：loadGameUi(seasons) 未返回带 Panel 的插件');
+  }
+
   const ctx = { now: 0, rng: makeRng(7) };
   const apply = (state, seat, action) => {
     const result = seasons.reduce(state, seat, action, ctx);

@@ -179,6 +179,10 @@
 - [x] **B38 全量 Elo 榜单独立页 + 选游戏栏永远单行**（2026-12-21 12:42 完成，用户 m00354，提交 `2fc5596`，部署 `index-DBKg6QFq.js` / `index-C8LcZkVi.css`）：①首页不再渲染 `Leaderboards`，也不在 `useLobby` 轮询榜单；只在页脚联系行加不显眼的 `Elo 排名` 链接。②新增 `/leaderboards`（`LeaderboardsPage.tsx`），请求 `api.leaderboards(500)`；`leaderboards.ts` 上限 20→500（默认仍 5，旧调用方不变），`game-kit/api.ts` 支持显式 `limit`；榜单页当前展示 seasons 112、yatzy 19、quoridor 5、plane-bomb 35、reversi 26 全部条目。③`preview.css` `.pv-games-panel` 改 `grid-auto-flow: column` + `grid-auto-columns: minmax(190px,1fr)` + `overflow-x:auto` 并启用 scroll-snap，桌面/手机都只有一行，未来更多游戏横向滚动、暂不做折叠。验证：game-kit/seasons/web build、server **28 文件 198 tests**、SSR 1923 次 6.277ms / p95 17.802ms；1280/390 双视口首页与榜单页无 pageerror/横向溢出，游戏栏 5 项同一顶线；线上复核 112 行 seasons 榜与入口哈希，截图 `apps/web/shots/20261221-1238-rankings/`。未改 `bgx_seasons/**`。
       · 边界与后续：`bgx_seasons` 未动；榜单 UI 复用现有 `Leaderboards` 组件，保留「至少两名真人结算」口径；游戏多时的动态折叠/分组留待后续。
 
+- [ ] **B39 首屏懒加载四季面板（自选，AUDIT §5-2）**：`apps/web/src/games/index.ts` 静态导入 `@bgx/seasons/web`，大厅（`useLobby`）为了拿 meta/rulesFor 把四季 Panel 与整张卡表（实测 `seasons-*.js` 408KB raw / 212KB gz，占现有单入口 910KB 的 45%）全部打进首屏。
+      · 方案：大厅/等待页改从 `@bgx/seasons/protocol/seasons` 的 `seasonsCatalog` 同步构建轻量 meta（icon/seats/fullBleed 与插件一致，smoke 加漂移断言）；`games/index.ts` 拆成 `listGameUis()`（meta + rulesFor 的轻量信息）/`getGameUiMeta()`/`getGameUi()`（已加载插件）/`loadGameUi()`（按需 `import('@bgx/seasons/web')`）。`useLobby`、`MatchPage` 改用对应接口；对局页在插件未就绪时显示「正在加载棋盘…」，加载失败才显示「暂时无法显示」；`fullBleed`/options/description/rules 仍走 meta，避免布局跳变与等待页选项丢失。本地四个小游戏（共 ~63KB）保持同步导入，不动 `bgx_seasons/**`。
+      · 验收：build 产物出现 seasons 独立 chunk、首页入口 JS 明显小于 910KB；server tests 全过；SSR smoke 通过并含 meta 漂移断言；本地/线上 Playwright 首页、等待页、四季对局、大屏/手机无 pageerror、无回归。
+
 ## §2 规则
 
 - 只做框架层。四季规则、卡表、裁定、牌桌 UI → 交给 23:00/04:00 的 `bgx_seasons 游戏推进班`，不在这里改（文件级清单见 `docs/architecture/FILE-MAP.md` §0）。需要四季配合的写 §1 一条 `B-x 需四季班：…`，不要直接改插件文件。

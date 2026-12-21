@@ -14,8 +14,8 @@ import { api, ApiError, cachedMe, errorMessage, loadMe, uid } from '../lib/api';
 import { useMe } from '../hooks/useMe';
 import { usePageMeta, DEFAULT_PAGE_DESCRIPTION } from '../hooks/usePageMeta';
 import { useToast } from '../hooks/useToast';
-import { getGameUi } from '../games';
-import type { StartedMatchView } from '../games/types';
+import { getGameUi, getGameUiMeta, loadGameUi } from '../games';
+import type { GameUiPlugin, StartedMatchView } from '../games/types';
 import { assignTeamSeats } from '@bgx/game-kit/teams';
 import { Chat } from '../components/Chat';
 import { FeedbackDialog } from '../components/FeedbackDialog';
@@ -89,6 +89,9 @@ export function MatchPage() {
   const [expectedBusy, setExpectedBusy] = useState(false);
   const [awayBusy, setAwayBusy] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  /** 完整游戏插件；四季面板体积大，进入对局后按需加载。 */
+  const [gameUi, setGameUi] = useState<GameUiPlugin | null>(null);
+  const [gameUiFailed, setGameUiFailed] = useState(false);
 
   const socketRef = useRef<Socket | null>(null);
 
@@ -502,7 +505,8 @@ export function MatchPage() {
 
   const metaGameId = view?.gameId ?? summary?.gameId ?? null;
   const metaGameName = view?.gameName ?? summary?.gameName;
-  const gameUi = getGameUi(metaGameId);
+  // 大厅 / 等待页 / 对局页共用的元信息：四季用协议目录的轻量 meta，不加载 Panel。
+  const gameInfo = getGameUiMeta(metaGameId);
   usePageMeta(
     notFound
       ? '房间不存在 · BGX'
@@ -511,7 +515,7 @@ export function MatchPage() {
         : `房间 #${matchId} · BGX`,
     notFound
       ? '这个房间不存在或已经结束。'
-      : (gameUi?.meta.description ?? DEFAULT_PAGE_DESCRIPTION),
+      : (gameInfo?.meta.description ?? DEFAULT_PAGE_DESCRIPTION),
   );
 
   const isPlayer = !!view && view.you.seat !== null;
@@ -544,7 +548,37 @@ export function MatchPage() {
   const myReady = view?.players.find((player) => player.isYou)?.ready === true;
   const startedView =
     view && view.game ? (view as StartedMatchView<unknown>) : null;
-  const fullBleed = Boolean(!notFound && startedView && gameUi?.meta.fullBleed);
+  const gameStarted = Boolean(startedView);
+  // 只有真正开局后才按需加载完整插件（四季 Panel + 卡表）：
+  // 等待页只需要协议目录里的轻量 meta，不能把 400KB 的赛季面板拉下来。
+  useEffect(() => {
+    if (!metaGameId || !gameStarted) {
+      setGameUi(null);
+      setGameUiFailed(false);
+      return;
+    }
+    let alive = true;
+    setGameUiFailed(false);
+    const cached = getGameUi(metaGameId);
+    if (cached) {
+      setGameUi(cached);
+      return;
+    }
+    setGameUi(null);
+    loadGameUi(metaGameId)
+      .then((ui) => {
+        if (!alive) return;
+        if (ui) setGameUi(ui);
+        else setGameUiFailed(true);
+      })
+      .catch(() => {
+        if (alive) setGameUiFailed(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [metaGameId, gameStarted]);
+  const fullBleed = Boolean(!notFound && startedView && gameInfo?.meta.fullBleed);
 
   useEffect(() => {
     if (!fullBleed) return;
@@ -665,7 +699,7 @@ export function MatchPage() {
     return gameUi?.statusLine(startedView) ?? '';
   }
 
-  const optionDefs = gameUi?.meta.options ?? [];
+  const optionDefs = gameInfo?.meta.options ?? [];
   const selectedDisabledChoices = optionDefs.flatMap((def) => {
     const value = view?.options[def.id] ?? def.default;
     const selected = Array.isArray(value) ? value : value ? [value] : [];
@@ -971,9 +1005,13 @@ export function MatchPage() {
               <div className="board-frame board-loading">
                 <span className="muted">正在同步棋盘…</span>
               </div>
-            ) : waiting ? null : (
+            ) : waiting ? null : gameUiFailed ? (
               <div className="board-frame board-loading">
                 <span className="muted">这个房间的游戏暂时无法显示</span>
+              </div>
+            ) : (
+              <div className="board-frame board-loading">
+                <span className="muted">正在加载棋盘…</span>
               </div>
             )}
 
@@ -1216,8 +1254,8 @@ export function MatchPage() {
             </div>
             <ul className="rule-list compact">
               {(
-                gameUi?.rulesFor?.(view?.options ?? {}) ??
-                gameUi?.meta.rules ?? ['刷新页面不会丢局，重新进入房间即可继续。']
+                gameInfo?.rulesFor?.(view?.options ?? {}) ??
+                gameInfo?.meta.rules ?? ['刷新页面不会丢局，重新进入房间即可继续。']
               ).map((rule) => (
                 <li key={rule}>{rule}</li>
               ))}
