@@ -473,3 +473,15 @@ curl -s localhost:8787/api/progress | head -c 300
 - 待用户裁定：#168 三英战吕布模式规则细节；#169 人类开房机器人补位（身份/账号/难度、是否需框架房间层支持）。均记 `seasons-migration.md` §12 §32 待确认，暂不实现。
 - 下次从哪继续：T9.21 M2 棋力评估——对 Genome v3 做 1000 局（按 `docs/NN_TRAINING.md` §2.2）；或用修好的反向从零重训/对 e4 的 39 个死行做复活实验；棋力达标才按上线规则更新 chushou。T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认。
 - 给下个框架班：新增 T8.15（待用户裁定）——机器人补位若要做，需宿主房间层支持机器人入座/账号约定；当前不动。
+
+
+## 40. 2026-12-22 04:00 四季班交接（T9.21 子项：M2 棋力评估 + 候选合法性修复）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。
+- `ls-remote`：四季 main `150249a`、Angel-develop `702bb3f`（已在 main 历史内）→ **本轮无新交付、未整合 Angel-develop**。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 136 条与台账 136 id 双向差集为空（最新 #169）。
+- 本轮 T9.21（NN AI）M2 子项（`bgx-seasons-ai` `e015a2c`）：新增 `src/training/strength-eval.ts`（`evaluateStrength`：A2 自对弈、每对局奇偶换座、Wilson 95% CI、单决策耗时、draftInfo 注入）、`scripts/evaluate-nn.ts` + `pnpm nn:strength`、`test/strength-eval.test.ts` 4 例、`test/nn-leakage.test.ts` 3 例；修 `src/policy/candidates-v2.ts` 两个非法动作（`card_list` 只在 `die_draw` 非 mandatory 发空选择；`element_alloc` 缺省元素按 0 上限）并加回归测试；更新 v1 golden snapshot（`summon` 的 `cardUid`）。
+- 结果：e4 BC 模型（val top1 54.64%）对 Genome v3 1000 局 **155 胜 / 845 负 / 0 平 / 0 失败 = 15.5%**（Wilson 95% [13.39%, 17.87%]），远低于 ≥80% 门槛；94,205 决策，mean 5.228ms / p50 4.344 / p95 10.625 / p99 19.705 / max 39.635ms，总耗时 790,219ms。结论：BC top-1 不等于棋力，当前 e4 不上线 chushou。
+- 验证：AI 全仓 **154/154**（30 文件）、typecheck 仅既有 4 文件错误；未动 `bgx_seasons/src/**`，未 build/deploy，线上入口不变 `index-_Gaw6btw.js` / CSS `index-C8LcZkVi.css`。AI 仓 `docs/NN_TRAINING.md`、`docs/WORKLOG.md` 同步；宿主本文件 §40、`docs/games/seasons-migration.md` §0/§9/§12 §33、`docs/bgx-worklog.md` 已更新。
+- 下次从哪继续：T9.21 — 用修好的反向从零重训或复活 e4 死行；分析 BC 模仿与自对弈强度脱节；棋力达标才按上线规则更新 chushou。T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）仍待确认。
+- 给下个框架班：T8.x 队列不变；本班无新增框架需求。
