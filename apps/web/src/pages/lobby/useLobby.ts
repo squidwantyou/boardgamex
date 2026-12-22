@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { isSoloGame } from '@bgx/protocol';
 import type { GameMeta, GameOptionValues, MatchSummary } from '@bgx/protocol';
 import { api, errorMessage } from '../../lib/api';
@@ -33,6 +33,9 @@ export function useLobby() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [joining, setJoining] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [tournamentCode, setTournamentCode] = useState(searchParams.get('tournamentCode') ?? '');
+  const [tournamentFixtureId] = useState(searchParams.get('fixtureId') ?? '');
 
   const refresh = useCallback(async () => {
     try {
@@ -88,7 +91,10 @@ export function useLobby() {
       const options = Object.fromEntries(
         defs.map((def) => [def.id, createOptions[def.id] ?? def.default]),
       );
-      const res = await api.createMatch(selectedGame, visibility, options);
+      const res = await api.createMatch(selectedGame, visibility, options, {
+        code: tournamentCode.trim() || undefined,
+        fixtureId: tournamentFixtureId || undefined,
+      });
       navigate(`/m/${res.match.id}`);
     } catch (err) {
       show(errorMessage(err), 'error');
@@ -164,6 +170,9 @@ export function useLobby() {
     code,
     setCode,
     joinByCode,
+    tournamentCode,
+    setTournamentCode,
+    tournamentFixtureId,
     joining,
     enter,
     busyId,

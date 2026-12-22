@@ -35,6 +35,9 @@ export function Preview() {
     enter,
     busyId,
     toast,
+    tournamentCode,
+    setTournamentCode,
+    tournamentFixtureId,
   } = useLobby();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
@@ -87,6 +90,9 @@ export function Preview() {
               <a href="#pv-rooms" className="pv-nav-keep">
                 公开房间
               </a>
+              <Link to="/tournaments" className="pv-nav-keep">
+                比赛
+              </Link>
               {me && (
                 <Link to="/friends" className="pv-nav-keep">
                   好友
@@ -250,6 +256,22 @@ export function Preview() {
             </div>
           </details>
 
+          <div className="pv-tournament">
+            <label className="pv-tournament-label" htmlFor="pv-tournament-code">
+              比赛代码（选填）
+            </label>
+            <input
+              id="pv-tournament-code"
+              value={tournamentCode}
+              onChange={(e) => setTournamentCode(e.target.value)}
+              placeholder="从比赛页进入会自动带入"
+              maxLength={32}
+            />
+            {tournamentFixtureId && (
+              <span className="pv-tournament-hint">已绑定比赛场次，创建的对局会自动归入该比赛</span>
+            )}
+          </div>
+
           {mine.length > 0 && (
             <section className="pv-mine" aria-labelledby="pv-mine-title">
               <p className="pv-label" id="pv-mine-title">
@@ -339,6 +361,12 @@ export function Preview() {
                         <small>
                           {match.gameName} · {names || '还没有人入座'}
                         </small>
+                        {match.tournament && (
+                          <small className="pv-room-tournament" title="比赛对局">
+                            比赛 · {match.tournament.name}
+                            {match.tournament.fixtureLabel ? ` · ${match.tournament.fixtureLabel}` : ''}
+                          </small>
+                        )}
                         {match.optionSummary.length > 0 && (
                           <small className="pv-room-rules" title="本局规则">
                             {match.optionSummary.join(' · ')}

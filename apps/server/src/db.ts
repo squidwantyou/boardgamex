@@ -44,7 +44,10 @@ CREATE TABLE IF NOT EXISTS matches (
   seq INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
   started_at INTEGER,
-  ended_at INTEGER
+  ended_at INTEGER,
+  tournament_id TEXT,
+  tournament_fixture_id TEXT,
+  note TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_matches_status ON matches(status, visibility, created_at DESC);
 
@@ -172,6 +175,71 @@ CREATE TABLE IF NOT EXISTS friend_requests (
   PRIMARY KEY (from_id, to_id)
 );
 CREATE INDEX IF NOT EXISTS idx_friend_requests_to ON friend_requests(to_id, created_at DESC);
+
+-- 比赛（Tournament）：框架级活动，与具体游戏解耦。
+CREATE TABLE IF NOT EXISTS tournaments (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  format TEXT NOT NULL,
+  participant_type TEXT NOT NULL DEFAULT 'solo',
+  stage TEXT NOT NULL DEFAULT 'registration',
+  auto_create INTEGER NOT NULL DEFAULT 1,
+  default_game_id TEXT NOT NULL,
+  default_options TEXT NOT NULL DEFAULT '{}',
+  match_note TEXT NOT NULL DEFAULT '',
+  config TEXT NOT NULL DEFAULT '{}',
+  final_ranks TEXT NOT NULL DEFAULT '[]',
+  created_by TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  started_at INTEGER,
+  finished_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_tournaments_created ON tournaments(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS tournament_teams (
+  id TEXT PRIMARY KEY,
+  tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tournament_teams ON tournament_teams(tournament_id);
+
+CREATE TABLE IF NOT EXISTS tournament_entries (
+  id TEXT PRIMARY KEY,
+  tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  team_id TEXT REFERENCES tournament_teams(id) ON DELETE SET NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE (tournament_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_tournament_entries ON tournament_entries(tournament_id);
+
+CREATE TABLE IF NOT EXISTS tournament_fixtures (
+  id TEXT PRIMARY KEY,
+  tournament_id TEXT NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL,
+  round INTEGER NOT NULL,
+  stage TEXT NOT NULL DEFAULT 'main',
+  label TEXT NOT NULL DEFAULT '',
+  home_id TEXT,
+  away_id TEXT,
+  home_src TEXT,
+  away_src TEXT,
+  winner_id TEXT,
+  auto_winner_id TEXT,
+  override_winner_id TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  match_id TEXT,
+  game_id TEXT,
+  options TEXT NOT NULL DEFAULT '{}',
+  note TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tournament_fixtures ON tournament_fixtures(tournament_id, seq);
+CREATE INDEX IF NOT EXISTS idx_tournament_fixtures_match ON tournament_fixtures(match_id);
 `);
 
 // —— 迁移：为旧库补上账号字段（全部可重复执行） ——
@@ -207,6 +275,18 @@ if (!matchColumns.some((column) => column.name === 'winner_seat')) {
 if (!matchColumns.some((column) => column.name === 'winner_known')) {
   db.exec('ALTER TABLE matches ADD COLUMN winner_known INTEGER NOT NULL DEFAULT 0');
 }
+if (!matchColumns.some((column) => column.name === 'tournament_id')) {
+  db.exec('ALTER TABLE matches ADD COLUMN tournament_id TEXT');
+}
+if (!matchColumns.some((column) => column.name === 'tournament_fixture_id')) {
+  db.exec('ALTER TABLE matches ADD COLUMN tournament_fixture_id TEXT');
+}
+if (!matchColumns.some((column) => column.name === 'note')) {
+  db.exec("ALTER TABLE matches ADD COLUMN note TEXT NOT NULL DEFAULT ''");
+}
+db.exec(
+  'CREATE INDEX IF NOT EXISTS idx_matches_tournament ON matches(tournament_id, tournament_fixture_id)',
+);
 // 「暂离」状态存在座位上（反馈 #87）：房间内可见，任意操作自动解除。
 const seatColumns = db.prepare('PRAGMA table_info(match_seats)').all() as Array<{ name: string }>;
 if (!seatColumns.some((column) => column.name === 'away')) {

@@ -199,6 +199,10 @@ export interface MatchView<V = GameView> {
   createdAt: number;
   startedAt: number | null;
   endedAt: number | null;
+  /** 比赛对局信息；普通对局为 null */
+  tournament?: MatchTournamentInfo | null;
+  /** 创建对局时带上的备注（比赛预设/创建人填写）；无则空串 */
+  note?: string;
   /** waiting 阶段不创建引擎状态，因此为 null */
   game: V | null;
 }
@@ -231,6 +235,10 @@ export interface MatchSummary {
   createdAt: number;
   startedAt: number | null;
   endedAt: number | null;
+  /** 比赛对局信息；普通对局为 null */
+  tournament?: MatchTournamentInfo | null;
+  /** 创建对局时带上的备注；无则空串 */
+  note?: string;
 }
 
 export interface ReplayRound {
@@ -400,6 +408,136 @@ export interface GameEvent {
   /** info 为常规事件，major 为开局/结束等需要高亮或归档的事件 */
   level?: 'info' | 'major';
   [key: string]: unknown;
+}
+
+/* ------------------------------------------------------------------ */
+/* 比赛（Tournament）：框架级活动，与具体游戏解耦                        */
+/* ------------------------------------------------------------------ */
+
+export type TournamentFormat =
+  | 'single_elimination'
+  | 'swiss'
+  | 'double_elimination'
+  | 'team_arena'
+  | 'free';
+
+export type TournamentStage = 'registration' | 'running' | 'finished';
+export type TournamentParticipantType = 'solo' | 'team';
+
+export interface TournamentConfig {
+  /** 瑞士轮轮数；缺省 ceil(log2 参赛人数) */
+  swissRounds?: number;
+  /** 淘汰赛是否进行季军赛 */
+  thirdPlace?: boolean;
+}
+
+export interface TournamentSummary {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  format: TournamentFormat;
+  participantType: TournamentParticipantType;
+  stage: TournamentStage;
+  autoCreate: boolean;
+  defaultGameId: GameId;
+  defaultGameName: string;
+  defaultOptions: GameOptionValues;
+  matchNote: string;
+  config: TournamentConfig;
+  createdAt: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+  entryCount: number;
+  teamCount: number;
+}
+
+export interface TournamentTeam {
+  id: string;
+  name: string;
+  members: { userId: string; name: string }[];
+}
+
+export interface TournamentEntry {
+  id: string;
+  userId: string;
+  name: string;
+  teamId: string | null;
+  /** 是否接受调剂（报名时未选队伍） */
+  flexible: boolean;
+  createdAt: number;
+}
+
+export type TournamentFixtureStatus =
+  | 'pending'
+  | 'ready'
+  | 'active'
+  | 'finished'
+  | 'awaiting'
+  | 'void';
+
+export interface TournamentParticipantRef {
+  key: string;
+  name: string;
+  /** 仅展示用：所属队伍名（个人赛为 null） */
+  teamName: string | null;
+}
+
+export interface TournamentFixtureView {
+  id: string;
+  seq: number;
+  round: number;
+  stage: string;
+  label: string;
+  home: TournamentParticipantRef | null;
+  away: TournamentParticipantRef | null;
+  status: TournamentFixtureStatus;
+  winnerKey: string | null;
+  autoWinnerKey: string | null;
+  overrideWinnerKey: string | null;
+  matchId: string | null;
+  gameId: GameId;
+  gameName: string;
+  options: GameOptionValues;
+  note: string;
+  /** 管理员可改赛前游戏/选项/备注 */
+  canEditSettings: boolean;
+  /** 手动建房：当前用户可以从比赛页创建/继续这场的对局 */
+  canCreateMatch: boolean;
+}
+
+export interface TournamentFinalRank {
+  key: string;
+  name: string;
+  rank: number;
+  note: string;
+}
+
+export interface TournamentView extends TournamentSummary {
+  isAdmin: boolean;
+  isParticipant: boolean;
+  myEntryId: string | null;
+  myTeamId: string | null;
+  teams: TournamentTeam[];
+  entries: TournamentEntry[];
+  fixtures: TournamentFixtureView[];
+  matches: MatchSummary[];
+  finalRanks: TournamentFinalRank[];
+}
+
+export interface TournamentListView {
+  tournaments: TournamentSummary[];
+  isAdmin: boolean;
+}
+
+/** 对局上挂的比赛信息（等待页/对局页/大厅展示）。 */
+export interface MatchTournamentInfo {
+  id: string;
+  code: string;
+  name: string;
+  fixtureId: string | null;
+  fixtureLabel: string | null;
+  note: string;
 }
 
 /* ------------------------------------------------------------------ */

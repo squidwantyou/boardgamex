@@ -9,6 +9,13 @@ import type {
   FriendLists,
   FriendRelation,
   EloLeaderboard,
+  TournamentConfig,
+  TournamentFinalRank,
+  TournamentFormat,
+  TournamentListView,
+  TournamentParticipantType,
+  TournamentSummary,
+  TournamentView,
 } from '@bgx/protocol';
 
 export class ApiError extends Error {
@@ -115,10 +122,17 @@ export const api = {
     gameId: string,
     visibility: 'public' | 'private',
     options: GameOptionValues = {},
+    tournament?: { code?: string; fixtureId?: string },
   ) =>
     request<{ match: MatchSummary }>('/matches', {
       method: 'POST',
-      body: JSON.stringify({ gameId, visibility, options }),
+      body: JSON.stringify({
+        gameId,
+        visibility,
+        options,
+        tournamentCode: tournament?.code || undefined,
+        tournamentFixtureId: tournament?.fixtureId || undefined,
+      }),
     }),
   updateOptions: (id: string, options: GameOptionValues) =>
     request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}/options`, {
@@ -195,6 +209,111 @@ export const api = {
     request<{ count: number }>(
       `/feedback/count${gameId ? `?gameId=${encodeURIComponent(gameId)}` : ''}`,
     ),
+  tournaments: () => request<TournamentListView>('/tournaments'),
+  tournament: (id: string) => request<TournamentView>(`/tournaments/${encodeURIComponent(id)}`),
+  createTournament: (payload: {
+    name: string;
+    description?: string;
+    format: TournamentFormat;
+    participantType?: TournamentParticipantType;
+    autoCreate?: boolean;
+    defaultGameId: string;
+    defaultOptions?: GameOptionValues;
+    matchNote?: string;
+    config?: TournamentConfig;
+    teams?: string[];
+  }) =>
+    request<{ tournament: TournamentSummary }>('/tournaments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateTournament: (
+    id: string,
+    payload: {
+      name?: string;
+      description?: string;
+      autoCreate?: boolean;
+      defaultGameId?: string;
+      defaultOptions?: GameOptionValues;
+      matchNote?: string;
+      config?: TournamentConfig;
+    },
+  ) =>
+    request<{ tournament: TournamentSummary }>(`/tournaments/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteTournament: (id: string) =>
+    request<{ ok: boolean }>(`/tournaments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  startTournament: (id: string) =>
+    request<{ tournament: TournamentView }>(`/tournaments/${encodeURIComponent(id)}/start`, {
+      method: 'POST',
+    }),
+  finishTournament: (id: string) =>
+    request<{ tournament: TournamentView }>(`/tournaments/${encodeURIComponent(id)}/finish`, {
+      method: 'POST',
+    }),
+  addTournamentTeam: (id: string, name: string) =>
+    request<{ tournament: TournamentView }>(`/tournaments/${encodeURIComponent(id)}/teams`, {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  renameTournamentTeam: (id: string, teamId: string, name: string) =>
+    request<{ tournament: TournamentView }>(
+      `/tournaments/${encodeURIComponent(id)}/teams/${encodeURIComponent(teamId)}`,
+      { method: 'PATCH', body: JSON.stringify({ name }) },
+    ),
+  deleteTournamentTeam: (id: string, teamId: string) =>
+    request<{ tournament: TournamentView }>(
+      `/tournaments/${encodeURIComponent(id)}/teams/${encodeURIComponent(teamId)}`,
+      { method: 'DELETE' },
+    ),
+  registerTournament: (id: string, teamId?: string | null) =>
+    request<{ tournament: TournamentView }>(`/tournaments/${encodeURIComponent(id)}/register`, {
+      method: 'POST',
+      body: JSON.stringify({ teamId: teamId ?? null }),
+    }),
+  withdrawTournament: (id: string) =>
+    request<{ tournament: TournamentView }>(`/tournaments/${encodeURIComponent(id)}/register`, {
+      method: 'DELETE',
+    }),
+  assignTournamentEntry: (id: string, entryId: string, teamId: string | null) =>
+    request<{ tournament: TournamentView }>(
+      `/tournaments/${encodeURIComponent(id)}/entries/${encodeURIComponent(entryId)}`,
+      { method: 'PATCH', body: JSON.stringify({ teamId }) },
+    ),
+  removeTournamentEntry: (id: string, entryId: string) =>
+    request<{ tournament: TournamentView }>(
+      `/tournaments/${encodeURIComponent(id)}/entries/${encodeURIComponent(entryId)}`,
+      { method: 'DELETE' },
+    ),
+  updateTournamentFixture: (
+    id: string,
+    fixtureId: string,
+    payload: { gameId?: string; options?: GameOptionValues; note?: string },
+  ) =>
+    request<{ tournament: TournamentView }>(
+      `/tournaments/${encodeURIComponent(id)}/fixtures/${encodeURIComponent(fixtureId)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+    ),
+  setTournamentFixtureResult: (id: string, fixtureId: string, winnerEntryId: string | null) =>
+    request<{ tournament: TournamentView }>(
+      `/tournaments/${encodeURIComponent(id)}/fixtures/${encodeURIComponent(fixtureId)}/result`,
+      { method: 'POST', body: JSON.stringify({ winnerEntryId }) },
+    ),
+  abortTournamentFixture: (id: string, fixtureId: string) =>
+    request<{ tournament: TournamentView }>(
+      `/tournaments/${encodeURIComponent(id)}/fixtures/${encodeURIComponent(fixtureId)}/abort`,
+      { method: 'POST' },
+    ),
+  setTournamentFinalRanks: (
+    id: string,
+    ranks: { key: string; rank: number; note?: string }[],
+  ) =>
+    request<{ tournament: TournamentView }>(`/tournaments/${encodeURIComponent(id)}/final-ranks`, {
+      method: 'PUT',
+      body: JSON.stringify({ ranks }),
+    }),
 };
 
 export type Me = { id: string; name: string; username: string | null; bio: string | null };
@@ -246,6 +365,13 @@ export function uid(): string {
 }
 
 export type {
+  TournamentConfig,
+  TournamentFinalRank,
+  TournamentFormat,
+  TournamentListView,
+  TournamentParticipantType,
+  TournamentSummary,
+  TournamentView,
   ChatMessage,
   FriendLists,
   FriendRelation,

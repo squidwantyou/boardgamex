@@ -1,0 +1,467 @@
+/* 比赛（tournaments）页面：沿用纸墨主题变量，不引入新配色。 */
+.tn-page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 26px 20px 64px;
+}
+
+.tn-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+
+.tn-head h1 {
+  font-family: var(--serif);
+  font-size: clamp(26px, 4vw, 38px);
+  margin: 4px 0 8px;
+  color: var(--text);
+}
+
+.tn-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.tn-back {
+  display: inline-block;
+  margin-bottom: 10px;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  text-decoration: none;
+}
+.tn-back:hover {
+  color: var(--accent);
+}
+
+.tn-sub,
+.tn-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+
+.tn-desc {
+  max-width: 70ch;
+  color: var(--ink-soft);
+  line-height: 1.65;
+  margin: 10px 0;
+}
+
+.tn-code,
+.tn-list-meta code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.12em;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--accent-strong);
+}
+
+.tn-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+
+.tn-card h2 {
+  font-family: var(--serif);
+  font-size: 20px;
+  margin: 0 0 12px;
+}
+
+.tn-card h3 {
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin: 16px 0 8px;
+}
+
+.tn-error {
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  background: var(--panel);
+  padding: 10px 14px;
+  margin: 12px 0;
+}
+
+.tn-empty {
+  color: var(--muted);
+  padding: 18px 0;
+}
+
+.tn-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tn-field input,
+.tn-field textarea,
+.tn-field select,
+.tn-inline-form input,
+.tn-entry-list select,
+.tn-result-select,
+.tn-rank-edit input {
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  min-width: 0;
+}
+
+.tn-field textarea {
+  resize: vertical;
+}
+
+.tn-field-inline {
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+}
+
+.tn-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.tn-form-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  margin: 4px 0 12px;
+}
+.tn-form-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tn-inline-input {
+  width: 70px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  padding: 4px 6px;
+}
+
+.tn-options {
+  margin: 8px 0 14px;
+  padding: 10px 12px;
+  border: 1px dashed var(--border);
+}
+
+.tn-form-actions,
+.tn-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tn-inline-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.tn-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.tn-list-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+.tn-list-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.tn-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tn-list-head h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.tn-list-meta {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.tn-badge {
+  display: inline-block;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.tn-stage-registration {
+  color: var(--accent-strong);
+  border-color: var(--accent);
+}
+.tn-stage-running {
+  color: var(--amber);
+  border-color: var(--amber);
+}
+.tn-stage-finished {
+  color: var(--muted);
+}
+
+.tn-status-pending {
+  color: var(--muted);
+}
+.tn-status-ready {
+  color: var(--accent-strong);
+  border-color: var(--accent);
+}
+.tn-status-active {
+  color: var(--amber);
+  border-color: var(--amber);
+}
+.tn-status-finished {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.tn-status-awaiting {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+.tn-status-void {
+  color: var(--muted);
+}
+
+.tn-signup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.tn-subsection {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.tn-team-list,
+.tn-entry-list,
+.tn-fixture-list,
+.tn-rank-edit,
+.tn-ranks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tn-team-list li,
+.tn-entry-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.tn-team-list li:last-child,
+.tn-entry-list li:last-child {
+  border-bottom: 0;
+}
+
+.tn-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.tn-section-head h2 {
+  margin: 0;
+}
+
+.tn-round + .tn-round {
+  margin-top: 18px;
+}
+.tn-round h3 {
+  margin-top: 0;
+}
+
+.tn-fixture {
+  border: 1px solid var(--border-soft);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: var(--bg-soft);
+}
+.tn-fixture.is-editing {
+  border-color: var(--accent);
+}
+
+.tn-fixture-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.tn-fixture-label {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--accent-strong);
+}
+
+.tn-fixture-side {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.tn-vs {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.tn-winner {
+  color: var(--ok);
+  font-size: 12px;
+}
+
+.tn-fixture-note {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tn-fixture-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tn-result-select {
+  font-size: 12px;
+  padding: 4px 6px;
+}
+
+.tn-edit {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.tn-rank-edit li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.tn-rank-edit label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.tn-rank-edit input[type='number'] {
+  width: 74px;
+}
+.tn-rank-edit input:not([type='number']) {
+  width: 180px;
+}
+
+.tn-ranks li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.tn-ranks li:last-child {
+  border-bottom: 0;
+}
+.tn-rank-no {
+  font-family: var(--serif);
+  color: var(--accent-strong);
+  min-width: 2.2em;
+}
+
+@media (max-width: 640px) {
+  .tn-head {
+    flex-direction: column;
+  }
+  .tn-head-actions {
+    justify-content: flex-start;
+  }
+  .tn-page {
+    padding: 18px 12px 48px;
+  }
+}
+
+.tournament-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.tournament-banner-link {
+  color: var(--accent-strong);
+  text-decoration: none;
+  font-weight: 600;
+}
+.tournament-banner-link:hover {
+  text-decoration: underline;
+}
+.tournament-banner-note {
+  color: var(--muted);
+}

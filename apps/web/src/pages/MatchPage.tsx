@@ -19,6 +19,7 @@ import type { GameUiPlugin, StartedMatchView } from '../games/types';
 import { assignTeamSeats } from '@bgx/game-kit/teams';
 import { Chat } from '../components/Chat';
 import { FeedbackDialog } from '../components/FeedbackDialog';
+import '../styles/tournaments.css';
 import { GameOptions } from '../components/GameOptions';
 import { Toast } from '../components/Toast';
 import { hueOf, timeAgo } from '../lib/format';
@@ -775,6 +776,23 @@ export function MatchPage() {
           {awayNames.join('、')} 暂离中 · 做任意操作或发言后自动解除
         </p>
       )}
+
+      {(() => {
+        const info = view?.tournament ?? summary?.tournament ?? null;
+        const note = view?.note ?? summary?.note ?? '';
+        if (!info && !note) return null;
+        return (
+          <p className="tournament-banner" role="status">
+            {info && (
+              <Link to={`/t/${info.id}`} className="tournament-banner-link">
+                比赛 · {info.name}
+                {info.fixtureLabel ? ` · ${info.fixtureLabel}` : ''} →
+              </Link>
+            )}
+            {note && <span className="tournament-banner-note">备注：{note}</span>}
+          </p>
+        );
+      })()}
 
       <div className={`match-layout${fullBleed ? ' match-layout-full' : ''}`}>
         <main className="match-main">

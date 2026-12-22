@@ -7,6 +7,7 @@ import type {
   GameOptionValues,
   MatchStatus,
   MatchSummary,
+  MatchTournamentInfo,
   MatchView,
   MatchReplay,
   PlayerInfo,
@@ -46,6 +47,9 @@ export interface MatchRow {
   created_at: number;
   started_at: number | null;
   ended_at: number | null;
+  tournament_id: string | null;
+  tournament_fixture_id: string | null;
+  note: string;
 }
 
 export interface SeatRow {
@@ -105,6 +109,10 @@ export function deleteStaleMatches(now = Date.now(), maxAgeMs = STALE_MATCH_MS):
     .prepare(
       `DELETE FROM matches
         WHERE status IN ('waiting', 'active')
+          AND NOT EXISTS (
+            SELECT 1 FROM tournaments t
+             WHERE t.id = matches.tournament_id AND t.stage <> 'finished'
+          )
           AND MAX(
             COALESCE((SELECT MAX(created_at) FROM match_events WHERE match_id = matches.id), 0),
             COALESCE((SELECT MAX(joined_at) FROM match_seats WHERE match_id = matches.id), 0),
@@ -253,6 +261,10 @@ function toMatchRow(row: Record<string, unknown>): MatchRow {
     created_at: Number(row.created_at),
     started_at: row.started_at == null ? null : Number(row.started_at),
     ended_at: row.ended_at == null ? null : Number(row.ended_at),
+    tournament_id: row.tournament_id == null ? null : String(row.tournament_id),
+    tournament_fixture_id:
+      row.tournament_fixture_id == null ? null : String(row.tournament_fixture_id),
+    note: String(row.note ?? ''),
   };
 }
 
@@ -397,6 +409,7 @@ export function createMatch(
   host: UserRow,
   visibility: Visibility,
   rawOptions: unknown = {},
+  tournament?: { id: string; fixtureId: string | null; note: string },
 ): MatchSummary {
   const engine = getGame(gameId);
   const options = validateOptions(engine, rawOptions);
@@ -411,8 +424,8 @@ export function createMatch(
     db.prepare(
       `INSERT INTO matches
          (id, game_id, host_id, status, visibility, options, expected_players, seed, state,
-          version, seq, created_at)
-       VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, ?, 0, 0, ?)`,
+          version, seq, created_at, tournament_id, tournament_fixture_id, note)
+       VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?)`,
     ).run(
       id,
       gameId,
@@ -423,6 +436,9 @@ export function createMatch(
       seed,
       state,
       now,
+      tournament?.id ?? null,
+      tournament?.fixtureId ?? null,
+      tournament?.note ?? '',
     );
     db.prepare(
       'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at) VALUES (?, 0, ?, ?, ?)',
@@ -430,6 +446,72 @@ export function createMatch(
   });
 
   return getSummary(id)!;
+}
+
+/**
+ * 比赛对局：把指定玩家直接放进下一座位（自动建房/手动绑定时用）。
+ * 不走大厅加入流程，因此不受 kicked/等待阶段准备限制；重复入座是幂等的。
+ */
+export function seatTournamentPlayer(matchId: string, user: UserRow, ready = true): MatchSummary {
+  const row = getMatchRow(matchId);
+  if (!row) throw new AppError('match_not_found', '房间不存在', 404);
+  if (row.status === 'finished') throw new AppError('match_finished', '这局已经结束了', 409);
+  if (seatOf(matchId, user.id)) return getSummary(matchId)!;
+  const engine = getGame(row.game_id);
+  const seats = listSeats(matchId);
+  if (seats.length >= engine.meta.maxPlayers) {
+    throw new AppError('match_full', '房间已满', 409);
+  }
+  const seat = seats.length;
+  const now = Date.now();
+  const hadTeams = row.teams !== null;
+  const nextSeq = row.seq + 1;
+  tx(() => {
+    db.prepare(
+      'INSERT INTO match_seats (match_id, seat, user_id, name, joined_at, ready) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(matchId, seat, user.id, user.name, now, ready ? 1 : 0);
+    db.prepare('UPDATE matches SET teams = NULL, version = version + 1, seq = ? WHERE id = ?').run(nextSeq, matchId);
+  });
+  const events: GameEvent[] = [{ type: 'player_joined', seat }];
+  if (hadTeams) events.push({ type: 'teams_cleared' });
+  bus.emit('update', {
+    matchId,
+    events: withEventLevels(events),
+    seq: nextSeq,
+  });
+  return getSummary(matchId)!;
+}
+
+/** 比赛回滚/管理终止用：无视房主权限中止房间（已结束的房不重复处理）。 */
+export function forceAbortMatch(matchId: string): MatchSummary | null {
+  const row = getMatchRow(matchId);
+  if (!row) return null;
+  if (row.status === 'finished') return getSummary(matchId);
+  const now = Date.now();
+  const nextSeq = row.seq + 1;
+  const event = withEventLevels([
+    { type: 'match_aborted', by: 'tournament', reason: '比赛赛程变更' } satisfies GameEvent,
+  ])[0];
+  tx(() => {
+    db.prepare(
+      `UPDATE matches
+          SET status = 'finished', aborted = 1, winner_seat = NULL, winner_known = 0,
+              ended_at = ?, version = version + 1, seq = ?
+        WHERE id = ?`,
+    ).run(now, nextSeq, matchId);
+    db.prepare(
+      'INSERT INTO match_events (match_id, seq, actor, type, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(matchId, nextSeq, 0, 'match_aborted', JSON.stringify([event]), now);
+  });
+  bus.emit('update', { matchId, events: [event], seq: nextSeq, winner: null });
+  return getSummary(matchId);
+}
+
+/** 解除对局与比赛的关联（改判回滚时保留已结束对局的历史，只断开比赛归属）。 */
+export function detachTournamentMatch(matchId: string): void {
+  db.prepare(
+    'UPDATE matches SET tournament_id = NULL, tournament_fixture_id = NULL WHERE id = ?',
+  ).run(matchId);
 }
 
 /** 房主在开局前修改选项；等待阶段没有引擎状态，只更新选项。 */
@@ -1337,6 +1419,8 @@ function viewFromContext(ctx: MatchViewContext, userId: string): MatchView {
     startedAt: row.started_at,
     endedAt: row.ended_at,
     options: ctx.options,
+    note: row.note,
+    tournament: tournamentInfoOf(row),
     game: gameFor(ctx, viewerSeat),
   };
 }
@@ -1397,6 +1481,35 @@ interface SummaryRow {
   expected_players: number | null;
   options: string;
   teams: string | null;
+  tournament_id: string | null;
+  tournament_fixture_id: string | null;
+  note: string;
+}
+
+/** 对局上挂的比赛信息；普通对局返回 null。 */
+function tournamentInfoOf(row: {
+  tournament_id?: string | null;
+  tournament_fixture_id?: string | null;
+  note?: string | null;
+}): MatchTournamentInfo | null {
+  if (!row.tournament_id) return null;
+  const t = db
+    .prepare('SELECT id, code, name FROM tournaments WHERE id = ?')
+    .get(row.tournament_id) as { id: string; code: string; name: string } | undefined;
+  if (!t) return null;
+  const fixture = row.tournament_fixture_id
+    ? (db
+        .prepare('SELECT label FROM tournament_fixtures WHERE id = ?')
+        .get(row.tournament_fixture_id) as { label: string } | undefined)
+    : undefined;
+  return {
+    id: String(t.id),
+    code: String(t.code),
+    name: String(t.name),
+    fixtureId: row.tournament_fixture_id ?? null,
+    fixtureLabel: fixture?.label ?? null,
+    note: row.note ?? '',
+  };
 }
 
 /**
@@ -1451,6 +1564,8 @@ function summaryOf(row: SummaryRow, seats: SeatRow[]): MatchSummary {
     createdAt: row.created_at,
     startedAt: row.started_at,
     endedAt: row.ended_at,
+    note: row.note,
+    tournament: tournamentInfoOf(row),
   };
 }
 
@@ -1499,6 +1614,7 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
           .prepare(
             `SELECT m.id, m.game_id, m.host_id, m.status, m.visibility, m.created_at, m.started_at,
                     m.ended_at, m.expected_players, m.options, m.teams,
+                    m.tournament_id, m.tournament_fixture_id, m.note,
                     MAX(
                       m.created_at,
                       COALESCE(m.started_at, 0),
@@ -1515,6 +1631,7 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
           .prepare(
             `SELECT m.id, m.game_id, m.host_id, m.status, m.visibility, m.created_at, m.started_at,
                     m.ended_at, m.expected_players, m.options, m.teams,
+                    m.tournament_id, m.tournament_fixture_id, m.note,
                     MAX(
                       m.created_at,
                       COALESCE(m.started_at, 0),
@@ -1532,6 +1649,13 @@ export function listMatches(status: 'waiting' | 'active' | 'all'): MatchSummary[
   const visible = rows.filter((row) => {
     // 已结束/已解散的房本来就不在查询里；这里再滤掉「人已走光且久无活动」的 waiting/active 死房。
     if (liveSocketCount(row.id) > 0) return true;
+    // 比赛对局豁免大厅闲置隐藏（比赛未结束前一直可见）。
+    if (row.tournament_id) {
+      const t = db
+        .prepare('SELECT stage FROM tournaments WHERE id = ?')
+        .get(row.tournament_id) as { stage: string } | undefined;
+      if (t && t.stage !== 'finished') return true;
+    }
     const idleFor = now - Number(row.last_activity);
     // 等待房给足找人时间（#145）；进行中的房按最近活动 5 分钟算，太久视为弃局。
     return idleFor <= (row.status === 'waiting' ? WAITING_IDLE_MS : LIST_GRACE_MS);
@@ -1549,7 +1673,8 @@ export function listMatchesForUser(userId: string, limit = 12): MatchSummary[] {
   const rows = db
     .prepare(
       `SELECT m.id, m.game_id, m.host_id, m.status, m.visibility, m.created_at, m.started_at, m.ended_at,
-              m.expected_players, m.options, m.teams
+              m.expected_players, m.options, m.teams,
+              m.tournament_id, m.tournament_fixture_id, m.note
          FROM matches m
          JOIN match_seats s ON s.match_id = m.id
         WHERE s.user_id = ? AND m.status IN ('waiting', 'active')

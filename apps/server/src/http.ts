@@ -38,11 +38,17 @@ import {
   sendFriendRequest,
 } from './friends.js';
 import { attachInbox, buildProgress, readRecentFeedback } from './progress.js';
+import { createTournamentMatch } from './tournaments/service.js';
+import { registerTournamentRoutes } from './tournaments/http.js';
 
 const createMatchBody = z.object({
   gameId: z.string().min(1).max(32),
   visibility: z.enum(['public', 'private']).default('public'),
   options: z.record(z.union([z.string(), z.array(z.string())])).optional(),
+  /** 比赛代码：大厅建房归属比赛，见 docs/bgx-tournaments.md。 */
+  tournamentCode: z.string().min(1).max(32).optional(),
+  /** 从比赛页进入并指定场次时带上。 */
+  tournamentFixtureId: z.string().min(1).max(64).optional(),
 });
 
 const friendTargetBody = z.object({
@@ -336,7 +342,17 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
   app.post('/api/matches', async (request, reply) => {
     const user = userFromRequest(request, reply);
     const body = createMatchBody.parse(request.body ?? {});
-    const summary = matches.createMatch(body.gameId, user, body.visibility, body.options ?? {});
+    const summary =
+      body.tournamentCode || body.tournamentFixtureId
+        ? createTournamentMatch({
+            user,
+            gameId: body.gameId,
+            visibility: body.visibility,
+            options: body.options,
+            tournamentCode: body.tournamentCode,
+            tournamentFixtureId: body.tournamentFixtureId,
+          })
+        : matches.createMatch(body.gameId, user, body.visibility, body.options ?? {});
     return { match: summary };
   });
 
@@ -447,4 +463,6 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     if (!matches.getMatchRow(id)) throw new AppError('match_not_found', '房间不存在', 404);
     return { messages: matches.listChat(id) };
   });
+
+  await registerTournamentRoutes(app);
 }
