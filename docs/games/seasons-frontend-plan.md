@@ -11,9 +11,9 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署；牌桌 UI 于 2026-12-12 15:38 做视觉重做（身份栏布局、逐年背景、新季节轮、先手样式），入口 `index-DRntM30s.js` / CSS `index-D3lwrzZm.css` |
-| 当前任务 | #165（T9.41，2026-12-15 23:04）：`Panel.tsx` 把「结束回合」「撤回」包进 `.ss-op-end` 右对齐，结束回合 `.ss-end-turn` 改红，`table.css` 加 660px 间距；#164（T9.40）让卡牌选择的确认按钮 `.ss-choice-confirm` 吸顶置顶。部署 `index-uWOx4LXX.js` / `index-DPBlWEcI.css`，1524 tests，截图 `apps/web/shots/202612152305/play-{desktop,mobile}.png`。下一步按 `seasons-migration.md` §9 取 T9.2（#80 待确认）或 T9.13（#102 待裁定） |
-| 最后更新 | 2026-12-15 23:05 |
+| 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署；2026-12-22 12:42 部署「轮抽情报」（T9.45），当前入口 `index-k1qrpJWr.js` / CSS `index-EuJ3GvAU.css` |
+| 当前任务 | T9.45（2026-12-22 12:34 主人直接请求）：`Panel.tsx` 状态栏加「轮抽情报」按钮，`DraftIntelDialog.tsx` 按 2 人逐轮 / 3-4 人分组展示从本人手牌可推断的其他玩家抓牌，`engine.ts` 的 `draftKnowledge` 逐轮记录、`view()` 按查看者下发 `draftInfo`；`table.css` 加弹窗/卡组样式。部署 `index-k1qrpJWr.js` / `index-EuJ3GvAU.css`，1536 tests，截图 `apps/web/shots/202612221243/draft-intel-{desktop,mobile}.png`。下一步按 `seasons-migration.md` §9 取 T9.21 棋力或 T9.2（#80 待确认）/ T9.13（#102 待裁定） |
+| 最后更新 | 2026-12-22 12:46 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -584,3 +584,8 @@
 - 结构：`Panel.tsx` 的 play 阶段操作条把两按钮包进 `<span className="ss-op-end">`，结束回合按钮加 `ss-end-turn`；`table.css` 新增 `.ss-op-end { display:inline-flex; align-items:center; gap:7px; margin-left:auto; }`、`.ss-end-turn { color:#fff; background:#b3362a; border-color:#7d231c; }`、`:hover:not(:disabled) { background:#c2402f; }`，≤660px 媒体查询内 `.ss-op-end { gap:5px; }`。
 - 提交按钮：`ChoiceModal.tsx` 卡牌选择分支的确认按钮加 `.ss-choice-confirm`；`table.css` 新增 `.ss-choice-confirm { position: sticky; top: 0; z-index: 2; flex: 0 0 100%; order: -1; }`，在 `.ss-choice-cards` 滚动容器内全宽吸顶排到最上方；#162 的二次点击确认保留。
 - 验证：`@bgx/seasons` 1524 tests、build；`deploy-local.sh` 2026-12-15 23:04:01 完成，healthz OK；线上 `shots --only play` 桌面/手机截图 `apps/web/shots/202612152305/play-{desktop,mobile}.png`，`errors: []`；SSR 默认 6ms 预算因负载 6.14–6.16ms 失败（T8.9 已知），`SSR_BUDGET_MS=8` 下 6.196ms/p95 18.203ms 通过。
+
+## 2026-12-22 12:46 · 轮抽情报（T9.45，主人直接请求）
+- 触发：主人 m00510 要求在轮抽阶段随时查看对手抓牌。逻辑：2 人局对方第 2–9 抓可由手牌传递推出（第 1 抓无法推断）；3/4 人局每 2–3 张为一组，组内每名对手各拿一张但无法对应到人；最后一组由末轮剩余手牌推出。
+- 结构：`bgx_seasons/src/server/engine.ts` 增 `DraftSeatKnowledge`/`DraftKnownGroup` 与 `SeasonsState.draftKnowledge`，`setup` 为每座位存初始手牌包，`draftPick` 逐轮更新推断组（不依赖轮抽后 `drafted`）；`src/protocol/seasons.ts` 增 `SeasonsDraftInfoView`，`view()` 只向当前查看者下发 `draftInfo`（观战/天命无）；新增 `src/web/DraftIntelDialog.tsx`，`Panel.tsx` 状态栏加「轮抽情报」按钮（`ss-icon-button`），`table.css` 加 `.ss-draft-intel*` 样式。
+- 验证/部署：`@bgx/seasons` **1536 tests**（新增 6+4 例）、`@bgx/server` 198 tests、`@bgx/web` build + smoke 1923 次通过；截图 `apps/web/shots/202612221243/draft-intel-{desktop,mobile}.png`；`deploy-local.sh` 2026-12-22 12:42:58 完成、healthz OK，入口 `index-k1qrpJWr.js` / CSS `index-EuJ3GvAU.css`。

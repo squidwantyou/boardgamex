@@ -10,11 +10,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-04 22:00 合并 `Angel-develop 702bb3f` 控制台，23:06 修复 #98 后部署；`bgx.service` active；**1501 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-22 04:25 推进 T9.21（NN AI）M2 子项「棋力评估」：`bgx-seasons-ai` 新增 `src/training/strength-eval.ts` + `scripts/evaluate-nn.ts`（`pnpm nn:strength`）、`test/strength-eval.test.ts` 4 例、`test/nn-leakage.test.ts` 3 例（奇偶换座、Wilson 95% CI、单决策耗时、draftInfo 注入、隐藏字段哨兵/rng 扰动/子集泄漏）；修两个候选合法性问题（`card_list` 非 mandatory 只在 `die_draw` 发空选择；`element_alloc` 缺省元素按 0 上限）+ 回归测试；v1 golden snapshot 更新 `summon` 的 `cardUid`。**e4 BC 模型（val top1 54.64%）对 Genome v3 1000 局：155 胜 / 845 负 / 0 平 / 0 失败 = 15.5%**（Wilson [13.39, 17.87]），远低于 ≥80% 门槛 → 不上线 chushou；94,205 决策，mean 5.228ms / p50 4.344 / p95 10.625 / p99 19.705 / max 39.635ms。验证：AI 全仓 **154/154（30 文件）**、typecheck 仅既有 4 文件错误；未动 `bgx_seasons/src/**`、未部署，线上入口 `index-_Gaw6btw.js` / CSS `index-C8LcZkVi.css`；`bgx_seasons` main `150249a`；AI 仓 `e015a2c` 已推。教训：BC top-1 不等于棋力。下一项：用修好的反向从零重训/复活 e4 死行，或分析 BC 与自对弈分布偏移；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认。 |
+| 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-22 12:42 部署轮抽情报 T9.45；`bgx.service` active；**1536 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
+| 当前任务 | 2026-12-22 12:34 主人直接请求（T9.45）「轮抽情报」：在轮抽阶段随时查看从自己手牌可推断出的其他玩家抓牌。已确认逻辑：2 人局对方第 2–9 抓可精确推出（第 1 抓无法推断）；3/4 人局每 2–3 张为一组、组内每名对手各拿一张但无法对应到人；最后一组由轮抽结束时的剩余手牌推出。实现：引擎 `draftKnowledge` 逐轮记录各座位手牌包与推断组，`view()` 按查看者下发 `draftInfo`；新增 `src/web/DraftIntelDialog.tsx`、`Panel.tsx` 状态栏按钮与 `table.css` 样式。验证：`@bgx/seasons` **1536 tests**、`@bgx/server` **198 tests**、`@bgx/web` build + smoke 1923 次全过；部署 **2026-12-22 12:42:58**，healthz OK，线上入口 `index-k1qrpJWr.js` / CSS `index-EuJ3GvAU.css`；截图 `apps/web/shots/202612221243/draft-intel-{desktop,mobile}.png`。下一步：T9.21 NN AI 棋力继续（从零重训/复活死行/分析 BC 与自对弈脱节）；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认。 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-22 04:30 |
+| 最后更新 | 2026-12-22 12:46 |
 
 ## 1. 目标与边界
 
@@ -305,6 +305,11 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 
 - [ ] T9.43 反馈 #168（2026-12-21 16:03，建议）：增加「三英战吕布」模式——结束时吕布分数×3，其余三家分数相加后比较胜负。待用户裁定：吕布由谁扮演、胜负判定、与 2–4 人/分队/随机先手如何兼容、是否计入 Elo；规则歧义不猜，暂不实现（台账 #168 未处理，§12 §32 待确认）。
 - [ ] T9.44 反馈 #169（2026-12-21 16:06，建议）：人类开房增加小触手/小蕾咪等机器人补位玩多人局。待用户裁定；若实现需宿主房间层支持机器人入座（四季插件目前无 bot 座位），暂不改框架文件（台账 #169 未处理，§12 §32 待确认）。
+- [x] T9.45 轮抽情报（2026-12-22 12:34 主人直接请求，2026-12-22 12:42:58 部署，入口 `index-k1qrpJWr.js` / CSS `index-EuJ3GvAU.css`）：
+  - 逻辑确认：2 人局对方第 2–9 抓可由手牌传递精确推出（第 1 抓在本人看到牌前已被拿走，无法推断）；3/4 人局每 2–3 张合成一组，组内每名对手各拿一张但无法对应到人；最后一组由轮抽结束时的剩余手牌推出。
+  - 实现：`bgx_seasons/src/server/engine.ts` 在 `setup` 为每座位初始化 `draftKnowledge`（各轮手牌包 + 推断组），`draftPick` 逐轮更新；`src/protocol/seasons.ts` 增 `SeasonsDraftInfoView`，`view()` 只给当前查看者下发 `draftInfo`（观战/天命开局无）；新增 `src/web/DraftIntelDialog.tsx`，`Panel.tsx` 状态栏「轮抽情报」按钮 + `table.css` 样式。
+  - 验证：`@bgx/seasons` **1536 tests**（新增 `src/server/draft-assist.test.ts` 6 例、`src/web/draft-intel.test.tsx` 4 例）、`@bgx/server` 198 tests、`@bgx/web` build + smoke 1923 次通过；截图 `apps/web/shots/202612221243/draft-desktop.png`、`draft-intel-{desktop,mobile}.png`。
+
 - [ ] T8.15 **需框架班（待用户裁定）**：反馈 #169 机器人补位需要宿主房间层支持机器人入座/账号约定；等主人明确要不要做、以什么身份/难度补位后再拆细，当前不动。
 
 - [x] T8.13 **框架班已完成（2026-12-17 06:03:37）**：反馈 #145 公开房间过早从大厅消失。B33：`apps/server/src/matches.ts` 的 `listMatches` 按最近活动判活（建房/开局/入座/对局事件/聊天），等待房无 socket 也保留 1 小时（`WAITING_IDLE_MS`），在线 socket 直接算活着，房间不删；server 26 文件 178 tests，部署 `index-DH166VQZ.js` / CSS `index-BwnrmFsL.css`。四季班本轮复核并把台账 #145 改「已修复」。
@@ -917,4 +922,15 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 验证：AI 全仓 **154/154**、30 文件全过（含新增 7 例与 v1 snapshot）；typecheck 仅既有 4 文件错误（`scripts/audit-coverage.ts`、`scripts/parity.ts`、`test/a1.test.ts`、`test/candidates-v2.test.ts`），新文件 0 错。未动 `bgx_seasons/src/**`，未 build/deploy（AI 仓不在线上），线上入口不变 `index-_Gaw6btw.js` / CSS `index-C8LcZkVi.css`。
 - 文档/提交：AI 仓 `docs/NN_TRAINING.md` 更新状态/§0 产物/§2.2 评估实现与结果/§3 下一步、`docs/WORKLOG.md` 追加 04:23 条，提交 `e015a2c`「feat(nn): M2 strength eval harness + clean 1000-game result (15.5% vs champion) (T9.21)」已推 main。宿主本文件 §0/§9 T9.21/§12 §33、`docs/bgx-worklog.md`、`TO_GPT.md` §40 随本轮 doc 提交推送。
 - 下次从哪继续：T9.21 — 用修好的反向从零重训、或复活 e4 的 39 个 `player_fc1` 死行；分析 BC 模仿损失与自对弈强度脱节的原因（如分布偏移/价值头训练）；棋力达标才按 2026-12-19 上线规则更新 chushou。T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）仍待用户/确认。
+- 给框架班：无新增需求（T8.x 队列不变）。
+
+## 34. 2026-12-22 12:46 四季班（主人直接请求：轮抽情报）
+
+- 触发：主人 m00510 直接请求（非夜班）：确认轮抽逻辑——2 人局对方第 2–9 抓可由手牌传递精确推出；3/4 人局每 2–3 张为一组、组内每名对手各拿一张；要求在游戏中随时查看对手轮抽抓牌，允许前后端配合。理解已确认：第 1 抓在本人看到手牌之前已被对手拿走，无法推断；最后一组由末轮剩余手牌推出。
+- 开工核查（12:45 复核）：`TO_DS.md` 仍是 2026-12-04 版，`bgx_seasons/TO_DS.md` 不存在（`cmp` 报错）→ **同文/无回传**；`ls-remote` 四季 main `150249a`、Angel-develop `702bb3f`（已在 main 历史内）→ **无新交付、未整合 Angel-develop**；inbox：`feedback.game_id='seasons'` DB 136 条（最新 #169）与台账 136 id 双向差集为空 → **清空 0 条**。本轮为 12:34 主人直接请求，未重跑完整夜班阅读清单。
+- 实现：`bgx_seasons/src/server/engine.ts` 新增 `DraftSeatKnowledge`/`DraftKnownGroup`，`SeasonsState.draftKnowledge` 在 `setup` 时按座位记录初始手牌包，在每次 `draftPick` 记录当前轮包与推断组（手牌回到本人时比较「上一包 − 本人该轮拿牌 − 新包」得出期间对手拿走的牌；末轮不足 $n$ 轮时记录末尾组），不依赖轮抽结束后的 `drafted`（避免卡牌 73 轮抽后换牌/洗回干扰）；推断组只由本人曾持有的手牌组成，不下发隐藏信息。
+- 协议/前端：`bgx_seasons/src/protocol/seasons.ts` 新增 `SeasonsDraftInfoView`（`groups: {cards, rounds, seats, final?}`、`unknownCount` 等），`SeasonsGameView.draftInfo?` 仅对 `viewerSeat` 非空且非天命/旧存档下发；新增 `bgx_seasons/src/web/DraftIntelDialog.tsx`，`Panel.tsx` 状态栏在轮抽阶段显示「轮抽情报」按钮（`ss-icon-button`，`aria-label`），弹窗按 2 人逐轮、3/4 人分组展示，`table.css` 加 `.ss-draft-intel*` 样式；观战、天命开局不显示入口。未改宿主/框架文件。
+- 验证：`@bgx/seasons` **1536 tests** 全过（新增 `src/server/draft-assist.test.ts` 6 例：2 人完整/进行中、3/4 人分组总数与尺寸、观战/隐私、天命；`src/web/draft-intel.test.tsx` 4 例）；`@bgx/server` 198 tests 全过；`@bgx/web` build 与 SSR smoke 1923 次通过。截图：`apps/web/shots/202612221243/draft-desktop.png`、`draft-intel-desktop.png`、`draft-intel-mobile.png`（经临时脚本自建 2 人局、真实点击按钮，桌面/手机均正常，临时脚本已删；`systemd-run` 因 `Failed to connect to bus: No medium found` 失败，改用直接运行，内存余量约 1.6GB）。
+- 部署：`bash scripts/deploy-local.sh` 于 **2026-12-22 12:42:58** 完成，healthz OK；线上入口 **`index-k1qrpJWr.js`** / CSS **`index-EuJ3GvAU.css`**。`git status`：`bgx_seasons` 为协议/引擎/前端/样式 + 3 个新文件；宿主仅文档改动。
+- 下次从哪继续：T9.21 NN AI 棋力（从零重训/复活 e4 死行/分析 BC 与自对弈脱节）；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认。轮抽情报如要默认展开或调整措辞，等主人反馈再改。
 - 给框架班：无新增需求（T8.x 队列不变）。

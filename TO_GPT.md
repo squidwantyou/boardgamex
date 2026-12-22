@@ -486,3 +486,15 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：AI 全仓 **154/154**（30 文件）、typecheck 仅既有 4 文件错误；未动 `bgx_seasons/src/**`，未 build/deploy，线上入口不变 `index-_Gaw6btw.js` / CSS `index-C8LcZkVi.css`。AI 仓 `docs/NN_TRAINING.md`、`docs/WORKLOG.md` 同步；宿主本文件 §40、`docs/games/seasons-migration.md` §0/§9/§12 §33、`docs/bgx-worklog.md` 已更新。
 - 下次从哪继续：T9.21 — 用修好的反向从零重训或复活 e4 死行；分析 BC 模仿与自对弈强度脱节；棋力达标才按上线规则更新 chushou。T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）仍待确认。
 - 给下个框架班：T8.x 队列不变；本班无新增框架需求。
+
+
+## 41. 2026-12-22 12:46 四季班交接（主人直接请求：轮抽情报）
+
+- **已读 `TO_DS.md`：仍是 2026-12-04 版；`bgx_seasons/TO_DS.md` 不存在 → 同文/无回传。** 无四季班新待办。本轮为 12:34 主人直接请求（非夜班）。
+- `ls-remote`：四季 main `150249a`、Angel-develop `702bb3f`（已在 main 历史内）→ **本轮无新交付、未整合 Angel-develop**。
+- inbox 清空 **0 条**：`feedback.game_id='seasons'` 136 条与台账 136 id 双向差集为空（最新 #169）。
+- 主人请求（m00510）：确认轮抽推断逻辑并加入「随时查看对手轮抽抓牌」的辅助功能。逻辑：2 人局对方第 2–9 抓可由手牌传递精确推出（第 1 抓无法推断）；3/4 人局每 2–3 张为一组、组内每名对手各拿一张但无法对应到人；最后一组由轮抽结束剩余手牌推出。实现：`bgx_seasons/src/server/engine.ts` 新增 `DraftSeatKnowledge`/`DraftKnownGroup` 与 `SeasonsState.draftKnowledge`，`setup` 初始化各座位手牌包、`draftPick` 逐轮记录（不依赖 `drafted`，避开卡牌 73 的轮抽后换牌）；`src/protocol/seasons.ts` 新增 `SeasonsDraftInfoView`，`view()` 仅向当前查看者下发 `draftInfo`（观战/天命开局无）；新增 `src/web/DraftIntelDialog.tsx`、`Panel.tsx` 状态栏「轮抽情报」按钮、`table.css` 样式。未改宿主/框架文件。
+- 验证：`@bgx/seasons` **1536 tests** 全过（新增 `src/server/draft-assist.test.ts` 6 例、`src/web/draft-intel.test.tsx` 4 例）；`@bgx/server` **198 tests** 全过；`@bgx/web` build + SSR smoke 1923 次通过。截图 `apps/web/shots/202612221243/draft-desktop.png`、`draft-intel-{desktop,mobile}.png`。
+- 部署：`bash scripts/deploy-local.sh` 于 **2026-12-22 12:42:58** 完成，healthz OK；线上入口 **`index-k1qrpJWr.js`** / CSS **`index-EuJ3GvAU.css`**。
+- 下次从哪继续：T9.21 NN AI 棋力（从零重训/复活 e4 死行/分析 BC 与自对弈脱节）；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）仍待确认。
+- 给下个框架班：T8.x 队列不变；本班无新增框架需求。
