@@ -516,3 +516,12 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：本轮无代码改动，仅重训/评估与文档；AI 仓全量 154 tests 保持上轮结果；临时消融脚本已删除。
 - 下次从哪继续：T9.21 换路线；T9.2（#80）、T9.13（#102）、T9.43（#168）、T9.44（#169）待确认。
 - 给框架班：无新增需求（T8.x 队列不变）。
+
+## 44. 2026-12-23 04:00 四季班交接（T9.21 子项：状态价值头 + 一层搜索实验，未提升）
+
+- 开工核查：`TO_DS.md` 同文/无回传（2026-12-04 旧版，宿主单份）；`ls-remote` main `c85b715`、Angel-develop `702bb3f` 已在 main 历史内 → 未整合 Angel-develop；inbox 清空 **0 条**（seasons 136 条与台账 id 完全一致，最新 #169）。
+- 本轮 T9.21（AI 仓，未动 `bgx_seasons/src/**`、未部署）：新增 `src/training/value-head.ts`（`ValueHead` 128→64→1，预测归一化终局分差）、`src/training/outcomes.ts`、`src/policy/value-search.ts`（`ValueSearchPolicy`：base NN topK 候选逐个 `reduce` 一层，用价值头评估后继，对手视角取负）、`scripts/train-value.ts`、`scripts/train-value-matchup.ts`、`test/value-head.test.ts`、`test/value-search.test.ts`；`StateAwarePolicy`/`isStateAwarePolicy` 接进 A2 与棋力评估，`NnPolicy` 暴露 `scoreCandidates`，评估 CLI 支持 `--value-head/--top-k/--policy-weight/--value-weight`。
+- 结果：人类 BC 价值头 26,230/5,342 样本，val RMSE 0.5927 / corr 0.7708；matchup 分布价值头（150 局 NN vs Genome v3）22,385/5,423，val RMSE 0.7003 / corr 0.5535。confirm-200 同种子（2p vs Genome v3，v2 + draftInfo）：base **31W/169L=15.5%**、mean 5.25ms；matchup topK4 **28W/170L/1D=14.25%**、mean 13.851ms（约 2.6×）。无提升，50 局的 20% 判为小样本噪声 → 不接入 chushou、不部署；线上入口仍 `index-Buwgiqew.js` / CSS `index-EuJ3GvAU.css`。
+- 验证：AI 全仓 **32 文件 / 159 tests 全过**；typecheck 仅既有 4 文件错误、新文件 0 错；未改四季源码，不涉及 servers/web 构建。
+- 下次从哪继续：T9.21 换胜率/soft 结果目标、置信门控、2-ply/rollout、自对弈/PPO，先小规模对照；T9.2（#80）、T9.13（#102）、T9.43（#168）、T9.44（#169）待确认。
+- 给下个框架班：T8.x 队列不变；本班无新增框架需求。
