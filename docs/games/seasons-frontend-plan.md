@@ -11,9 +11,9 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署；2026-12-22 12:42 部署「轮抽情报」（T9.45），当前入口 `index-k1qrpJWr.js` / CSS `index-EuJ3GvAU.css` |
-| 当前任务 | T9.45（2026-12-22 12:34 主人直接请求）：`Panel.tsx` 状态栏加「轮抽情报」按钮，`DraftIntelDialog.tsx` 按 2 人逐轮 / 3-4 人分组展示从本人手牌可推断的其他玩家抓牌，`engine.ts` 的 `draftKnowledge` 逐轮记录、`view()` 按查看者下发 `draftInfo`；`table.css` 加弹窗/卡组样式。部署 `index-k1qrpJWr.js` / `index-EuJ3GvAU.css`，1536 tests，截图 `apps/web/shots/202612221243/draft-intel-{desktop,mobile}.png`。下一步按 `seasons-migration.md` §9 取 T9.21 棋力或 T9.2（#80 待确认）/ T9.13（#102 待裁定） |
-| 最后更新 | 2026-12-22 12:46 |
+| 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署；2026-12-22 13:20 部署「轮抽情报」紧凑排版（T9.45，二人局每三抓一行），当前入口 `index-Buwgiqew.js` / CSS `index-EuJ3GvAU.css` |
+| 当前任务 | T9.45（2026-12-22 12:34 主人直接请求 + 13:18 UI 调整）：`DraftIntelDialog.tsx` 按 2 人 3×3 网格 / 3-4 人分组展示从本人手牌可推断的其他玩家抓牌；13:18 主人反馈「每抓一行太散」，仅改前端 UI 为每三抓一行（`ss-draft-intel-pair-grid`/`ss-draft-intel-cell`），协议/引擎未动。部署 `index-Buwgiqew.js` / `index-EuJ3GvAU.css`，1536 tests，截图 `apps/web/shots/202612221320/draft-intel-{desktop,mobile}.png`。下一步按 `seasons-migration.md` §9 取 T9.21 棋力或 T9.2（#80 待确认）/ T9.13（#102 待裁定） |
+| 最后更新 | 2026-12-22 13:23 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -589,3 +589,8 @@
 - 触发：主人 m00510 要求在轮抽阶段随时查看对手抓牌。逻辑：2 人局对方第 2–9 抓可由手牌传递推出（第 1 抓无法推断）；3/4 人局每 2–3 张为一组，组内每名对手各拿一张但无法对应到人；最后一组由末轮剩余手牌推出。
 - 结构：`bgx_seasons/src/server/engine.ts` 增 `DraftSeatKnowledge`/`DraftKnownGroup` 与 `SeasonsState.draftKnowledge`，`setup` 为每座位存初始手牌包，`draftPick` 逐轮更新推断组（不依赖轮抽后 `drafted`）；`src/protocol/seasons.ts` 增 `SeasonsDraftInfoView`，`view()` 只向当前查看者下发 `draftInfo`（观战/天命无）；新增 `src/web/DraftIntelDialog.tsx`，`Panel.tsx` 状态栏加「轮抽情报」按钮（`ss-icon-button`），`table.css` 加 `.ss-draft-intel*` 样式。
 - 验证/部署：`@bgx/seasons` **1536 tests**（新增 6+4 例）、`@bgx/server` 198 tests、`@bgx/web` build + smoke 1923 次通过；截图 `apps/web/shots/202612221243/draft-intel-{desktop,mobile}.png`；`deploy-local.sh` 2026-12-22 12:42:58 完成、healthz OK，入口 `index-k1qrpJWr.js` / CSS `index-EuJ3GvAU.css`。
+
+## 2026-12-22 13:20 · 轮抽情报 UI 紧凑化
+- 触发：主人 13:18 反馈二人局「每一抓占一行，不是很紧凑」，要求「每三抓占一行」，且**只改前端 UI，协议等不要动**。
+- 改动：仅 `DraftIntelDialog.tsx` 二人局改 3×3 网格（列表加 `ss-draft-intel-pair-grid`，每格加 `ss-draft-intel-cell`）、`table.css` 配套样式、`draft-intel.test.tsx` 断言 9 格；`engine.ts`/协议未动。
+- 验证/部署：`@bgx/seasons` 1536 tests、build，`@bgx/web` build + smoke 1923 次通过；截图 `apps/web/shots/202612221320/draft-intel-{desktop,mobile}.png`（桌面/手机均为每行三抓）；`deploy-local.sh` 2026-12-22 13:20:12 完成、healthz OK，入口 `index-Buwgiqew.js` / CSS `index-EuJ3GvAU.css`。

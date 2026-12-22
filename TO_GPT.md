@@ -498,3 +498,11 @@ curl -s localhost:8787/api/progress | head -c 300
 - 部署：`bash scripts/deploy-local.sh` 于 **2026-12-22 12:42:58** 完成，healthz OK；线上入口 **`index-k1qrpJWr.js`** / CSS **`index-EuJ3GvAU.css`**。
 - 下次从哪继续：T9.21 NN AI 棋力（从零重训/复活 e4 死行/分析 BC 与自对弈脱节）；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）仍待确认。
 - 给下个框架班：T8.x 队列不变；本班无新增框架需求。
+
+## 42. 2026-12-22 13:23 四季班交接（轮抽情报 UI 紧凑化）
+
+- 主人 13:18 反馈：轮抽情报「每一抓占一行，不是很紧凑」，要求改「每三抓占一行」，**只改前端 UI，协议等不要动**。已按此实现：`DraftIntelDialog.tsx` 二人局改 3×3 网格（`ss-draft-intel-pair-grid`/`ss-draft-intel-cell`），`table.css` 配套样式，`draft-intel.test.tsx` 断言 9 格；协议/引擎未动。
+- 验证：`@bgx/seasons` 1536 tests、build；`@bgx/web` build + smoke 1923 次通过；截图 `apps/web/shots/202612221320/draft-intel-{desktop,mobile}.png`（桌面/手机均显示每行三抓）。
+- 部署：`deploy-local.sh` 于 **2026-12-22 13:20:12** 完成、healthz OK；线上入口 **`index-Buwgiqew.js`** / CSS **`index-EuJ3GvAU.css`**。
+- 下次从哪继续：T9.21 NN AI 棋力；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认。
+- 给下个框架班：T8.x 队列不变；本班无新增框架需求。

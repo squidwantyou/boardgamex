@@ -10,11 +10,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-22 12:42 部署轮抽情报 T9.45；`bgx.service` active；**1536 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | 2026-12-22 12:34 主人直接请求（T9.45）「轮抽情报」：在轮抽阶段随时查看从自己手牌可推断出的其他玩家抓牌。已确认逻辑：2 人局对方第 2–9 抓可精确推出（第 1 抓无法推断）；3/4 人局每 2–3 张为一组、组内每名对手各拿一张但无法对应到人；最后一组由轮抽结束时的剩余手牌推出。实现：引擎 `draftKnowledge` 逐轮记录各座位手牌包与推断组，`view()` 按查看者下发 `draftInfo`；新增 `src/web/DraftIntelDialog.tsx`、`Panel.tsx` 状态栏按钮与 `table.css` 样式。验证：`@bgx/seasons` **1536 tests**、`@bgx/server` **198 tests**、`@bgx/web` build + smoke 1923 次全过；部署 **2026-12-22 12:42:58**，healthz OK，线上入口 `index-k1qrpJWr.js` / CSS `index-EuJ3GvAU.css`；截图 `apps/web/shots/202612221243/draft-intel-{desktop,mobile}.png`。下一步：T9.21 NN AI 棋力继续（从零重训/复活死行/分析 BC 与自对弈脱节）；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认。 |
+| 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-22 13:20 部署轮抽情报 T9.45 及「每三抓一行」紧凑排版；`bgx.service` active；**1536 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
+| 当前任务 | 2026-12-22 12:34 主人直接请求（T9.45）「轮抽情报」：在轮抽阶段随时查看从自己手牌可推断出的其他玩家抓牌。已确认逻辑：2 人局对方第 2–9 抓可精确推出（第 1 抓无法推断）；3/4 人局每 2–3 张为一组、组内每名对手各拿一张但无法对应到人；最后一组由轮抽结束时的剩余手牌推出。实现：引擎 `draftKnowledge` 逐轮记录各座位手牌包与推断组，`view()` 按查看者下发 `draftInfo`；新增 `src/web/DraftIntelDialog.tsx`、`Panel.tsx` 状态栏按钮与 `table.css` 样式。验证：`@bgx/seasons` **1536 tests**、`@bgx/server` **198 tests**、`@bgx/web` build + smoke 1923 次全过；部署 **2026-12-22 12:42:58**，healthz OK，线上入口 `index-k1qrpJWr.js` / CSS `index-EuJ3GvAU.css`；截图 `apps/web/shots/202612221243/draft-intel-{desktop,mobile}.png`。后续（13:18 主人反馈）：二人局每抓一行太散，仅改前端 UI 为每三抓一行（3×3 网格），协议/引擎未动；13:20:12 重新部署，线上入口 **`index-Buwgiqew.js`** / CSS `index-EuJ3GvAU.css`，截图 `apps/web/shots/202612221320/draft-intel-{desktop,mobile}.png`。下一步：T9.21 NN AI 棋力继续（从零重训/复活死行/分析 BC 与自对弈脱节）；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认。 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-22 12:46 |
+| 最后更新 | 2026-12-22 13:23 |
 
 ## 1. 目标与边界
 
@@ -309,6 +309,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
   - 逻辑确认：2 人局对方第 2–9 抓可由手牌传递精确推出（第 1 抓在本人看到牌前已被拿走，无法推断）；3/4 人局每 2–3 张合成一组，组内每名对手各拿一张但无法对应到人；最后一组由轮抽结束时的剩余手牌推出。
   - 实现：`bgx_seasons/src/server/engine.ts` 在 `setup` 为每座位初始化 `draftKnowledge`（各轮手牌包 + 推断组），`draftPick` 逐轮更新；`src/protocol/seasons.ts` 增 `SeasonsDraftInfoView`，`view()` 只给当前查看者下发 `draftInfo`（观战/天命开局无）；新增 `src/web/DraftIntelDialog.tsx`，`Panel.tsx` 状态栏「轮抽情报」按钮 + `table.css` 样式。
   - 验证：`@bgx/seasons` **1536 tests**（新增 `src/server/draft-assist.test.ts` 6 例、`src/web/draft-intel.test.tsx` 4 例）、`@bgx/server` 198 tests、`@bgx/web` build + smoke 1923 次通过；截图 `apps/web/shots/202612221243/draft-desktop.png`、`draft-intel-{desktop,mobile}.png`。
+  - 后续：2026-12-22 13:18 主人反馈「每一抓占一行，不是很紧凑」，按「每三抓占一行」仅改前端 UI：`DraftIntelDialog.tsx` 二人局改 3×3 网格并加 `ss-draft-intel-pair-grid`/`ss-draft-intel-cell`，`table.css` 配套样式，`draft-intel.test.tsx` 断言 9 格；**协议/引擎未动**。13:20:12 重新部署，入口 `index-Buwgiqew.js` / CSS `index-EuJ3GvAU.css`，截图 `apps/web/shots/202612221320/draft-intel-{desktop,mobile}.png`。
 
 - [ ] T8.15 **需框架班（待用户裁定）**：反馈 #169 机器人补位需要宿主房间层支持机器人入座/账号约定；等主人明确要不要做、以什么身份/难度补位后再拆细，当前不动。
 
@@ -933,4 +934,5 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 验证：`@bgx/seasons` **1536 tests** 全过（新增 `src/server/draft-assist.test.ts` 6 例：2 人完整/进行中、3/4 人分组总数与尺寸、观战/隐私、天命；`src/web/draft-intel.test.tsx` 4 例）；`@bgx/server` 198 tests 全过；`@bgx/web` build 与 SSR smoke 1923 次通过。截图：`apps/web/shots/202612221243/draft-desktop.png`、`draft-intel-desktop.png`、`draft-intel-mobile.png`（经临时脚本自建 2 人局、真实点击按钮，桌面/手机均正常，临时脚本已删；`systemd-run` 因 `Failed to connect to bus: No medium found` 失败，改用直接运行，内存余量约 1.6GB）。
 - 部署：`bash scripts/deploy-local.sh` 于 **2026-12-22 12:42:58** 完成，healthz OK；线上入口 **`index-k1qrpJWr.js`** / CSS **`index-EuJ3GvAU.css`**。`git status`：`bgx_seasons` 为协议/引擎/前端/样式 + 3 个新文件；宿主仅文档改动。
 - 下次从哪继续：T9.21 NN AI 棋力（从零重训/复活 e4 死行/分析 BC 与自对弈脱节）；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认。轮抽情报如要默认展开或调整措辞，等主人反馈再改。
+- 后续（13:18–13:20）：主人反馈二人局「每一抓占一行，不是很紧凑」，要求改为每三抓占一行且只改前端 UI。改 `DraftIntelDialog.tsx`（`ss-draft-intel-pair-grid` 3 列网格 + `ss-draft-intel-cell`）、`table.css`、`draft-intel.test.tsx`（断言 9 格），协议/引擎未动；`@bgx/seasons` 1536 tests、build、`@bgx/web` build + smoke 1923 次通过；截图 `apps/web/shots/202612221320/draft-intel-{desktop,mobile}.png`；`deploy-local.sh` 于 **13:20:12** 完成、healthz OK，入口 **`index-Buwgiqew.js`** / CSS `index-EuJ3GvAU.css`。
 - 给框架班：无新增需求（T8.x 队列不变）。
