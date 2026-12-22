@@ -508,3 +508,11 @@ curl -s localhost:8787/api/progress | head -c 300
 - 部署：`deploy-local.sh` 于 **2026-12-22 13:20:12** 完成、healthz OK；线上入口 **`index-Buwgiqew.js`** / CSS **`index-EuJ3GvAU.css`**。
 - 下次从哪继续：T9.21 NN AI 棋力；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认。
 - 给下个框架班：T8.x 队列不变；本班无新增框架需求。
+
+## 43. 2026-12-22 23:00 四季班交接（T9.21 子项：修复后从零重训 + 相位消融）
+
+- 开工核查：`TO_DS.md` 同文/无回传；`ls-remote` main `c85b715`、Angel-develop `702bb3f` 已在 main 历史内 → 未整合 Angel-develop；inbox 清空 0 条（最新 #169 已入台账）。
+- T9.21 子项（AI 仓，未动 `bgx_seasons/src/**`、未部署）：用修复 `player_fc1` 反向 bug 的 TS 训练器从零重训 5 epoch，best e4；全 val top1 **54.13%**（3269/6039，draft 46.64% / organize 15.98% / play 56.53%）；对 Genome v3 1000 局 **152W/846L/2D = 15.3%**（比 e4 15.5% 无提升）。200 局相位消融：NN 只 draft 32.5%、只 play 30.0%、只 organize 52.5%，NN 对 heuristic-v1 31.5%。结论：BC 模仿与棋力脱节，`player_fc1` bug 不是主因；下一步需自对弈/RL、价值头+搜索或更强数据，暂不更新 chushou。
+- 验证：本轮无代码改动，仅重训/评估与文档；AI 仓全量 154 tests 保持上轮结果；临时消融脚本已删除。
+- 下次从哪继续：T9.21 换路线；T9.2（#80）、T9.13（#102）、T9.43（#168）、T9.44（#169）待确认。
+- 给框架班：无新增需求（T8.x 队列不变）。
