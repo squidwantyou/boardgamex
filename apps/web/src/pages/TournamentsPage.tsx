@@ -135,7 +135,7 @@ export function TournamentsPage() {
           </label>
           <label className="tn-field">
             <span>说明</span>
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} maxLength={2000} />
+            <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} maxLength={5000} />
           </label>
           <div className="tn-form-row">
             <label className="tn-field">

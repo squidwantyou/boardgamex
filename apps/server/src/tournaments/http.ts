@@ -7,7 +7,7 @@ const optionValueSchema = z.union([z.string(), z.array(z.string())]);
 
 const createTournamentBody = z.object({
   name: z.string().min(1).max(120),
-  description: z.string().max(2000).optional(),
+  description: z.string().max(5000).optional(),
   format: z.enum(['single_elimination', 'swiss', 'double_elimination', 'team_arena', 'free']),
   participantType: z.enum(['solo', 'team']).optional(),
   autoCreate: z.boolean().optional(),
@@ -25,7 +25,7 @@ const createTournamentBody = z.object({
 
 const updateTournamentBody = z.object({
   name: z.string().min(1).max(120).optional(),
-  description: z.string().max(2000).optional(),
+  description: z.string().max(5000).optional(),
   autoCreate: z.boolean().optional(),
   defaultGameId: z.string().min(1).max(32).optional(),
   defaultOptions: z.record(optionValueSchema).optional(),

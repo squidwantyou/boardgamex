@@ -40,7 +40,7 @@ export function isTournamentAdmin(user: Pick<UserRow, 'id'> | null | undefined):
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const TEXT_LIMITS = { name: 60, description: 500, note: 300, team: 40 } as const;
+const TEXT_LIMITS = { name: 120, description: 5000, note: 2000, team: 60 } as const;
 const MAX_TEAMS = 64;
 const MAX_ENTRIES = 512;
 
@@ -128,6 +128,14 @@ function cleanText(raw: unknown, max: number, fallback = ''): string {
   if (typeof raw !== 'string') return fallback;
   // 去掉控制字符；保留普通文本（名字/描述/备注）。
   const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return cleaned.slice(0, max);
+}
+
+function cleanMultiline(raw: unknown, max: number, fallback = ''): string {
+  if (typeof raw !== 'string') return fallback;
+  // 说明/长文本保留换行与缩进，只去掉其它控制字符。
+  const normalized = raw.replace(/\r\n?/g, '\n');
+  const cleaned = normalized.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
   return cleaned.slice(0, max);
 }
 
@@ -346,7 +354,7 @@ export function createTournament(user: UserRow, input: CreateTournamentInput): T
     ? { gameId: defaultGameId, options: matches.validateOptions(getGame(defaultGameId), input.defaultOptions) }
     : validateScheduleGame(defaultGameId, input.defaultOptions);
   const config = validateFormatConfig(format, (input.config ?? {}) as TournamentConfig);
-  const description = cleanText(input.description, TEXT_LIMITS.description);
+  const description = cleanMultiline(input.description, TEXT_LIMITS.description);
   const matchNote = cleanText(input.matchNote, TEXT_LIMITS.note);
   const autoCreate = input.autoCreate === undefined ? true : input.autoCreate === true || input.autoCreate === 'true';
 
@@ -421,7 +429,7 @@ export function updateTournament(user: UserRow, id: string, input: UpdateTournam
   }
   if (input.description !== undefined) {
     sets.push('description = ?');
-    values.push(cleanText(input.description, TEXT_LIMITS.description));
+    values.push(cleanMultiline(input.description, TEXT_LIMITS.description));
   }
   if (input.matchNote !== undefined) {
     sets.push('match_note = ?');

@@ -121,6 +121,24 @@ describe('比赛功能', () => {
     expect(getTournamentView(other, created.id).isAdmin).toBe(false);
   });
 
+  it('比赛说明保留换行，名称上限 120、说明上限 5000', () => {
+    const admin = ensureAdmin();
+    const longDescription = `第一行\n第二行\n${'说明'.repeat(900)}`;
+    const longName = '赛'.repeat(120);
+    const created = createTournament(admin, {
+      name: longName,
+      description: longDescription,
+      format: 'free',
+      defaultGameId: 'test-tourn',
+      autoCreate: false,
+    });
+    const view = getTournamentView(admin, created.id);
+    expect(view.name).toHaveLength(120);
+    expect(view.description).toContain('第一行\n第二行\n');
+    expect(view.description.length).toBeGreaterThan(500);
+    expect(view.description.startsWith('第一行\n第二行\n说明说明')).toBe(true);
+  });
+
   it('报名必须注册账号；个人单败自动建房、结算后推进决赛并结束', () => {
     const admin = ensureAdmin();
     const users = [account(), account(), account(), account()];
