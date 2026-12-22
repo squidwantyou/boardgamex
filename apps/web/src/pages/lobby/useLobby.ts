@@ -7,8 +7,13 @@ import { useMe } from '../../hooks/useMe';
 import { useToast } from '../../hooks/useToast';
 import { getGameUiMeta, listGameUis } from '../../games';
 import { defaultOptionValues } from '../../components/GameOptions';
+import { connectSocket } from '../../lib/socket';
+import type { Socket } from 'socket.io-client';
 
+/** 未连上推送时的轮询间隔；访客一直走这条。 */
 const POLL_MS = 3000;
+/** 推送在线时的兜底轮询：只补漏掉的事件（如网络瞬断），不再每 3 秒拉一次。 */
+const LIVE_POLL_MS = 30000;
 
 /**
  * 大厅的全部状态与动作，与具体布局无关。
@@ -63,18 +68,68 @@ export function useLobby() {
       .catch(() => setGames([]));
   }, []);
 
+  const meId = me?.id ?? null;
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => {
+    let pollMs = POLL_MS;
+    const tick = () => {
       if (!document.hidden) void refresh();
-    }, POLL_MS);
-    const onFocus = () => void refresh();
-    window.addEventListener('focus', onFocus);
+    };
+    let timer = window.setInterval(tick, pollMs);
+    const startPolling = (nextMs: number) => {
+      if (nextMs === pollMs) return;
+      pollMs = nextMs;
+      window.clearInterval(timer);
+      timer = window.setInterval(tick, pollMs);
+    };
+    const refreshIfVisible = () => {
+      if (!document.hidden) void refresh();
+    };
+    window.addEventListener('focus', refreshIfVisible);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+
+    // 登录用户额外接一路 socket：服务端只发「列表有变化」的轻信号，这里再拉一次 HTTP。
+    // 未登录访客保持纯轮询，不碰 socket 鉴权（MatchPage 的会话恢复逻辑按原样保留）。
+    let socket: Socket | null = null;
+    let refreshTimer: number | null = null;
+    const onLobby = () => {
+      if (document.hidden || refreshTimer !== null) return;
+      // 一 burst 事件合并成一次拉取（建房/入座/开局往往连续触发多条）。
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = null;
+        void refresh();
+      }, 250);
+    };
+    if (meId) {
+      socket = connectSocket();
+      const onConnect = () => {
+        startPolling(LIVE_POLL_MS);
+        socket!.emit('lobby:subscribe');
+      };
+      const onDisconnect = () => startPolling(POLL_MS);
+      const onConnectError = (err: Error) => {
+        startPolling(POLL_MS);
+        // 会话失效时不要让 socket.io 无限重连；退回轮询即可。
+        if (err.message === 'unauthorized') socket?.disconnect();
+      };
+      socket.on('connect', onConnect);
+      socket.on('disconnect', onDisconnect);
+      socket.on('connect_error', onConnectError);
+      socket.on('lobby', onLobby);
+      socket.connect();
+    }
+
     return () => {
       window.clearInterval(timer);
-      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('focus', refreshIfVisible);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+      if (socket) {
+        socket.removeAllListeners();
+        socket.disconnect();
+      }
     };
-  }, [refresh]);
+  }, [refresh, meId]);
 
 
   // 登录/改名后 me 会换人，立刻再拉一次，免得「你的对局」等下一轮轮询才更新。

@@ -86,12 +86,22 @@ const liveSockets = new Map<string, number>();
 
 export function addLiveSocket(matchId: string): void {
   liveSockets.set(matchId, (liveSockets.get(matchId) ?? 0) + 1);
+  lobbyChanged();
 }
 
 export function removeLiveSocket(matchId: string): void {
   const next = (liveSockets.get(matchId) ?? 0) - 1;
   if (next > 0) liveSockets.set(matchId, next);
   else liveSockets.delete(matchId);
+  lobbyChanged();
+}
+
+/**
+ * 大厅列表只看“房间集合/成员/状态”的变化，发一条轻量信号。
+ * 对局内的每一步动作（'update'）不能转成大厅推送，否则看大厅的人会跟着每步动作刷新。
+ */
+function lobbyChanged(): void {
+  bus.emit('lobby');
 }
 
 export function liveSocketCount(matchId: string): number {
@@ -122,7 +132,9 @@ export function deleteStaleMatches(now = Date.now(), maxAgeMs = STALE_MATCH_MS):
           ) < ?`,
     )
     .run(cutoff);
-  return Number(result.changes);
+  const changes = Number(result.changes);
+  if (changes > 0) lobbyChanged();
+  return changes;
 }
 
 const BOT_USER_PREFIX = 'bot:';
@@ -445,6 +457,7 @@ export function createMatch(
     ).run(id, host.id, host.name, now);
   });
 
+  lobbyChanged();
   return getSummary(id)!;
 }
 
@@ -479,6 +492,7 @@ export function seatTournamentPlayer(matchId: string, user: UserRow, ready = tru
     events: withEventLevels(events),
     seq: nextSeq,
   });
+  lobbyChanged();
   return getSummary(matchId)!;
 }
 
@@ -504,6 +518,7 @@ export function forceAbortMatch(matchId: string): MatchSummary | null {
     ).run(matchId, nextSeq, 0, 'match_aborted', JSON.stringify([event]), now);
   });
   bus.emit('update', { matchId, events: [event], seq: nextSeq, winner: null });
+  lobbyChanged();
   return getSummary(matchId);
 }
 
@@ -512,6 +527,7 @@ export function detachTournamentMatch(matchId: string): void {
   db.prepare(
     'UPDATE matches SET tournament_id = NULL, tournament_fixture_id = NULL WHERE id = ?',
   ).run(matchId);
+  lobbyChanged();
 }
 
 /** 房主在开局前修改选项；等待阶段没有引擎状态，只更新选项。 */
@@ -553,6 +569,7 @@ export function updateMatchOptions(
 
   const formatted = withEventLevels(events);
   bus.emit('update', { matchId, events: formatted, seq: nextSeq });
+  lobbyChanged();
   return getSummary(matchId)!;
 }
 
@@ -619,6 +636,7 @@ export function setExpectedPlayers(
     { type: 'expected_changed', expectedPlayers: count } satisfies GameEvent,
   ])[0];
   bus.emit('update', { matchId, events: [event], seq: nextSeq });
+  lobbyChanged();
   return getSummary(matchId)!;
 }
 
@@ -640,6 +658,7 @@ export function setAway(matchId: string, user: UserRow, away: boolean): MatchSum
     .run(next ? 1 : 0, matchId, user.id);
   // 广播整份视图（events 为空、seq 不变），同桌/旁观者看到标签即时变化。
   bus.emit('update', { matchId, events: [] });
+  lobbyChanged();
   return getSummary(matchId)!;
 }
 
@@ -662,6 +681,7 @@ export function setReady(matchId: string, user: UserRow, ready: boolean): MatchS
     .run(next ? 1 : 0, matchId, user.id);
   // 跟「暂离」一样广播整份视图（events 为空、seq 不变），等待页即时更新。
   bus.emit('update', { matchId, events: [] });
+  lobbyChanged();
   return getSummary(matchId)!;
 }
 
@@ -717,6 +737,7 @@ export function kickSeat(
   });
 
   bus.emit('update', { matchId, events, seq: nextSeq });
+  lobbyChanged();
   return getSummary(matchId)!;
 }
 
@@ -796,6 +817,7 @@ export function reorderSeats(
 
   const formatted = withEventLevels([event])[0];
   bus.emit('update', { matchId, events: [formatted], seq: nextSeq });
+  lobbyChanged();
   return getSummary(matchId)!;
 }
 
@@ -887,6 +909,7 @@ export function setTeams(
 
   const formatted = withEventLevels([event])[0];
   bus.emit('update', { matchId, events: [formatted], seq: nextSeq });
+  lobbyChanged();
   return getSummary(matchId)!;
 }
 
@@ -937,6 +960,7 @@ export function joinMatch(matchId: string, user: UserRow): MatchSummary {
     events: joinEvents,
     seq: clearsTeams ? row.seq + 1 : row.seq,
   });
+  lobbyChanged();
   return getSummary(matchId)!;
 }
 
@@ -1070,6 +1094,7 @@ export function startMatch(matchId: string, user: UserRow): MatchSummary {
 
   const startedEvent = withEventLevels([{ type: 'match_started' } satisfies GameEvent])[0];
   bus.emit('update', { matchId, events: [startedEvent], seq: nextSeq });
+  lobbyChanged();
   scheduleBots(matchId, 500);
   return getSummary(matchId)!;
 }
@@ -1107,6 +1132,7 @@ export function abortMatch(matchId: string, user: UserRow): MatchSummary {
   });
 
   bus.emit('update', { matchId, events: [event], seq: nextSeq, winner: null });
+  lobbyChanged();
   return getSummary(matchId)!;
 }
 
@@ -1141,6 +1167,7 @@ export function leaveMatch(matchId: string, user: UserRow): { dissolved: boolean
       ).run(matchId, nextSeq, 0, 'match_aborted', JSON.stringify([event]), now);
     });
     bus.emit('update', { matchId, events: [event], seq: nextSeq, winner: null });
+    lobbyChanged();
     return { dissolved: true };
   }
 
@@ -1175,6 +1202,7 @@ export function leaveMatch(matchId: string, user: UserRow): { dissolved: boolean
   });
 
   bus.emit('update', { matchId, events, seq: nextSeq });
+  lobbyChanged();
   return { dissolved: false };
 }
 
@@ -1275,6 +1303,8 @@ export function applyAction(
     }
   }
   bus.emit('update', { matchId, events, seq: nextSeq, winner });
+  // 终局后会从大厅消失；每步动作本身不需要大厅推送。
+  if (finished) lobbyChanged();
   scheduleBots(matchId, 250);
   return { view: buildView(matchId, user.id), events };
 }
@@ -1760,6 +1790,7 @@ export function rematch(matchId: string, user: UserRow): string {
   });
 
   bus.emit('rematch', { oldMatchId: matchId, newMatchId: newId });
+  lobbyChanged();
   return newId;
 }
 
@@ -1779,6 +1810,7 @@ export function addChat(matchId: string, user: UserRow, body: string): ChatMessa
     .prepare('UPDATE match_seats SET away = 0 WHERE match_id = ? AND user_id = ? AND away = 1')
     .run(matchId, user.id).changes > 0;
   if (clearedAway) bus.emit('update', { matchId, events: [] });
+  lobbyChanged();
   return {
     id: Number(result.lastInsertRowid),
     matchId,

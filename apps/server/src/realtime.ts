@@ -6,6 +6,8 @@ import { AppError } from './errors.js';
 import { addUserSocket, removeUserSocket } from './presence.js';
 
 const roomOf = (matchId: string) => `match:${matchId}`;
+/** 所有打开大厅页的登录用户都坐在这里；大厅列表有变化时统一推送轻信号。 */
+const LOBBY_ROOM = 'lobby';
 
 const CHAT_MIN_INTERVAL_MS = 400;
 
@@ -24,6 +26,13 @@ export function attachRealtime(io: Server): void {
     // 好友列表的在线状态按连接计数；这里只登记，不对外广播（刷新列表时再查）。
     const userId = socket.data.userId as string;
     addUserSocket(userId);
+
+    // 大厅实时刷新：只订阅“房间列表变了”信号，具体列表仍走 HTTP（响应里带 mine/可见性规则）。
+    socket.on('lobby:subscribe', () => {
+      socket.join(LOBBY_ROOM);
+      // 订阅后立刻补一条信号，避免“拉完列表到加入房间”之间错过变化。
+      socket.emit('lobby', { t: 'lobby', at: Date.now() });
+    });
 
     socket.on('join', (raw: unknown) => {
       const msg = clientMessageSchema.safeParse(raw);
@@ -134,6 +143,10 @@ export function attachRealtime(io: Server): void {
       t: 'rematch',
       matchId: payload.newMatchId,
     });
+  });
+
+  matches.bus.on('lobby', () => {
+    io.to(LOBBY_ROOM).emit('lobby', { t: 'lobby', at: Date.now() });
   });
 }
 
