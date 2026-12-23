@@ -536,3 +536,13 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：AI 仓 33 文件/163 tests 全过；typecheck 仅既有 4 文件错误、新文件 0 错；`@bgx/seasons` 27 文件/1536 tests 全过；本轮未改四季源码，不涉及 build/deploy。
 - 下次从哪继续：T9.21 沿不依赖 v3 当教师的路线（自对弈/RL、胜率目标/置信门控、2-ply/rollout、增加人类/BGA 数据）；教师蒸馏待主人裁定；T9.2（#80）、T9.13（#102）、T9.43（#168）、T9.44（#169）待确认。
 - 给下个框架班：T8.x 队列不变；本班无新增框架需求。
+
+## 46. 2026-12-24 04:59 四季班交接（T9.21 子项：不依赖 Genome v3 标签的 NN 自对弈赢家模仿，两轮不显著、未部署）
+
+- 开工核查：`TO_DS.md` 仍为 2026-12-04 旧版，宿主单份（`bgx_seasons/TO_DS.md` 不存在）→ 「TO_DS 回传/同文」，无四季班新待办。`ls-remote`：四季 `main` `c85b715` = 本地；`origin/Angel-develop` `702bb3f` 为旧交付 → **无新交付、本轮未整合 Angel-develop**。`feedback` seasons 136 条、max id 169，与台账 ID 集合一致 → **inbox 清空 0 条**（#168/#169 待裁定）。从 §9 T9.21 继续。
+- 本轮 T9.21（AI 仓 `bgx-seasons-ai`，未动 `bgx_seasons/src/**`、未部署）：新增 `src/training/selfplay-export.ts`、`scripts/export-selfplay-shards.ts`（`pnpm selfplay:shards`）、`test/selfplay-export.test.ts` 3 例；`src/training/teacher-export.ts` 抽出 `buildPolicySample`；`scripts/evaluate-nn.ts` 加 `--out-games` 逐局记录。
+- 结果：NN 自己当教师（只学每局胜方决策，不用 v3 标签）。iter1 300 局/27,823 样本，从人类 BC 续训 2 epoch，自对弈 val top1 93.28%；对 Genome v3 200 局 **36W/164L=18.0%**（Wilson [13.29,23.91]），同种子人类 BC **27W/173L=13.5%**，配对 exact McNemar **p=0.163**。iter2 300 局/27,941 样本，200 局 **35W/165L=17.5%**（Wilson [12.86,23.36]）、配对 p=0.243，无累积增益。两轮均方向为正但不显著、远低于 ≥80% → 不更新 chushou、不部署；教师蒸馏仍待主人裁定。
+- 注意：`bc:eval` 只认 `--input`、没有 `--shards`；本轮误传 `--shards` 得到的 39.49% 是人类 val（自对弈续训使人类动作拟合 54.64%→39.49%），不能当自对弈/棋力指标。
+- 验证：AI 仓 **34 文件 / 166 tests 全过**；typecheck 仅既有 4 文件错误、新文件 0 错；`@bgx/seasons` **1536 tests 全过**；未改四季源码，不涉及 build/deploy。
+- 提交：AI 仓 `53b6d65` 已推 main；宿主文档（本文件 §46、`seasons-migration.md` §0/§9 T9.21/§12 §38、`docs/bgx-worklog.md`）随本轮提交。
+- 给下个班：T9.21 下一步需更强训练目标（胜率/终局分差、2-ply/rollout、价值目标、规模化/混训）再小规模对照；教师蒸馏待主人裁定；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认；T8.x 队列不变，本班无新增框架需求。
