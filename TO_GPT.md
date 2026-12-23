@@ -526,3 +526,13 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：AI 全仓 **32 文件 / 159 tests 全过**；typecheck 仅既有 4 文件错误、新文件 0 错；未改四季源码，不涉及 servers/web 构建；收工补跑 `@bgx/seasons` **27 文件 / 1536 tests 全过**。
 - 下次从哪继续：T9.21 换胜率/soft 结果目标、置信门控、2-ply/rollout、自对弈/PPO，先小规模对照；T9.2（#80）、T9.13（#102）、T9.43（#168）、T9.44（#169）待确认。
 - 给下个框架班：T8.x 队列不变；本班无新增框架需求。
+
+## 45. 2026-12-24 00:10 四季班交接（T9.21 子项：教师自我对弈 BC 探索，27.55% 但违反「v3 不当教师」裁定，未部署）
+
+- 开工核查：`TO_DS.md` 同文/无回传（2026-12-04 旧版，宿主单份；`bgx_seasons/TO_DS.md` 不存在）；`ls-remote` main `c85b715`、Angel-develop `702bb3f` 已在 main 历史内 → 未整合 Angel-develop；inbox 清空 **0 条**（seasons 136 条与台账 id 完全一致，最新 #169）。
+- 本轮 T9.21（AI 仓，未动 `bgx_seasons/src/**`、未部署）：新增 `src/training/teacher-export.ts`、`scripts/export-teacher-shards.ts`（`pnpm teacher:shards`）、`test/teacher-export.test.ts`；用 Genome v3（HeuristicPolicyV3）自我对弈 300 局（seed teacher-1）导出 56,072 样本（train 44,734/239 局、val 11,338/60 局，v2 候选+draftInfo）；从人类 BC `data/nn/bc-model.json` 续训 3 epoch（batch 64、lr 1.5e-4）val top1 72.56/72.89/**73.76%**（draft 95.0 / play 72.3 / organize 20.0）。
+- 结果：对 Genome v3 1000 局（seed teacher-eval，v2+draftInfo）**275 胜 / 723 负 / 1 平 / 1 失败 = 27.55%**（Wilson [24.87, 30.40]，mean 4.882ms），比人类 BC 的 15.5% 提升约 12pp，仍远低于 ≥80% 门槛 → 不更新 chushou、不部署；线上入口仍 `index-Buwgiqew.js` / CSS `index-EuJ3GvAU.css`。
+- **重要**：教师用 Genome v3 与 2026-12-08 主人裁定「Genome v3 太弱，不参与训练、不当教师/蒸馏，只作验收基线」（`bgx_seasons/docs/games/seasons-ai-nn-design.md:16/45/433/590/605`）冲突 → 本实验仅作探索性诊断，不沿此路线继续正式推进；是否放宽需主人重新裁定。后班若再用此数据/工具先读 AI 仓 `docs/NN_TRAINING.md` §2.5。
+- 验证：AI 仓 33 文件/163 tests 全过；typecheck 仅既有 4 文件错误、新文件 0 错；`@bgx/seasons` 27 文件/1536 tests 全过；本轮未改四季源码，不涉及 build/deploy。
+- 下次从哪继续：T9.21 沿不依赖 v3 当教师的路线（自对弈/RL、胜率目标/置信门控、2-ply/rollout、增加人类/BGA 数据）；教师蒸馏待主人裁定；T9.2（#80）、T9.13（#102）、T9.43（#168）、T9.44（#169）待确认。
+- 给下个框架班：T8.x 队列不变；本班无新增框架需求。
