@@ -10,6 +10,7 @@ import type {
   ServerMessage,
 } from '@bgx/protocol';
 import { connectSocket } from '../lib/socket';
+import { applyViewPatch } from '@bgx/protocol';
 import { api, ApiError, cachedMe, errorMessage, loadMe, uid } from '../lib/api';
 import { useMe } from '../hooks/useMe';
 import { usePageMeta, DEFAULT_PAGE_DESCRIPTION } from '../hooks/usePageMeta';
@@ -33,6 +34,7 @@ export function MatchPage() {
   const { toast, show } = useToast();
 
   const [view, setView] = useState<MatchView | null>(null);
+  const viewRef = useRef<MatchView | null>(null);
   const [summary, setSummary] = useState<MatchSummary | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [events, setEvents] = useState<GameEvent[]>([]);
@@ -123,6 +125,7 @@ export function MatchPage() {
   }, [matchId, show]);
 
   useEffect(() => {
+    viewRef.current = null;
     setView(null);
     setMessages([]);
     setConn('connecting');
@@ -183,6 +186,17 @@ export function MatchPage() {
         );
       });
 
+      const pushEvents = (seq: number, incoming: GameEvent[], gameId: string) => {
+        if (seq <= lastEventSeqRef.current) return;
+        lastEventSeqRef.current = seq;
+        setEvents((prev) => [...prev, ...incoming].slice(-40));
+        const gameUi = getGameUi(gameId);
+        for (const event of incoming) {
+          const notice = gameUi?.eventMessage?.(event);
+          if (notice) show(notice.text, notice.tone ?? 'info');
+        }
+      };
+
       activeSocket.on('snapshot', (msg: ServerMessage) => {
         if (msg.t === 'snapshot') {
           const expectedUserId = cachedMe()?.id;
@@ -193,6 +207,7 @@ export function MatchPage() {
             window.location.reload();
             return;
           }
+          viewRef.current = msg.view;
           setView(msg.view);
           setEvents([]);
           lastEventSeqRef.current = msg.view.seq;
@@ -204,16 +219,31 @@ export function MatchPage() {
 
       activeSocket.on('update', (msg: ServerMessage) => {
         if (msg.t !== 'update') return;
-        setView((prev) => (!prev || msg.view.seq >= prev.seq ? msg.view : prev));
-        if (msg.view.seq > lastEventSeqRef.current) {
-          lastEventSeqRef.current = msg.view.seq;
-          setEvents((prev) => [...prev, ...msg.events].slice(-40));
-          const gameUi = getGameUi(msg.view.gameId);
-          for (const event of msg.events) {
-            const notice = gameUi?.eventMessage?.(event);
-            if (notice) show(notice.text, notice.tone ?? 'info');
-          }
+        const prev = viewRef.current;
+        if (prev && msg.view.seq < prev.seq) return;
+        viewRef.current = msg.view;
+        setView(msg.view);
+        pushEvents(msg.view.seq, msg.events, msg.view.gameId);
+      });
+
+      activeSocket.on('patch', (msg: ServerMessage) => {
+        if (msg.t !== 'patch') return;
+        const prev = viewRef.current;
+        if (!prev || prev.seq !== msg.baseSeq || prev.version !== msg.baseVersion) {
+          // 本地视图不是服务端的基准（重连/丢帧竞态）：重新 join 换全量 snapshot。
+          activeSocket.emit('join', { t: 'join', matchId });
+          return;
         }
+        let next: MatchView;
+        try {
+          next = applyViewPatch(prev, msg.ops);
+        } catch {
+          activeSocket.emit('join', { t: 'join', matchId });
+          return;
+        }
+        viewRef.current = next;
+        setView(next);
+        pushEvents(msg.seq, msg.events, next.gameId);
       });
 
       activeSocket.on('chat', (msg: ServerMessage) => {

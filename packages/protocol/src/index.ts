@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import type { ViewPatchOp } from './view-patch.js';
+
+export * from './view-patch.js';
 
 /* ------------------------------------------------------------------ */
 /* 核心协议：这里只放与具体游戏无关的传输/对局结构                        */
@@ -571,6 +574,19 @@ export type ClientMessage = z.infer<typeof clientMessageSchema>;
 export type ServerMessage =
   | { t: 'snapshot'; view: MatchView }
   | { t: 'update'; view: MatchView; events: GameEvent[] }
+  /**
+   * 增量更新（B42）：客户端仅在本地 view 的 seq/version 等于 base* 时应用 ops；
+   * 不一致时重新 join 要 snapshot。未声明能力的旧客户端只会收到完整 update。
+   */
+  | {
+      t: 'patch';
+      baseSeq: number;
+      baseVersion: number;
+      seq: number;
+      version: number;
+      ops: ViewPatchOp[];
+      events: GameEvent[];
+    }
   | { t: 'chat'; message: ChatMessage }
   | { t: 'rematch'; matchId: string }
   | { t: 'error'; code: string; message: string; actionId?: string };

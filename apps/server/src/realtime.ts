@@ -1,5 +1,10 @@
 import type { Server, Socket } from 'socket.io';
-import { clientMessageSchema, type GameEvent } from '@bgx/protocol';
+import {
+  clientMessageSchema,
+  diffView,
+  type GameEvent,
+  type MatchView,
+} from '@bgx/protocol';
 import { userFromCookieHeader } from './auth.js';
 import * as matches from './matches.js';
 import { AppError } from './errors.js';
@@ -23,6 +28,10 @@ export function attachRealtime(io: Server): void {
   io.on('connection', (socket: Socket) => {
     socket.data.joinedMatch = null as string | null;
     socket.data.lastChatAt = 0;
+    // B42 增量推送：只有握手时声明 viewPatch 能力的客户端才收 patch；其余继续收完整 update。
+    socket.data.viewPatch = socket.handshake.auth?.viewPatch === 1;
+    socket.data.lastView = null;
+    socket.data.lastViewMatchId = null;
     // 好友列表的在线状态按连接计数；这里只登记，不对外广播（刷新列表时再查）。
     const userId = socket.data.userId as string;
     addUserSocket(userId);
@@ -52,6 +61,8 @@ export function attachRealtime(io: Server): void {
         socket.join(roomOf(msg.data.matchId));
         socket.data.joinedMatch = msg.data.matchId;
         socket.emit('snapshot', { t: 'snapshot', view });
+        socket.data.lastView = view;
+        socket.data.lastViewMatchId = msg.data.matchId;
       } catch (err) {
         emitError(socket, err);
       }
@@ -122,15 +133,20 @@ export function attachRealtime(io: Server): void {
           socket.data.joinedMatch = null;
           matches.removeLiveSocket(msg.data.matchId);
         }
+        socket.data.lastView = null;
+        socket.data.lastViewMatchId = null;
       }
     });
 
     socket.on('disconnect', () => {
       removeUserSocket(userId);
       const joined = socket.data.joinedMatch as string | null;
-      if (!joined) return;
-      socket.data.joinedMatch = null;
-      matches.removeLiveSocket(joined);
+      if (joined) {
+        socket.data.joinedMatch = null;
+        matches.removeLiveSocket(joined);
+      }
+      socket.data.lastView = null;
+      socket.data.lastViewMatchId = null;
     });
   });
 
@@ -161,7 +177,26 @@ async function broadcastUpdate(io: Server, matchId: string, events: GameEvent[])
     );
     for (const socket of sockets) {
       const view = views.get(socket.data.userId as string);
-      if (view) socket.emit('update', { t: 'update', view, events });
+      if (!view) continue;
+      const previous =
+        socket.data.lastViewMatchId === matchId
+          ? (socket.data.lastView as MatchView | null)
+          : null;
+      if (socket.data.viewPatch === true && previous) {
+        socket.emit('patch', {
+          t: 'patch',
+          baseSeq: previous.seq,
+          baseVersion: previous.version,
+          seq: view.seq,
+          version: view.version,
+          ops: diffView(previous, view),
+          events,
+        });
+      } else {
+        socket.emit('update', { t: 'update', view, events });
+      }
+      socket.data.lastView = view;
+      socket.data.lastViewMatchId = matchId;
     }
   } catch (err) {
     console.error('broadcast failed', err);

@@ -8,6 +8,8 @@ export function connectSocket(): Socket {
   return io({
     path: `${import.meta.env.BASE_URL}socket.io`,
     transports: ['websocket'],
+    // B42：声明支持增量 view patch。旧服务端/旧客户端两端都向后兼容。
+    auth: { viewPatch: 1 },
     withCredentials: true,
     autoConnect: false,
     reconnection: true,
