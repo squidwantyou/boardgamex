@@ -984,4 +984,5 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 主人配置 `ssh af3`（本机 `~/.ssh/config` 已配，用户 `qyfu2`，主机 `52.82.117.89`，key 为本机 `~/.ssh/id_ed25519`）。**晚上可以用、白天不要挤占**；优先 23:00 / 04:00 班使用。
 - 规格：NVIDIA A10G 24GB、16 vCPU、62GB 内存、1TB 盘（约 424GB 空闲）、Amazon Linux 2023；**无 sudo**。当前 Python 3.9.20 + micromamba base（`/home/qyfu2/micromamba`），**无 torch/numpy**。
 - 用途：`bgx-seasons-ai` 训练迁到 af3；已写入 AI 仓 `docs/NN_TRAINING.md §5` 与全局 `~/.dsh/AGENTS.md`。
+- 注意：af3 有时会关机；连不上就跳过，不反复重试/不尝试唤醒，改本机小规模实验或等下次夜间班。
 - 下次从哪继续：今晚（23:00）先在 af3 建 micromamba env 装 CUDA 版 torch+numpy，跑 `tools/nn/model.py` / `scripts/nn_model_ref.py` 对拍与 `tools/nn/dataset.py --validate`，再迁 PyTorch 训练；本机 3.6G 内存的纯 TS 训练保留为小规模验证。
