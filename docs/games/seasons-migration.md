@@ -978,3 +978,10 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 验证：AI 仓 **34 文件 / 166 tests 全过**；typecheck 仅既有 4 文件错误、新文件 0 错；`@bgx/seasons` **27 文件 / 1536 tests 全过**；未改四季源码，不涉及 `@bgx/server`/web build。模型/数据/评估 JSON 在 `data/nn/`（gitignored）。
 - 文档/提交：AI 仓 `docs/NN_TRAINING.md`（状态/§0 新增行/新增 §2.6/§3 下一步）、`docs/WORKLOG.md` 追加，提交 `53b6d65`「feat(nn): NN self-play winner imitation (18.0%/17.5% vs champion, not significant) (T9.21)」已推 main；宿主本文件 §0/§9 T9.21/§12 §38、`docs/bgx-worklog.md`、`TO_GPT.md` §46 随本轮 doc 提交。
 - 给框架班：无新增需求（T8.x 队列不变）。
+
+## 39. 2026-12-24 16:20 四季班资源：af3 训练机（夜间可用）
+
+- 主人配置 `ssh af3`（本机 `~/.ssh/config` 已配，用户 `qyfu2`，主机 `52.82.117.89`，key 为本机 `~/.ssh/id_ed25519`）。**晚上可以用、白天不要挤占**；优先 23:00 / 04:00 班使用。
+- 规格：NVIDIA A10G 24GB、16 vCPU、62GB 内存、1TB 盘（约 424GB 空闲）、Amazon Linux 2023；**无 sudo**。当前 Python 3.9.20 + micromamba base（`/home/qyfu2/micromamba`），**无 torch/numpy**。
+- 用途：`bgx-seasons-ai` 训练迁到 af3；已写入 AI 仓 `docs/NN_TRAINING.md §5` 与全局 `~/.dsh/AGENTS.md`。
+- 下次从哪继续：今晚（23:00）先在 af3 建 micromamba env 装 CUDA 版 torch+numpy，跑 `tools/nn/model.py` / `scripts/nn_model_ref.py` 对拍与 `tools/nn/dataset.py --validate`，再迁 PyTorch 训练；本机 3.6G 内存的纯 TS 训练保留为小规模验证。
