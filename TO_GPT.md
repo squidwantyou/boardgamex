@@ -557,3 +557,12 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：AI 仓 **34 文件/166 tests 全过**；typecheck 仅既有 4 文件错误（audit-coverage/parity/a1.test/candidates-v2.test）、新文件 0 错；`dataset.py --validate` 通过；本轮未改四季源码，不涉及 `@bgx/seasons`/`@bgx/server`/web build。
 - 提交：AI 仓 `3939f09` 已推 main；宿主文档（本文件 §47、`seasons-migration.md` §0/§9 T9.21/§12 §40、`docs/bgx-worklog.md`）随本轮提交。
 - 给下个班：T9.21 下一步可在 af3 GPU 上跑自对弈/RL/胜率或终局分差目标/2-ply/rollout/增加人类+BGA 数据（仍不用 Genome v3 当教师）；教师蒸馏是否放宽待主人裁定；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认；T8.x 队列不变，本班无新增框架需求。
+
+## 48. 2026-12-25 05:59 四季班交接（T9.21 子项：af3 AWR 优势加权自对弈，未部署）
+
+- 开工核查：`TO_DS.md` 仍为 2026-12-04 旧版、`bgx_seasons/TO_DS.md` 不存在 → 「TO_DS 回传/同文（宿主单份）」；`ls-remote` 四季 main `c85b715` = 本地、Angel-develop `702bb3f` 为旧交付 → **无新交付、未整合 Angel-develop**；`feedback` seasons 136 条、max id 169，与 `seasons-feedback-triage.md` id 集合一致 → **inbox 清空 0 条**（#168/#169 待裁定）。本轮从 §9 T9.21 继续。
+- 本轮 T9.21（AI 仓 `bgx-seasons-ai`，未动 `bgx_seasons/src/**`、未 build/deploy、未部署）：AWR 优势加权自对弈——`labelReward`（行动者座位视角「自己终局分 − 其余座位平均分」）、`--all`（保留双方样本）、`SamplingNnPolicy`（`--top-k/--temperature`）、训练 `--advantage-scale/--reward-baseline` 加权 CE、最终 epoch 权重另存（`bc-model-final.json/.pt`，`--eval-every 0` 也落盘）；`test/nn-shards.test.ts` 增 1 例。500 局 seed `awr-1` → 92,227 样本；从 §40 PyTorch BC 56.93% 续训 8 epoch（af3 A10G，1342.9s），自对弈 val top1 70.29%（非棋力）。
+- 棋力：对 Genome v3 200 局（seed `selfplay-eval-1`、v2+draftInfo）**53W119L28F=26.5%**（Wilson [20.87,33.02]；mean 15.223 ms）；同种子起始 PyTorch BC **50W/147L/3F=25.0%**；逐局配对 仅 AWR 胜 28 / 仅 base 胜 25 / 皆胜 25 / 皆负 122、exact McNemar **p=0.784**。仍远低于 ≥80% 门槛 → 不接入 chushou、不部署；线上入口仍 `index-Buwgiqew.js` / CSS `index-EuJ3GvAU.css`。
+- 验证：AI 仓 **34 文件/167 tests 全过**；typecheck 仅既有 4 文件错误（audit-coverage/parity/a1.test/candidates-v2.test）、新文件 0 错；`@bgx/seasons` **27 文件/1536 tests 全过**；本轮未改四季源码，不涉及 `@bgx/server`/web build。
+- 提交：AI 仓 `2a4be04` 已推 main；宿主文档（本文件 §48、`seasons-migration.md` §0/§9 T9.21/§12 §41、`docs/bgx-worklog.md`）随本轮提交。
+- 给下个班：T9.21 详见 §12 §41；200 局评估耗时约 66.6 分钟成迭代瓶颈，先查候选/决策耗时再扩量或并行评估；随后试终局分差/胜率目标、置信门控、rollout、与人类数据混训（仍不用 Genome v3 当教师）；教师蒸馏待主人裁定；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认；T8.x 队列不变，本班无新增框架需求。
