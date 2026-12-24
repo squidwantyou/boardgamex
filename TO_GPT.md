@@ -548,3 +548,12 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：AI 仓 **34 文件 / 166 tests 全过**；typecheck 仅既有 4 文件错误、新文件 0 错；`@bgx/seasons` **1536 tests 全过**；未改四季源码，不涉及 build/deploy。
 - 提交：AI 仓 `53b6d65` 已推 main；宿主文档（本文件 §46、`seasons-migration.md` §0/§9 T9.21/§12 §38、`docs/bgx-worklog.md`）随本轮提交。
 - 给下个班：T9.21 下一步需更强训练目标（胜率/终局分差、2-ply/rollout、价值目标、规模化/混训）再小规模对照；教师蒸馏待主人裁定；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认；T8.x 队列不变，本班无新增框架需求。
+
+## 47. 2026-12-25 00:25 四季班交接（T9.21 子项：af3 PyTorch 训练落地，未部署）
+
+- 开工核查：`TO_DS.md` 仍为 2026-12-04 旧版，宿主单份（`bgx_seasons/TO_DS.md` 不存在）→ 「TO_DS 回传/同文」，无四季班新待办。`ls-remote`：四季 `main` `c85b715` = 本地；`origin/Angel-develop` `702bb3f` 为旧交付 → **无新交付、本轮未整合 Angel-develop**。`feedback` seasons 136 条、max id 169，与台账 ID 集合一致 → **inbox 清空 0 条**（#168/#169 待裁定）。从 §9 T9.21 继续。
+- 本轮 T9.21（AI 仓，未动 `bgx_seasons/src/**`、未部署）：af3 装 `torch 2.5.1+cu124` + `numpy 2.0.2`（`pip --user` + 清华镜像；系统 Python 3.9，micromamba/官方源太慢放弃）；新增 `scripts/export-nn-parity-fixture.ts` + `pnpm nn:parity-fixture`（6 个真实 A2 样本）；修 `tools/nn/model.py` reference 4D 广播 bug（`ref_counts.unsqueeze(-1)` 去掉，原报 `RuntimeError: Tensors must have same number of dimensions: got 3 and 4`），af3 上参考前向 vs PyTorch float64 6/6 逐字段一致（float32 最差 1.92e-7）；修 `NnBcDataset` LRU `cache_size=2` 随机顺序每 batch 重解压（修后 ~70s/epoch，修前 >10min 未完成 1 epoch；`--cache-shards` 默认 0）；`train_bc.py` 加 `--init <weights.json>` 热启动。
+- 结果：PyTorch BC GPU 12 epoch（985s）best **e10 val top1 56.93%**（3438/6039，draft 49.61 / organize 18.34 / play 59.32；e12 56.12%），本地 `bc:eval` 复核 56.93%、0 errors（TS 训练器 e4 54.64%）；从 e10 `--init` 续训 8 epoch（patience 4）best e2 **57.03%**（3444/6039，本地复核一致）。56.93% 模型对 Genome v3 100 局（seed `confirm-200`、v2+draftInfo）**28W/71L/1F=28.0%**（Wilson [20.14,37.49]，1 failure 为单局步数超 2000 guard，mean 7.702ms）；与 e4 同种子前 100 局（12W/88L）配对：仅旧胜 8 / 仅新胜 24、exact McNemar **p=0.007**。仍远低于 ≥80% 门槛 → 不接入 chushou、不部署；线上入口仍 `index-Buwgiqew.js` / CSS `index-EuJ3GvAU.css`。
+- 验证：AI 仓 **34 文件/166 tests 全过**；typecheck 仅既有 4 文件错误（audit-coverage/parity/a1.test/candidates-v2.test）、新文件 0 错；`dataset.py --validate` 通过；本轮未改四季源码，不涉及 `@bgx/seasons`/`@bgx/server`/web build。
+- 提交：AI 仓 `3939f09` 已推 main；宿主文档（本文件 §47、`seasons-migration.md` §0/§9 T9.21/§12 §40、`docs/bgx-worklog.md`）随本轮提交。
+- 给下个班：T9.21 下一步可在 af3 GPU 上跑自对弈/RL/胜率或终局分差目标/2-ply/rollout/增加人类+BGA 数据（仍不用 Genome v3 当教师）；教师蒸馏是否放宽待主人裁定；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认；T8.x 队列不变，本班无新增框架需求。
