@@ -13,6 +13,7 @@ import { db, createUser, type UserRow } from './db.js';
 import { applyAction, buildReplay, createMatch, getMatchRow, joinMatch, setReady, startMatch } from './matches.js';
 import { replayIndex } from './replay.js';
 import { getGame, registerGame } from './games/registry.js';
+import { getPlayerProfile } from './profiles.js';
 import { plugin } from '@bgx/seasons/server';
 import { registerHttp } from './http.js';
 
@@ -192,6 +193,18 @@ describe('completed match replay', () => {
     const final = buildReplay(id, 'guest', replay.totalSteps - 1, seat).view.game as SeasonsGameView;
     expect(final.players[seat]!.badgesUsed).toBe(1);
     expect(final.log.filter((entry) => entry.t === 'badge')).toHaveLength(1);
+  });
+  it('profile history marks replay only for finished, non-aborted matches with a replay-capable game', () => {
+    const id = start();
+    finish(id);
+    const item = getPlayerProfile(users[0]!.id, users[0]!.id).matches.find((entry) => entry.matchId === id)!;
+    expect(item.replay).toBe(true);
+    db.prepare('UPDATE matches SET aborted = 1 WHERE id = ?').run(id);
+    const aborted = getPlayerProfile(users[0]!.id, users[0]!.id).matches.find((entry) => entry.matchId === id)!;
+    expect(aborted.replay).toBe(false);
+    const active = start();
+    const playing = getPlayerProfile(users[0]!.id, users[0]!.id).matches.find((entry) => entry.matchId === active)!;
+    expect(playing.replay).toBe(false);
   });
   it('HTTP replay is read-only, validates inputs and blocks active/aborted matches', async () => {
     const app = Fastify();

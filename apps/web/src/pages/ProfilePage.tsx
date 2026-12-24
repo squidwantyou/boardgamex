@@ -142,7 +142,14 @@ function HistoryRow({ match }: { match: ProfileMatch }) {
           )}
         </span>
       </Link>
-      <span className={`history-status status-${match.status}`}>{statusLabel(match)}</span>
+      <span className="history-actions">
+        {match.replay && (
+          <Link className="history-replay" to={`/m/${match.matchId}/replay`} title="观看本局回放">
+            回放
+          </Link>
+        )}
+        <span className={`history-status status-${match.status}`}>{statusLabel(match)}</span>
+      </span>
     </li>
   );
 }

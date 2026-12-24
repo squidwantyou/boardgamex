@@ -314,6 +314,8 @@ export interface ProfileMatch {
   ratingAfter: number | null;
   /** 本局结束前的 Elo；未结算为 null */
   ratingBefore: number | null;
+  /** 是否可观看回放：只对「已完整结束且游戏支持回放」的对局为 true */
+  replay: boolean;
   players: { seat: number; userId: string; name: string; bot?: boolean }[];
   opponentName: string | null;
 }

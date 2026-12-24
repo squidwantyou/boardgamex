@@ -7,6 +7,7 @@ import { FriendsPage } from './pages/FriendsPage';
 import { LeaderboardsPage } from './pages/LeaderboardsPage';
 import { TournamentsPage } from './pages/TournamentsPage';
 import { TournamentPage } from './pages/TournamentPage';
+import { ReplayPage } from './pages/ReplayPage';
 
 function NotFound() {
   return (
@@ -33,6 +34,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<Preview />} />
         <Route path="/m/:matchId" element={<MatchPage />} />
+        <Route path="/m/:matchId/replay" element={<ReplayPage />} />
         <Route path="/p/:userId" element={<ProfilePage />} />
         <Route path="/friends" element={<FriendsPage />} />
         <Route path="/leaderboards" element={<LeaderboardsPage />} />

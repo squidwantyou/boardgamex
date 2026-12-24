@@ -75,6 +75,8 @@ describe('批量视图与主页查询', () => {
     const item = profile.matches.find((entry) => entry.matchId === match.id)!;
     expect(item.winner).toBe(1);
     expect(item.result).toBe('loss');
+    // 测试用的 reversi 插件未声明 replay，即使正常结束也不开放回放。
+    expect(item.replay).toBe(false);
 
     // 故意写反，确认主页以列为准；清空后回退解析 state，结果仍一致。
     db.prepare('UPDATE matches SET winner_seat = 0 WHERE id = ?').run(match.id);

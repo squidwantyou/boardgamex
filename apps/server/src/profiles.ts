@@ -44,6 +44,16 @@ function gameNameOf(gameId: string): string {
   }
 }
 
+/** 已完整结束且游戏插件声明了 replay 才开放回放；与 replayIndex 的门槛一致。 */
+function replayAvailable(gameId: string, status: string, aborted: number, startedAt: number | null): boolean {
+  if (status !== 'finished' || aborted || startedAt === null) return false;
+  try {
+    return Boolean(getGame(gameId).replay);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 结算结果优先取状态里的 winner；旧数据解析失败时按平局展示，不阻断整个主页。
  */
@@ -185,6 +195,7 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
       ratingBefore: rating ? rating.before : null,
       ratingAfter: rating ? rating.after : null,
       ratingDelta: rating ? rating.delta : null,
+      replay: replayAvailable(row.game_id, row.status, row.aborted, row.started_at),
     });
   }
 

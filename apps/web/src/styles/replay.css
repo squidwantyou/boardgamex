@@ -1,0 +1,125 @@
+/* 回放页：控制条在棋盘上方，沿用对局页的 match-layout / game-panel 骨架。 */
+.replay-page .replay-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.replay-page .replay-bar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.replay-page .replay-step-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.replay-page .replay-step-label {
+  min-width: 118px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-page .replay-step-label strong {
+  color: var(--text);
+}
+
+.replay-page .replay-loading {
+  margin-left: 8px;
+  color: var(--accent);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.replay-page .replay-bar-label {
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.replay-page .replay-round {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.replay-page .replay-round .input {
+  width: auto;
+  height: 34px;
+  min-width: 190px;
+  padding: 0 10px;
+}
+
+.replay-page .replay-seat-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.replay-page .replay-slider {
+  flex: 1 1 260px;
+  min-width: 140px;
+  accent-color: var(--accent);
+}
+
+.replay-page .replay-message {
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.replay-page .replay-message h1 {
+  margin: 0;
+  font-size: clamp(20px, 2.4vw, 28px);
+  line-height: 1.3;
+}
+
+.replay-page .replay-message-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+body.bgx-fullbleed .replay-page .replay-bar {
+  border: 0;
+  border-radius: 0;
+  background: #f4f7f1;
+  color: #344a3a;
+  box-shadow: none;
+}
+
+body.bgx-fullbleed .replay-page .replay-bar .btn {
+  border-radius: 0;
+}
+
+@media (max-width: 720px) {
+  .replay-page .replay-bar {
+    padding: 10px 12px;
+  }
+
+  .replay-page .replay-round {
+    margin-left: 0;
+  }
+
+  .replay-page .replay-round .input {
+    min-width: 160px;
+  }
+
+  .replay-page .replay-step-label {
+    min-width: 0;
+  }
+}
+
+/* 插件自带的对局内回放按钮与这里的功能重复，回放页统一用顶部控制条。 */
+.replay-page .ss-replay-bar {
+  display: none;
+}
