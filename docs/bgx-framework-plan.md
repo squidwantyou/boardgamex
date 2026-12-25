@@ -209,6 +209,11 @@
       · 验收：server 测试补 `ProfileMatch.replay` 用例；web build + SSR smoke；线上有可回放四季对局时截图（桌面+窄屏），步骤前后/座位切换无 pageerror；不改 `bgx_seasons/**`。
       · 落地（2026-12-25）：`packages/protocol/src/index.ts` 的 `ProfileMatch` 加 `replay: boolean`；`apps/server/src/profiles.ts` 新增 `replayAvailable(gameId, status, aborted, startedAt)`（`finished && !aborted && startedAt!==null && Boolean(getGame(gameId).replay)`）；新增 `apps/web/src/pages/ReplayPage.tsx` 与 `apps/web/src/styles/replay.css`，`App.tsx` 注册路由，`ProfilePage.tsx` 仅对 `match.replay` 显示「回放」链接。回放请求对未结束局返回 409 时显示「还没结束」错误态；键盘 ←/→ 与首尾/回合/视角切换均可用；回放页隐藏 seasons 插件自带的 `.ss-replay-bar`（对局结束页仍可用插件自带「回放」按钮，框架页从个人主页历史进入），避免嵌套重复控件。验证：`@bgx/server` **31 文件 214 tests**（`replay.test.ts` 新增 profile replay 标记用例，`matches-batch.test.ts` 断言 reversi 不标），`@bgx/web` build + SSR smoke 1923 次 6.090ms / p95 17.762ms；线上 Playwright 桌面/窄屏/步骤/视角/主页入口无 pageerror，截图 `apps/web/shots/20261225-replay/`；部署 06:13:56 入口 `index-BZwCwSRp.js` / CSS `index-BL_h5Vzj.css`，代码提交 `4f94a8b`。
 
+- [ ] **B44 前端首屏瘦身**（自选，AUDIT §5-2；2026-12-26 06:02 开工）：
+      · 现状：`apps/web/src/App.tsx` 静态 import 全部页面（MatchPage 55KB、Tournament/Profile/Replay 等），大厅首页也要下载对局页、赛事页、战绩页代码；`apps/web/src/games/index.ts` 的 `import.meta.glob('./*/index.tsx', { eager: true })` 让 4 个本地游戏 Panel 全部 eager 进首屏（yatzy 29KB、plane-bomb 17KB、quoridor 6.5KB）。当前入口 `index-DlzZQ97N.js` 547,638B（gzip 166,268B）。
+      · 目标：非首页路由改 `React.lazy` + `Suspense`（首屏只保留大厅 Preview 与公共组件）；本地游戏插件改「meta 同步 + Panel 懒加载」，`loadGameUi` 复用四季的异步加载路径；`vite.config.ts` 仅做最小 vendor 拆分（React 运行时独立 chunk，便于缓存）。
+      · 验收：入口 JS 体积明显下降（记录 raw/gzip 前后对比）；`@bgx/web` build + SSR smoke + 线上/本地截图（大厅、对局页、个人主页、比赛页无 pageerror，懒加载路由直达可正常渲染）；不碰 `bgx_seasons/**`。
+
 ## §2 规则
 
 - 只做框架层。四季规则、卡表、裁定、牌桌 UI → 交给 23:00/04:00 的 `bgx_seasons 游戏推进班`，不在这里改（文件级清单见 `docs/architecture/FILE-MAP.md` §0）。需要四季配合的写 §1 一条 `B-x 需四季班：…`，不要直接改插件文件。

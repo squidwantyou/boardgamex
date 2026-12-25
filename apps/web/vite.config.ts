@@ -68,6 +68,28 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: false,
     target: 'es2022',
+    rollupOptions: {
+      output: {
+        // 2026-12-26 B44：React 运行时单独成 chunk，页面代码更新时浏览器可继续复用。
+        // 只收 React 生态，避免把有依赖关系的库拆散后出现跨 chunk 循环引用。
+        manualChunks(id) {
+          if (!id.includes('/node_modules/')) return undefined;
+          const rest = id.split('/node_modules/').pop() ?? '';
+          const parts = rest.split('/');
+          const name = parts[0]?.startsWith('@') ? `${parts[0]}/${parts[1]}` : parts[0];
+          if (
+            name === 'react' ||
+            name === 'react-dom' ||
+            name === 'scheduler' ||
+            name === 'react-router' ||
+            name === 'react-router-dom'
+          ) {
+            return 'vendor-react';
+          }
+          return undefined;
+        },
+      },
+    },
   },
   // 应用代码全部是 ESM；两个第三方运行时包仍是 CommonJS，交给
   // Rollup 按 Node 的 CJS 规则转换，不能在浏览器构建里当成 ESM 分析。

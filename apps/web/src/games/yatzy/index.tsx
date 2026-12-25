@@ -3,10 +3,8 @@ import type { GameEvent } from '@bgx/protocol';
 import {
   YATZY_SEASON_INFO,
   YATZY_VARIANT_LABELS,
-  yatzyCatalog,
   yatzyLowerFor,
   yatzyMaxScores,
-  yatzyRulesFor,
   yatzySeasonDice,
   yatzyUpperFor,
   type YatzyAction,
@@ -18,6 +16,7 @@ import {
   type YatzySeasonDieFace,
 } from '@bgx/protocol/games/yatzy';
 import type { GamePanelProps, GameUiPlugin } from '../types';
+import { meta, rulesFor } from './meta';
 import { yatzyLabelsFor } from './labels';
 import { saveResultImage } from './resultImage';
 import './styles.css';
@@ -774,19 +773,8 @@ function Panel({ view, mySeat, disabled, events = [], onAction }: GamePanelProps
 }
 
 export const plugin: GameUiPlugin<YatzyGameView> = {
-  meta: {
-    ...yatzyCatalog,
-    title: yatzyCatalog.name,
-    icon: '🎲',
-    seats: ['甲', '乙', '丙', '丁'],
-  },
-  rulesFor(options) {
-    const variant =
-      options.variant === 'american' || options.variant === 'seasons'
-        ? options.variant
-        : 'scandinavian';
-    return yatzyRulesFor(variant, options.exDie === '1');
-  },
+  meta,
+  rulesFor,
   Panel,
   headline(view, mySeat) {
     const game = view.game;

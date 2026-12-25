@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { GameEvent } from '@bgx/protocol';
-import {
-  quoridorCatalog,
-  type QuoridorAction,
-  type QuoridorGameView,
-} from '@bgx/protocol/games/quoridor';
+import type { QuoridorAction, QuoridorGameView } from '@bgx/protocol/games/quoridor';
 import { Board } from './Board';
 import type { GamePanelProps, GameUiPlugin } from '../types';
+import { meta } from './meta';
 import './styles.css';
 
 const SEAT_NAMES = ['蓝方', '橙方'] as const;
@@ -124,12 +121,7 @@ function Panel({ view, mySeat, disabled, onAction }: GamePanelProps<QuoridorGame
 }
 
 export const plugin: GameUiPlugin<QuoridorGameView> = {
-  meta: {
-    ...quoridorCatalog,
-    title: quoridorCatalog.name,
-    icon: '🧱',
-    seats: ['蓝', '橙'],
-  },
+  meta,
   Panel,
   headline(view, mySeat) {
     const game = view.game;

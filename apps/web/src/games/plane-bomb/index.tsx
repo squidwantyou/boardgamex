@@ -1,10 +1,7 @@
-import {
-  planeBombCatalog,
-  type PlaneBombAction,
-  type PlaneBombGameView,
-} from '@bgx/protocol/games/plane-bomb';
+import type { PlaneBombAction, PlaneBombGameView } from '@bgx/protocol/games/plane-bomb';
 import { PlaneBombGame } from './PlaneBombGame';
 import type { GamePanelProps, GameUiPlugin } from '../types';
+import { meta } from './meta';
 
 function Panel({ view, mySeat, disabled, onAction }: GamePanelProps<PlaneBombGameView>) {
   const game = view.game;
@@ -37,12 +34,7 @@ function Panel({ view, mySeat, disabled, onAction }: GamePanelProps<PlaneBombGam
 }
 
 export const plugin: GameUiPlugin<PlaneBombGameView> = {
-  meta: {
-    ...planeBombCatalog,
-    title: planeBombCatalog.name,
-    icon: '✈',
-    seats: ['甲', '乙'],
-  },
+  meta,
   Panel,
   headline(view, mySeat) {
     const game = view.game;

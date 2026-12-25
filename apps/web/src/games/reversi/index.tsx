@@ -1,6 +1,7 @@
-import { reversiCatalog, type ReversiAction, type ReversiGameView } from '@bgx/protocol/games/reversi';
+import type { ReversiAction, ReversiGameView } from '@bgx/protocol/games/reversi';
 import { Board } from './Board';
 import type { GamePanelProps, GameUiPlugin } from '../types';
+import { meta } from './meta';
 
 function Panel({ view, mySeat, disabled, onAction }: GamePanelProps<ReversiGameView>) {
   const game = view.game;
@@ -43,12 +44,7 @@ function Panel({ view, mySeat, disabled, onAction }: GamePanelProps<ReversiGameV
 }
 
 export const plugin: GameUiPlugin<ReversiGameView> = {
-  meta: {
-    ...reversiCatalog,
-    title: reversiCatalog.name,
-    icon: '⚫',
-    seats: ['黑', '白'],
-  },
+  meta,
   Panel,
   headline(view, mySeat) {
     if (view.status === 'finished') {
