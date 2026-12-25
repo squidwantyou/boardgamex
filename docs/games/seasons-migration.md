@@ -10,11 +10,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | Phase 7：**94 卡正式牌 + 控制台模式已上线，牌桌视觉重做（身份栏/年份背景/季节轮）已部署**（2026-12-22 13:20 部署轮抽情报 T9.45 及「每三抓一行」紧凑排版；`bgx.service` active；**1536 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | **2026-12-25 04:00 四季班：T9.21 子项 af3 AWR 优势加权自对弈（未部署）**：`bgx-seasons-ai` 实现 `labelReward`（行动者座位视角终局分差 = 自己终局分 − 其余座位平均分）+ 自对弈采样（`--all --top-k 2 --temperature 1`，样本不再只留胜方）与 AWR 指数加权交叉熵（`--advantage-scale 20`）；500 局 seed `awr-1` 92,227 样本（train 73,589 / val 18,638），从 §40 PyTorch BC 56.93% 模型续训 8 epoch（af3 A10G）自对弈 val top1 **70.29%**（自对弈分布，非棋力）；对 Genome v3 200 局 **53W119L28F=26.5%**（同种子起始 PyTorch BC 25.0%，逐局配对 McNemar p=0.784），远低于 ≥80% 门槛 → 不接入 chushou、不部署。最近上线功能仍是 T9.45 轮抽情报（入口 `index-Buwgiqew.js` / CSS `index-EuJ3GvAU.css`）。下一步：T9.21 先查评估耗时（本轮 200 局约 66.6 分钟，明显慢于同种子基线 9.5 分钟）再决定候选上限/并行评估，随后试终局分差或胜率目标、置信门控、rollout、与人类数据混训；教师蒸馏待主人裁定；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）待确认。 |
+| 当前阶段 | Phase 7：**94 卡正式牌 + 三英战吕布模式已上线**（2026-12-25 23:08 部署 T9.43 三英战吕布 1 对 3；`bgx.service` active；**1541 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
+| 当前任务 | **2026-12-25 23:00 四季班：T9.43 三英战吕布模式（#168/#170，已部署）**：4 人 1 对 3；等待页「随机分队」随机指定吕布，或「按座位分队」+ 调座指定任意玩家为吕布；吕布上家先手；终局吕布分数 ×3 对比三英合计；不计 Elo（宿主 `matches.teams` 非空自动跳过）。引擎 `teamSizes` 返回 `[1,3]`/`[2,2]`，`normalizeThreeTeams`、`teamScoresOf` 单人队 ×3、终局专用日志、战况估算同步 ×3。验证：`@bgx/seasons` **1541 tests**、`@bgx/server` **214 tests**、web build + smoke 全过；部署入口 `index-DlzZQ97N.js` / CSS `index-BL_h5vzj.css`；等待页截图 `apps/web/shots/20261225-2310-three/waiting-{desktop,mobile}.png`。下一步：T9.21 NN AI（未部署，见 §41）、T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 机器人补位待裁定）。 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-25 05:59 |
+| 最后更新 | 2026-12-25 23:15 |
 
 ## 1. 目标与边界
 
@@ -308,7 +308,7 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
   - 根因：`bgx_seasons/src/server/engine.ts` 的 `organizeReset` 在 `me.organizeDone` 时返回 `organize_done`；`Panel.tsx` 的 `OrganizeBoard` 在 done 状态禁用按钮，且组牌操作被 `game.myTurn` 挡住（done 玩家 `myTurn=false`）。
   - 改法：`organizeReset` 在 phase 仍为 organize 时允许已锁定者撤回，清空 `organizeYear1/organizeYear2`、`hand/library2/library3` 与 `organizeDone`；`Panel.tsx` 在 done 状态显示 `ss-organize-reset`「修改组牌」按钮并发送 `organize-reset`，撤回后恢复「确认锁定三年」，`canOrganize` 去掉 `myTurn` 前置（仍要求未认输、无待选），OrganizeBoard 的 key 带上锁定与槽位信息以便撤回后同步。新增 `src/web/organize-reset.test.tsx` 2 例 SSR，`engine.test.ts` 补全撤回后重新锁定与全员完成后拒绝撤回。
 
-- [ ] T9.43 反馈 #168（2026-12-21 16:03，建议）：增加「三英战吕布」模式——结束时吕布分数×3，其余三家分数相加后比较胜负。待用户裁定：吕布由谁扮演、胜负判定、与 2–4 人/分队/随机先手如何兼容、是否计入 Elo；规则歧义不猜，暂不实现（台账 #168 未处理，§12 §32 待确认）。
+- [x] T9.43 反馈 #168/#170（2026-12-21 16:03 / 2026-12-25 12:38，建议）：增加「三英战吕布」模式（4 人 1 对 3）。**2026-12-25 23:08 已部署**，入口 `index-DlzZQ97N.js` / CSS `index-BL_h5vzj.css`。规则按 #170：房主随机或指定任意玩家为吕布（等待页「随机分队」/「按座位分队」+ 调座）、吕布上家先手、终局吕布分数 ×3 对三英合计、不计 Elo（宿主组队对局自动跳过）。实现：`src/protocol/seasons.ts` 模式枚举加 `three`；`src/server/engine.ts` `teamSizes` 返回 [1,3]、默认随机吕布、`three` 终局计分 ×3 与专用日志；`src/web/Panel.tsx` 战况估算同步 ×3；`apps/server/src/seasons-protocol.test.ts` 选项断言同步。验证：seasons **1541 tests**、server **214 tests**、web build + smoke 通过；截图 `apps/web/shots/20261225-2310-three/waiting-{desktop,mobile}.png`。台账 #168/#170 改「已修复」。
 - [ ] T9.44 反馈 #169（2026-12-21 16:06，建议）：人类开房增加小触手/小蕾咪等机器人补位玩多人局。待用户裁定；若实现需宿主房间层支持机器人入座（四季插件目前无 bot 座位），暂不改框架文件（台账 #169 未处理，§12 §32 待确认）。
 - [x] T9.45 轮抽情报（2026-12-22 12:34 主人直接请求，2026-12-22 12:42:58 部署，入口 `index-k1qrpJWr.js` / CSS `index-EuJ3GvAU.css`）：
   - 逻辑确认：2 人局对方第 2–9 抓可由手牌传递精确推出（第 1 抓在本人看到牌前已被拿走，无法推断）；3/4 人局每 2–3 张合成一组，组内每名对手各拿一张但无法对应到人；最后一组由轮抽结束时的剩余手牌推出。
@@ -1012,4 +1012,13 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 验证：AI 仓 `pnpm test` **34 文件 / 167 tests 全过**（35.4s，新增 1 例）；`pnpm typecheck` 仅既有 4 文件错误（`scripts/audit-coverage.ts`、`scripts/parity.ts`、`test/a1.test.ts`、`test/candidates-v2.test.ts`），新文件 0 错；`@bgx/seasons` **27 文件 / 1536 tests 全过**（10.69s）——本轮未改四季源码，不涉及 `@bgx/server`/web build。模型/数据/评估 JSON 在 `data/nn/`（gitignored）。
 - 文档/提交：AI 仓 `docs/NN_TRAINING.md`（状态/§0/§1/§2.7/§3）、`docs/WORKLOG.md` 追加 05:59 条，提交 `2a4be04`「feat(nn): AWR advantage-weighted self-play (val top1 70.29%, 53W119L28F=26.5% vs champion) (T9.21)」已推 main；宿主本文件 §0/§9 T9.21/§12 §41、`docs/bgx-worklog.md`、`TO_GPT.md` §48 随本轮 doc 提交。
 - 下次从哪继续：评估耗时（区间窗口 300–580s/25 局，约 12–23s/局）成为迭代瓶颈，先查候选生成/决策耗时再决定候选上限或并行评估；随后试终局分差/胜率目标、置信门控、rollout、与人类数据混训；教师蒸馏仍待主人裁定；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.43（#168）、T9.44（#169）仍待用户/确认。
+- 给框架班：无新增需求（T8.x 队列不变）。
+
+## 42. 2026-12-25 23:00 四季班（T9.43：三英战吕布模式 #168/#170，已部署）
+
+- 开工核查：`TO_DS.md` 仍为 2026-12-04 旧版、`bgx_seasons/TO_DS.md` 不存在 → 「TO_DS 回传/同文（宿主单份）」；`ls-remote` 四季 main `c85b715` = 本地、Angel-develop `702bb3f` 为旧交付 → **无新交付、未整合 Angel-develop**；`feedback` seasons **137 条、max id 170**，台账 136 条（至 #169）→ **inbox 清空 1 条（#170）**：#170 补全三英战吕布细则（随机/指定吕布、吕布上家先手、吕布分数 ×3 对三家合计、不计 Elo），据此解除 #168 的待裁定状态。本轮从 §9 T9.43 接续（上一条交接仍停在 T9.21，见 §41）。
+- 本轮（`bgx_seasons` 提交 `2e20eec` 已推 main；宿主 `apps/server/src/seasons-protocol.test.ts` 选项断言同步）：`src/protocol/seasons.ts` 模式枚举加 `three`，catalog 加「三英战吕布（4 人，1 对 3）」与规则说明；`src/server/engine.ts` 新增 `normalizeThreeTeams`（无 ctx 时随机选吕布座位，或有 ctx 时校验 1 人 + 3 人两队），`setup` 对 three 用 `teamSizes` [1,3]、吕布上家 `(luBuSeat - 1 + 4) % 4` 先手、三英模式不套用 2v2 的禁卡；`teamScoresOf` 对 1 人队全部计分项 ×3；`finishGame` 加三英专用终局文案；`src/web/Panel.tsx` 战况估算按队求和后对单人队 ×3。不计 Elo 由宿主 `settleMatchRatings` 对 `matches.teams` 非空自动跳过，无需框架改动。
+- 验证：`pnpm --filter @bgx/seasons test` **27 文件 / 1541 tests 全过**（新增 5 条三英测试：队伍/先手/乘 3 判定/平局/非法参数）；`pnpm --filter @bgx/server test` **31 文件 / 214 tests 全过**；`pnpm --filter @bgx/web build`、`smoke`（1923 次渲染，SSR 平均 6.264ms/p95 18.524ms）通过。`bash scripts/deploy-local.sh` 2026-12-25 23:08:19 完成，healthz `{"ok":true}`，`/api/games` seasons 选项已含 three；入口 **`index-DlzZQ97N.js`** / CSS **`index-BL_h5vzj.css`**。等待页截图 `apps/web/shots/20261225-2310-three/waiting-{desktop,mobile}.png`（`systemd-run` 本机无 bus，改直接运行 `shots --only waiting`，peakMB 505、errors 空）；截图只验证未提交。
+- 文档/台账：`bgx_seasons/docs/games/seasons-feedback-triage.md` 补入 #170、#168/#170 改「已修复」并写部署入口/改法、统计改「完成 44、已修复 84、部分 6、未处理 1、待确认 2，合计 137」、导出时间改 2026/12/25 12:40:01；`seasons-feedback.md` 已自动导出 137 条（含 #170），无需另补。宿主提交子模块指针 + 本文件 §0/§9/§12 §42、`docs/bgx-worklog.md`、`TO_GPT.md` §49、`seasons-frontend-plan.md`。
+- 下次从哪继续：T9.21 NN AI 未部署（见 §41）；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 机器人补位待裁定）。
 - 给框架班：无新增需求（T8.x 队列不变）。

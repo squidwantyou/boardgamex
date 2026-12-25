@@ -11,9 +11,9 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署；2026-12-22 13:20 部署「轮抽情报」紧凑排版（T9.45，二人局每三抓一行），当前入口 `index-Buwgiqew.js` / CSS `index-EuJ3GvAU.css` |
-| 当前任务 | T9.45（2026-12-22 12:34 主人直接请求 + 13:18 UI 调整）：`DraftIntelDialog.tsx` 按 2 人 3×3 网格 / 3-4 人分组展示从本人手牌可推断的其他玩家抓牌；13:18 主人反馈「每抓一行太散」，仅改前端 UI 为每三抓一行（`ss-draft-intel-pair-grid`/`ss-draft-intel-cell`），协议/引擎未动。部署 `index-Buwgiqew.js` / `index-EuJ3GvAU.css`，1536 tests，截图 `apps/web/shots/202612221320/draft-intel-{desktop,mobile}.png`。下一步按 `seasons-migration.md` §9 取 T9.21 棋力或 T9.2（#80 待确认）/ T9.13（#102 待裁定） |
-| 最后更新 | 2026-12-22 13:23 |
+| 当前阶段 | 交付 `702bb3f` 控制台已合入 main 并部署；2026-12-25 23:08 部署「三英战吕布」模式（T9.43），当前入口 `index-DlzZQ97N.js` / CSS `index-BL_h5vzj.css` |
+| 当前任务 | T9.43 三英战吕布模式（#168/#170）：等待页增加「三英战吕布（4 人，1 对 3）」选项与模式说明，战况估算对单人队（吕布）×3；引擎/协议同步。2026-12-25 23:08 部署 `index-DlzZQ97N.js` / CSS `index-BL_h5vzj.css`，1541 tests，等待页截图 `apps/web/shots/20261225-2310-three/waiting-{desktop,mobile}.png`。下一步按 `seasons-migration.md` §9 取 T9.21 棋力或 T9.44（#169 机器人补位待裁定；T9.2/#80、T9.13/#102 待确认） |
+| 最后更新 | 2026-12-25 23:15 |
 | 夜间节奏 | 每天 3 次：23:00 / 01:00 / 04:00（Asia/Shanghai），每次 60–90 分钟 |
 | 验收底线 | `pnpm --filter @bgx/web build` + `pnpm --filter @bgx/web smoke` 全过；涉及 view/引擎字段时加 `pnpm --filter @bgx/server test` |
 | 部署约定 | **用户已授权（2026-11-26）：有改动、验证通过就直接部署**，用 `scripts/deploy-local.sh`（限内存构建 + rsync + 重启 + 健康检查） |
@@ -594,3 +594,8 @@
 - 触发：主人 13:18 反馈二人局「每一抓占一行，不是很紧凑」，要求「每三抓占一行」，且**只改前端 UI，协议等不要动**。
 - 改动：仅 `DraftIntelDialog.tsx` 二人局改 3×3 网格（列表加 `ss-draft-intel-pair-grid`，每格加 `ss-draft-intel-cell`）、`table.css` 配套样式、`draft-intel.test.tsx` 断言 9 格；`engine.ts`/协议未动。
 - 验证/部署：`@bgx/seasons` 1536 tests、build，`@bgx/web` build + smoke 1923 次通过；截图 `apps/web/shots/202612221320/draft-intel-{desktop,mobile}.png`（桌面/手机均为每行三抓）；`deploy-local.sh` 2026-12-22 13:20:12 完成、healthz OK，入口 `index-Buwgiqew.js` / CSS `index-EuJ3GvAU.css`。
+
+
+## 2026-12-25 23:00 · 三英战吕布模式（T9.43 / #168/#170）
+- 结构：`bgx_seasons/src/protocol/seasons.ts` 的 `mode` 枚举加 `three` 并更新模式选项/说明文案；`src/web/Panel.tsx` 战况估算按队伍合计后对单人队（吕布）×3；等待页沿用框架既有的 `teamSizes` 分队 UI（「随机分队」随机吕布、「按座位分队」+ 调座指定吕布），未改框架文件。
+- 验证/部署：`@bgx/seasons` 1541 tests、`@bgx/server` 214 tests、web build + smoke 通过；`deploy-local.sh` 2026-12-25 23:08:19 完成、healthz OK，入口 `index-DlzZQ97N.js` / CSS `index-BL_h5vzj.css`；等待页截图 `apps/web/shots/20261225-2310-three/waiting-{desktop,mobile}.png`（只验证未提交）。

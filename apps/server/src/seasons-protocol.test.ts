@@ -21,7 +21,7 @@ describe('seasons catalog / options', () => {
     expect(mode.id).toBe('mode');
     expect(mode.type).toBe('select');
     expect(mode.default).toBe('solo');
-    expect(mode.choices.map((c) => c.value)).toEqual(['solo', 'team']);
+    expect(mode.choices.map((c) => c.value)).toEqual(['solo', 'team', 'three']);
     // 反馈 #100「天命所归」：跳轮抽直接 9 张；这是插件自有选项，宿主只做通用渲染。
     const opening = seasonsCatalog.options[1]!;
     expect(opening.id).toBe('opening');
@@ -66,6 +66,9 @@ describe('seasons catalog / options', () => {
     // 控制台：只在开房时显式勾选 enabled 才启用
     expect(seasonsOptionsSchema.safeParse({ consoleMode: ['enabled'] }).success).toBe(true);
     expect(seasonsOptionsSchema.safeParse({ consoleMode: [] }).success).toBe(true);
+    // 反馈 #168/#170：三英战吕布（1 对 3）
+    expect(seasonsOptionsSchema.safeParse({ mode: 'three' }).success).toBe(true);
+    expect(seasonsOptionsSchema.safeParse({ mode: 'other' }).success).toBe(false);
     expect(seasonsOptionsSchema.safeParse({ consoleMode: ['enabled', 'enabled'] }).success).toBe(false);
     expect(seasonsOptionsSchema.safeParse({ consoleMode: ['off'] }).success).toBe(false);
   });
