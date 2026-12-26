@@ -587,3 +587,12 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：`pnpm check:engine` OK；AI 仓 **34 文件/167 tests 全过**；`@bgx/seasons` **27 文件/1541 tests 全过**；未动四季源码，不涉及 `@bgx/server`/web build/deploy。
 - 文档/提交：AI 仓 `docs/NN_TRAINING.md` §2.8、`docs/WORKLOG.md` 与 `engine.lock.json`；宿主 `seasons-migration.md` §0/§9 T9.21/§12 §43、`docs/bgx-worklog.md`、本文件 §50。AI 仓提交 `d1d12fa` 已推 main。
 - 给下个班：T9.21 换强目标（PPO/策略梯度、胜率或终局分差、自对弈规模化、更大人类+BGA 数据混训），评估固定同引擎同种子 A/B 并同时报告 top1 与棋力；人类数据重训的负结果见 §12 §43；教师蒸馏待主人裁定；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 机器人补位待裁定）；T8.x 队列不变，本班无新增框架需求。
+
+## 51. 2026-12-26 23:42 四季班交接（T9.21 子项：PPO top-2 行为支持重加权自对弈，未部署）
+
+- 开工核查：`TO_DS.md` 仍为 2026-12-04 旧版、`bgx_seasons/TO_DS.md` 不存在 → 「TO_DS 回传/同文（宿主单份）」，无四季班新待办；`ls-remote` 四季 main `1d814bf` = 本地、Angel-develop `702bb3f` 为旧交付 → **无新交付、未整合 Angel-develop**；`feedback` seasons 137 条、max id 170，与 `bgx_seasons/docs/games/seasons-feedback-triage.md` 137 个 id 一致 → **inbox 清空 0 条**（#169 待用户裁定、#80/#102 待确认）。
+- 本轮 T9.21（AI 仓 `bgx-seasons-ai`；未动 `bgx_seasons/src/**`、未 build/deploy）：新增独立 PyTorch PPO `tools/nn/train_ppo.py`（复用 `dataset.py`/`model.py`）；每个状态固定行为 top-2 支持集，用当前模型在该支持集上的 softmax 与行为 logprob 之比做 PPO-clip surrogate（行为策略 = 旧 PyTorch BC `data/nn/pytorch-bc/bc-model.json`，topK2/temp1）；奖励 = 行动者视角归一化终局分差（`labelReward`）；价值头 MSE；GAE γ=1、λ=0.95、clip 0.2、entropy 0.01、value coef 0.5、lr 1e-4、batch 128；修 `evaluate()` 的 `valueMse`（原为预测方差，现真 MSE）。数据复用 12-25 AWR 自对弈 shard（92,227 样本，train 73,589 / val 18,638）。
+- 训练/棋力：af3 A10G 6 epoch **1238.45s**；val top1 e1 70.34（best）/ e6 70.26（自对弈分布，不是棋力）；对 Genome v3 200 局（seed `selfplay-eval-1`、v2+draftInfo）**58W/138L/0D/4F=29.0%**（Wilson 95% [23.15,35.64]；decisions 25,948；mean 9.101ms；677,883ms），4 failure 为 2000 步 guard；同种子行为基线 PyTorch BC **25.0%**（50W/147L/3F）→ +4pp 但 Wilson 区间重叠、**不显著**（McNemar p=0.298），远低于 ≥80% 门槛，**不更新 chushou、不部署**；线上入口不变 `index-DlzZQ97N.js` / CSS `index-BL_h5vzj.css`。变体 B（lr 3e-4、8 epoch、entropy 0.02）**51W/145L/0D/4F=25.5%**（Wilson [19.96,31.96]；与基线 p=0.896、与 A p=0.471）→ 提高 lr/轮数无增益；A 模型人类 val top1 54.98%（4,509/8,201）vs 旧 PyTorch BC 55.07%，未明显偏离人类动作分布。
+- 验证：`train_ppo.py` py_compile OK、400/200 冒烟通过、棋力评估完成；未动四季源码，不涉及 `@bgx/seasons`/`@bgx/server`/web build/deploy。
+- 文档/提交：AI 仓 `docs/NN_TRAINING.md`（头部/§0/§2.9/§3）、`docs/WORKLOG.md`、`tools/nn/train_ppo.py`，提交 `75099af`、`1915457` 已推 main；宿主 `seasons-migration.md` §0/§9 T9.21/§12 §44、`docs/bgx-worklog.md`、本文件 §51 随本轮提交。
+- 给下个班：小规模 PPO 只比行为基线 +4pp 且不显著；下一步加强探索（更高 top-k/温度）、更大 batch、多轮自对弈、胜率/分差混合奖励，并固定同引擎同种子 A/B + McNemar 配对检验；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待裁定）；T8.x 队列不变，本班无新增框架需求。
