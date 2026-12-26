@@ -269,6 +269,19 @@ export interface ChatMessage {
   createdAt: number;
 }
 
+/**
+ * 好友邀请（B45）：房主或已入座的玩家把等待中的房间推给在线好友。
+ * 只推一次、不落库；对方打开链接后仍需自己点「加入」。
+ */
+export interface MatchInvite {
+  matchId: string;
+  gameName: string;
+  fromId: string;
+  fromName: string;
+  /** 发出邀请的毫秒时间戳 */
+  createdAt: number;
+}
+
 export interface PublicUser {
   id: string;
   name: string;
@@ -590,5 +603,6 @@ export type ServerMessage =
       events: GameEvent[];
     }
   | { t: 'chat'; message: ChatMessage }
+  | { t: 'invite'; invite: MatchInvite }
   | { t: 'rematch'; matchId: string }
   | { t: 'error'; code: string; message: string; actionId?: string };

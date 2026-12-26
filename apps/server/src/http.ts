@@ -38,6 +38,7 @@ import {
   sendFriendRequest,
 } from './friends.js';
 import { attachInbox, buildProgress, readRecentFeedback } from './progress.js';
+import * as invites from './invites.js';
 import { createTournamentMatch } from './tournaments/service.js';
 import { registerTournamentRoutes } from './tournaments/http.js';
 
@@ -456,6 +457,15 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     const user = userFromRequest(request, reply);
     const { id } = request.params as { id: string };
     return { matchId: matches.rematch(id, user) };
+  });
+
+  // 好友邀请进房（B45）：推一条实时邀请给在线好友，不落库。
+  app.post('/api/matches/:id/invite', async (request, reply) => {
+    const user = userFromRequest(request, reply);
+    const { id } = request.params as { id: string };
+    const body = friendTargetBody.parse(request.body ?? {});
+    invites.inviteToMatch(id, user, body.userId);
+    return { ok: true };
   });
 
   app.get('/api/matches/:id/chat', async (request) => {

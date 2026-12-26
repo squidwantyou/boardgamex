@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Socket } from 'socket.io-client';
 import type {
   ChatMessage,
+  FriendEntry,
   GameEvent,
   GameOptionValues,
   MatchSummary,
@@ -92,6 +93,10 @@ export function MatchPage() {
   const [expectedBusy, setExpectedBusy] = useState(false);
   const [awayBusy, setAwayBusy] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  /** B45：等待页的好友邀请面板（在线且未入座的好友）。 */
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteFriends, setInviteFriends] = useState<FriendEntry[] | null>(null);
+  const [inviteBusy, setInviteBusy] = useState<string | null>(null);
   /** 完整游戏插件；四季面板体积大，进入对局后按需加载。 */
   const [gameUi, setGameUi] = useState<GameUiPlugin | null>(null);
   const [gameUiFailed, setGameUiFailed] = useState(false);
@@ -485,6 +490,36 @@ export function MatchPage() {
       show('邀请链接已复制', 'success');
     } catch {
       window.prompt('复制这个链接发给朋友：', link);
+    }
+  }
+
+  /** B45：打开/关闭好友邀请面板，打开时拉一次好友列表。 */
+  async function toggleInvitePanel() {
+    if (inviteOpen) {
+      setInviteOpen(false);
+      return;
+    }
+    setInviteOpen(true);
+    setInviteFriends(null);
+    try {
+      const lists = await api.friends();
+      setInviteFriends(lists.friends);
+    } catch (err) {
+      setInviteFriends([]);
+      show(errorMessage(err), 'error');
+    }
+  }
+
+  async function inviteFriend(friend: FriendEntry) {
+    if (inviteBusy) return;
+    setInviteBusy(friend.id);
+    try {
+      await api.inviteToMatch(matchId, friend.id);
+      show(`已邀请 ${friend.name}`, 'success');
+    } catch (err) {
+      show(errorMessage(err), 'error');
+    } finally {
+      setInviteBusy(null);
     }
   }
 
@@ -950,10 +985,72 @@ export function MatchPage() {
                       {busy === 'leave' ? '离席中…' : '离席'}
                     </button>
                   )}
+                  {waiting && view && isPlayer && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => void toggleInvitePanel()}
+                      disabled={conn !== 'online'}
+                    >
+                      邀请好友
+                    </button>
+                  )}
                   <button type="button" className="btn btn-ghost" onClick={() => void copyInvite()}>
                     复制邀请链接
                   </button>
                 </div>
+              </div>
+            )}
+
+            {inviteOpen && waiting && view && isPlayer && (
+              <div className="invite-box">
+                <div className="options-head">
+                  <span className="options-title">邀请在线好友</span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setInviteOpen(false)}
+                  >
+                    关闭
+                  </button>
+                </div>
+                {inviteFriends === null ? (
+                  <p className="muted small">正在读取好友…</p>
+                ) : (
+                  (() => {
+                    const seated = new Set(view.players.map((player) => player.userId));
+                    const candidates = inviteFriends.filter(
+                      (friend) => friend.online && !seated.has(friend.id),
+                    );
+                    if (candidates.length === 0) {
+                      return (
+                        <p className="muted small">
+                          没有在线且未入座的好友。让对方先打开 BGX，再回来邀请。
+                        </p>
+                      );
+                    }
+                    return (
+                      <ul className="invite-list">
+                        {candidates.map((friend) => (
+                          <li key={friend.id} className="invite-row">
+                            <span className="invite-who">
+                              <span className="invite-name">{friend.name}</span>
+                              {friend.bio && <span className="muted small">{friend.bio}</span>}
+                            </span>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              disabled={inviteBusy !== null}
+                              onClick={() => void inviteFriend(friend)}
+                            >
+                              {inviteBusy === friend.id ? '邀请中…' : '邀请'}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    );
+                  })()
+                )}
               </div>
             )}
 

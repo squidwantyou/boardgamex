@@ -3,14 +3,18 @@ import {
   clientMessageSchema,
   diffView,
   type GameEvent,
+  type MatchInvite,
   type MatchView,
 } from '@bgx/protocol';
 import { userFromCookieHeader } from './auth.js';
 import * as matches from './matches.js';
 import { AppError } from './errors.js';
 import { addUserSocket, removeUserSocket } from './presence.js';
+import { inviteBus } from './invites.js';
 
 const roomOf = (matchId: string) => `match:${matchId}`;
+/** 每个连接都订阅自己的用户房间；好友邀请等点对点事件靠它投递（B45）。 */
+const userRoomOf = (userId: string) => `user:${userId}`;
 /** 所有打开大厅页的登录用户都坐在这里；大厅列表有变化时统一推送轻信号。 */
 const LOBBY_ROOM = 'lobby';
 
@@ -35,6 +39,7 @@ export function attachRealtime(io: Server): void {
     // 好友列表的在线状态按连接计数；这里只登记，不对外广播（刷新列表时再查）。
     const userId = socket.data.userId as string;
     addUserSocket(userId);
+    void socket.join(userRoomOf(userId));
 
     // 大厅实时刷新：只订阅“房间列表变了”信号，具体列表仍走 HTTP（响应里带 mine/可见性规则）。
     socket.on('lobby:subscribe', () => {
@@ -163,6 +168,10 @@ export function attachRealtime(io: Server): void {
 
   matches.bus.on('lobby', () => {
     io.to(LOBBY_ROOM).emit('lobby', { t: 'lobby', at: Date.now() });
+  });
+
+  inviteBus.on('invite', (payload: { toUserId: string; invite: MatchInvite }) => {
+    io.to(userRoomOf(payload.toUserId)).emit('invite', { t: 'invite', invite: payload.invite });
   });
 }
 

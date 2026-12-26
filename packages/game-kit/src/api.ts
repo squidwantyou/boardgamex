@@ -114,6 +114,11 @@ export const api = {
     }),
   removeFriend: (userId: string) =>
     request<{ ok: true }>(`/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' }),
+  inviteToMatch: (matchId: string, userId: string) =>
+    request<{ ok: true }>(`/matches/${encodeURIComponent(matchId)}/invite`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    }),
   matches: () => request<{ matches: MatchSummary[]; mine: MatchSummary[] }>('/matches'),
   match: (id: string) => request<{ match: MatchSummary }>(`/matches/${encodeURIComponent(id)}`),
   replay: <V,>(id: string, step: number, seat: number) =>
