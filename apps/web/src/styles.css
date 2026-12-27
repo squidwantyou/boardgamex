@@ -1440,7 +1440,7 @@ input {
   overflow-wrap: anywhere;
 }
 
-.invite-notice {
+.notice-stack {
   position: fixed;
   right: 16px;
   bottom: 16px;
@@ -1449,6 +1449,13 @@ input {
   flex-direction: column;
   gap: 10px;
   width: min(360px, calc(100vw - 32px));
+}
+
+.notice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
   padding: 14px 16px;
   border: 1px solid var(--border-soft);
   border-radius: 14px;
@@ -1457,12 +1464,12 @@ input {
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.2);
 }
 
-.invite-notice-text {
+.notice-card-text {
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
-.invite-notice-actions {
+.notice-card-actions {
   display: flex;
   align-items: center;
   gap: 8px;

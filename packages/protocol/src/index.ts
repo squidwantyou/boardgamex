@@ -282,6 +282,17 @@ export interface MatchInvite {
   createdAt: number;
 }
 
+/**
+ * 好友动态通知（B46）：申请、通过、拒绝、解除各推一次实时提醒，不落库、不排队。
+ * `from*` 指触发这条通知的玩家；对方不在线就收不到，下次打开好友页即是最新状态。
+ */
+export interface FriendNotice {
+  kind: 'request' | 'accepted' | 'declined' | 'removed';
+  fromId: string;
+  fromName: string;
+  createdAt: number;
+}
+
 export interface PublicUser {
   id: string;
   name: string;
@@ -604,5 +615,6 @@ export type ServerMessage =
     }
   | { t: 'chat'; message: ChatMessage }
   | { t: 'invite'; invite: MatchInvite }
+  | { t: 'friend'; notice: FriendNotice }
   | { t: 'rematch'; matchId: string }
   | { t: 'error'; code: string; message: string; actionId?: string };

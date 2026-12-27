@@ -34,9 +34,15 @@ export function FriendsPage() {
       return;
     }
     void load();
-    // 好友页常开着等对方通过申请，定时刷新即可，不做实时推送。
+    // B46：全站 socket 收到好友动态会广播 bgx:friends，这里立刻刷新；
+    // 20 秒轮询留作兜底（错过通知或网络抖动时仍能收敛）。
+    const onFriendsChanged = () => void load(true);
+    window.addEventListener('bgx:friends', onFriendsChanged);
     const timer = window.setInterval(() => void load(true), 20_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.removeEventListener('bgx:friends', onFriendsChanged);
+      window.clearInterval(timer);
+    };
   }, [me, load]);
 
   async function act(userId: string, action: 'accept' | 'decline' | 'remove') {

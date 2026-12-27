@@ -1,4 +1,11 @@
-import type { FriendEntry, FriendLists, FriendRelation, FriendRequestEntry } from '@bgx/protocol';
+import { EventEmitter } from 'node:events';
+import type {
+  FriendEntry,
+  FriendLists,
+  FriendNotice,
+  FriendRelation,
+  FriendRequestEntry,
+} from '@bgx/protocol';
 import { db, getUser, tx } from './db.js';
 import { AppError } from './errors.js';
 import { isUserOnline } from './presence.js';
@@ -16,6 +23,23 @@ function requestExists(from: string, to: string): boolean {
     .prepare('SELECT 1 AS ok FROM friend_requests WHERE from_id = ? AND to_id = ?')
     .get(from, to) as { ok: number } | undefined;
   return Boolean(row);
+}
+
+/**
+ * 好友动态通知（B46）：与 B45 的邀请一样只做一次性实时提醒，不落库、不排队。
+ * 接收方不在线就收不到，下次打开好友页读取的仍是最新状态。
+ */
+export const friendBus = new EventEmitter();
+
+function emitNotice(
+  toUserId: string,
+  kind: FriendNotice['kind'],
+  from: { id: string; name: string },
+): void {
+  friendBus.emit('friend', {
+    toUserId,
+    notice: { kind, fromId: from.id, fromName: from.name, createdAt: Date.now() },
+  });
 }
 
 function requireUser(userId: string): { id: string; name: string; username: string | null; bio: string | null } {
@@ -68,9 +92,12 @@ export function sendFriendRequest(fromId: string, toId: string): FriendRelation 
   requireUser(toId);
 
   if (areFriends(fromId, toId)) return 'friends';
+  const from = requireUser(fromId);
 
   if (requestExists(toId, fromId)) {
     tx(() => befriend(fromId, toId, Date.now()));
+    // 对方先申请过我：这次点申请等于当场通过，提醒先申请人。
+    emitNotice(toId, 'accepted', from);
     return 'friends';
   }
   if (requestExists(fromId, toId)) return 'outgoing';
@@ -82,6 +109,7 @@ export function sendFriendRequest(fromId: string, toId: string): FriendRelation 
     toId,
     now,
   );
+  emitNotice(toId, 'request', from);
   return 'outgoing';
 }
 
@@ -90,17 +118,23 @@ export function acceptFriendRequest(viewerId: string, fromId: string): FriendRel
   if (!requestExists(fromId, viewerId)) {
     throw new AppError('friend_request_not_found', '没有收到这条好友申请', 404);
   }
+  const viewer = requireUser(viewerId);
   tx(() => befriend(viewerId, fromId, Date.now()));
+  emitNotice(fromId, 'accepted', viewer);
   return 'friends';
 }
 
 /** 拒绝申请；已经不存在时也返回成功，避免前端重复点击报错。 */
 export function declineFriendRequest(viewerId: string, fromId: string): void {
+  // 没有这条申请时静默成功（前端重复点击），也不推通知，免得凭空提醒。
+  if (!requestExists(fromId, viewerId)) return;
   db.prepare('DELETE FROM friend_requests WHERE from_id = ? AND to_id = ?').run(fromId, viewerId);
+  emitNotice(fromId, 'declined', requireUser(viewerId));
 }
 
 /** 解除好友：两条边一起删，并清掉两人之间可能残留的申请。 */
 export function removeFriend(viewerId: string, friendId: string): void {
+  const wasFriend = areFriends(viewerId, friendId);
   tx(() => {
     db.prepare(
       'DELETE FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)',
@@ -109,6 +143,8 @@ export function removeFriend(viewerId: string, friendId: string): void {
       'DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)',
     ).run(viewerId, friendId, friendId, viewerId);
   });
+  // 只是取消了一条未处理的申请时不提醒对方「解除好友」，只有真的解除过才通知。
+  if (wasFriend) emitNotice(friendId, 'removed', requireUser(viewerId));
 }
 
 interface FriendRow {

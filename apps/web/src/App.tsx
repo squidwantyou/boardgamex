@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { Header } from './components/Header';
-import { InviteWatcher } from './components/InviteWatcher';
+import { NoticeWatcher } from './components/NoticeWatcher';
 import { Preview } from './pages/Preview';
 
 // 2026-12-26 B44：只有大厅首屏立即用到的页面同步进主包，其余路由按需加载。
@@ -77,7 +77,7 @@ export function App() {
         </a>
         </footer>
       )}
-      <InviteWatcher />
+      <NoticeWatcher />
     </div>
   );
 }

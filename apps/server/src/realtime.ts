@@ -2,6 +2,7 @@ import type { Server, Socket } from 'socket.io';
 import {
   clientMessageSchema,
   diffView,
+  type FriendNotice,
   type GameEvent,
   type MatchInvite,
   type MatchView,
@@ -11,6 +12,7 @@ import * as matches from './matches.js';
 import { AppError } from './errors.js';
 import { addUserSocket, removeUserSocket } from './presence.js';
 import { inviteBus } from './invites.js';
+import { friendBus } from './friends.js';
 
 const roomOf = (matchId: string) => `match:${matchId}`;
 /** 每个连接都订阅自己的用户房间；好友邀请等点对点事件靠它投递（B45）。 */
@@ -172,6 +174,11 @@ export function attachRealtime(io: Server): void {
 
   inviteBus.on('invite', (payload: { toUserId: string; invite: MatchInvite }) => {
     io.to(userRoomOf(payload.toUserId)).emit('invite', { t: 'invite', invite: payload.invite });
+  });
+
+  // B46：好友申请/通过/拒绝/解除，同样走用户房间点对点投递。
+  friendBus.on('friend', (payload: { toUserId: string; notice: FriendNotice }) => {
+    io.to(userRoomOf(payload.toUserId)).emit('friend', { t: 'friend', notice: payload.notice });
   });
 }
 
