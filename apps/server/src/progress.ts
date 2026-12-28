@@ -466,6 +466,11 @@ export function attachInbox(
     ]),
   );
 
+  // feedback.id 全库唯一：一条反馈已被任一来源的台账收编（例如 game_id='plane-bomb' 的 #141 记在框架台账），
+  // 就不该在别的卡片上继续显示「新收到」。
+  const knownIds = new Set<number>();
+  for (const entry of known.values()) for (const id of entry.ids) knownIds.add(id);
+
   for (const item of items) {
     const message = item.message.trim();
     if (!message) continue;
@@ -474,8 +479,8 @@ export function attachInbox(
     const list = byGame[sourceId] ?? (byGame[sourceId] = []);
     if (list.length >= limitPerSource) continue;
 
+    if (knownIds.has(item.id)) continue;
     const entry = known.get(sourceId);
-    if (entry?.ids.has(item.id)) continue;
 
     // 编号对不上时退化成文本相似度（老条目、手工补录的都有）。
     const normalized = normalizeForMatch(message);

@@ -175,4 +175,15 @@ describe('buildProgress', () => {
     expect(yatzy.inbox!.map((item) => item.message)).toEqual(['想要一键重掷']);
     expect(withInbox.inbox.byGame.reversi).toBeUndefined();
   });
+
+  it('编号已收编进别的来源台账时不再算该游戏的新收到', () => {
+    const data = buildProgress([{ id: 'yatzy', name: '快艇骰子', tagline: '骰子' }]);
+    // 42 在框架台账里（见 FRAMEWORK_MD），yatzy 台账里没有，但 feedback.id 全库唯一。
+    const withInbox = attachInbox(data, [
+      { id: 42, gameId: 'yatzy', time: '2026-12-08T02:00:00.000Z', category: '建议', message: '一条已经记在框架台账的反馈' },
+    ]);
+    expect(withInbox.inbox.total).toBe(0);
+    const yatzy = withInbox.sources.find((source) => source.id === 'yatzy')!;
+    expect(yatzy.inbox).toEqual([]);
+  });
 });
