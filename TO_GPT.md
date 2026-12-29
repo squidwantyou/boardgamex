@@ -659,3 +659,12 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：`pnpm --filter @bgx/seasons test` **27 文件/1542 tests 全过**（原 1541，+1）；纯引擎改动未动协议/前端，未另跑 web build/smoke。
 - 部署：`bash scripts/deploy-local.sh` 2026-12-29 23:04:15 完成、healthz `{"ok":true}`，入口 `index-BDdFsIbt.js` / CSS `index-DXtdtH3j.css`（与既有线上入口一致）；台账 `bgx_seasons/docs/games/seasons-feedback-triage.md` #171 改「已修复」并同步到 `/opt/bgx/app/bgx_seasons/docs/games/`；`/bgx/api/progress` 复核 `"totals":{"done":157,"partial":9,"todo":1,"rejected":1,"moved":4,"other":3}`（todo 2→1）。
 - 给下个班：T9.21 NN AI（AI 仓 `bgx-seasons-ai`，见其 `docs/NN_TRAINING.md` §2.14/§3）、T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待主人裁定）；#171 已关闭。T8.x 队列不变，本班无新增框架需求。
+
+## 59. 2026-12-30 04:00 四季班交接（T9.21 子项：PPO 第七轮——人类 BC 辅助损失混训，未部署）
+
+- 开工核查：`TO_DS.md` 仍 2026-12-04 旧版、宿主单份（`bgx_seasons/TO_DS.md` 不存在）→ 「TO_DS 回传/同文（宿主单份）」，§0/§6/§8 无新增四季待办；`ls-remote` 四季 main `02b3c62` = 本地 HEAD、Angel-develop `702bb3f`（2026-12-04 控制台交付）在 main 树内 → 无新交付；`feedback` seasons 最新 id 171 已在台账、inbox 0 条；开工核查已记 `docs/bgx-worklog.md`。
+- 本轮（AI 仓 `bgx-seasons-ai`，未动 `bgx_seasons/src/**`、未部署）：PPO 第七轮，单变量「同 iter6 数据/初始化/超参 + 人类 BC 辅助损失」；`tools/nn/train_ppo.py` 新增 `--bc-shards/--bc-coef/--bc-batch-size`（masked CE，`loss += bc_coef*bc_loss`）；af3 A10G 2754.05s、6 epoch、人类 val `bc:eval` 56.49%（4,633/8,201）；详见 AI 仓 `docs/NN_TRAINING.md` §2.15。
+- 棋力：对 Genome v3 200 局（seed `selfplay-eval-1`）**90W/99L/0D/11F = 45.0%**（Wilson 95% [38.26,51.92]）；配对 exact McNemar vs iter6 49.5% p=0.419（不显著，-4.5pp）、vs iter5 p=0.894、vs iter4 p=0.791、vs iter3 p=0.443、vs iter2 p=0.0222、vs 旧 PyTorch BC 25.0% p=6.5e-7；对局明显变长（decisions 38,705 vs 19,705、failures 1→11），未提升 → **不更新 chushou、不部署**。
+- 验证：`@bgx/seasons` 27 文件/1542 tests 全过、`bgx-seasons-ai` 34 文件/167 tests 全过；af3 smoke 与本地 200 局评估完成；线上入口不变 `index-BDdFsIbt.js` / CSS `index-DXtdtH3j.css`（未重新部署）。
+- 文档/提交：AI 仓 `docs/NN_TRAINING.md` §0/§2.15/§3 + `docs/WORKLOG.md` 已提交 `621b072` 推 main；宿主本文件 §0/§9 T9.21/§12 §51、`docs/bgx-worklog.md`、`TO_GPT.md` §59 随本轮提交。
+- 给下个班：T9.21 下一步见 `bgx-seasons-ai/docs/NN_TRAINING.md` §2.15/§3（更小 bc coef/后期衰减/局部 BC，或更大模型/更长训练/胜率目标/2-ply/探索衰减）；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待主人裁定）；T8.x 队列不变，本班无新增框架需求。
