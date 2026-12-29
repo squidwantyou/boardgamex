@@ -107,11 +107,29 @@ function seatsFor(matchIds: readonly string[]): Map<string, SeatNameRow[]> {
   return byMatch;
 }
 
+export const PROFILE_HISTORY_DEFAULT_LIMIT = 50;
+export const PROFILE_HISTORY_MAX_LIMIT = 200;
+
+export interface ProfileHistoryPage {
+  limit?: number;
+  offset?: number;
+}
+
+function pageNumber(value: number | undefined, fallback: number): number {
+  if (value === undefined || !Number.isFinite(value)) return fallback;
+  return Math.max(0, Math.floor(value));
+}
+
 /**
  * 玩家主页。私密对局只对参与者本人可见；公开对局任何人都能看。
  * viewerId 为空表示未登录访客。
+ * matches 默认只返回最近 50 局（上限 200），stats 仍按全量统计；用 limit/offset 翻页。
  */
-export function getPlayerProfile(userId: string, viewerId: string | null): PlayerProfile {
+export function getPlayerProfile(
+  userId: string,
+  viewerId: string | null,
+  page: ProfileHistoryPage = {},
+): PlayerProfile {
   const user = db
     .prepare('SELECT id, name, username, bio, created_at FROM users WHERE id = ?')
     .get(userId) as (Record<string, unknown> & UserProfileRow) | undefined;
@@ -209,6 +227,12 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
     else if (match.result === 'playing') stats.active += 1;
   }
 
+  const limit = Math.min(
+    PROFILE_HISTORY_MAX_LIMIT,
+    Math.max(1, pageNumber(page.limit, PROFILE_HISTORY_DEFAULT_LIMIT)),
+  );
+  const offset = pageNumber(page.offset, 0);
+
   const relation = relationOf(viewerId, userId);
   // 在线状态只给本人和好友看；访客/陌生人恒为 false。
   const online = (relation === 'self' || relation === 'friends') && isUserOnline(userId);
@@ -223,7 +247,7 @@ export function getPlayerProfile(userId: string, viewerId: string | null): Playe
     },
     stats,
     ratings: listRatings(userId),
-    matches,
+    matches: matches.slice(offset, offset + limit),
     relation,
     online,
   };

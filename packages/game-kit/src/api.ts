@@ -90,8 +90,15 @@ export const api = {
     }),
   logout: () => request<{ user: Me }>('/auth/logout', { method: 'POST' }),
   games: () => request<{ games: GameMeta[] }>('/games'),
-  profile: (userId: string) =>
-    request<PlayerProfile>(`/users/${encodeURIComponent(userId)}`),
+  profile: (userId: string, page: { limit?: number; offset?: number } = {}) => {
+    const params = new URLSearchParams();
+    if (page.limit !== undefined) params.set('limit', String(page.limit));
+    if (page.offset !== undefined) params.set('offset', String(page.offset));
+    const query = params.toString();
+    return request<PlayerProfile>(
+      `/users/${encodeURIComponent(userId)}${query ? `?${query}` : ''}`,
+    );
+  },
   leaderboards: (limit?: number) =>
     request<{ boards: EloLeaderboard[] }>(
       `/leaderboards${limit === undefined ? '' : `?limit=${encodeURIComponent(String(limit))}`}`,

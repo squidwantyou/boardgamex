@@ -563,3 +563,12 @@
   background: color-mix(in oklab, var(--danger) 16%, transparent);
   color: var(--danger);
 }
+
+/* B48 历史对局分页：页脚「显示更多」 */
+.profile-page .profile-history-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 4px;
+}

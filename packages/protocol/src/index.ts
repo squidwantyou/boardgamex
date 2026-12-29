@@ -394,6 +394,7 @@ export interface PlayerProfile {
   };
   /** 每个玩过的游戏的 Elo；按最近结算时间倒序 */
   ratings: GameRating[];
+  /** 对局历史按最近对局倒序；接口默认分页返回最近 50 局（上限 200），总数见 stats.total */
   matches: ProfileMatch[];
   /** 当前登录者与被查看玩家的好友关系；未登录恒为 none */
   relation: FriendRelation;

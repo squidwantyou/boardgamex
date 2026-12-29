@@ -237,7 +237,13 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
     return { user: startGuestSession(reply) };
   });
 
-  app.get('/api/games', async () => ({ games: listGames() }));
+  function queryNumber(value: string | undefined): number | undefined {
+  if (typeof value !== 'string' || value.trim() === '') return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+app.get('/api/games', async () => ({ games: listGames() }));
 
   // 大厅公开榜单：只返回 Elo 汇总，默认每个游戏前 5 名。
   app.get('/api/leaderboards', async (request) => {
@@ -290,7 +296,11 @@ export async function registerHttp(app: FastifyInstance): Promise<void> {
   app.get('/api/users/:id', async (request) => {
     const { id } = request.params as { id: string };
     const viewer = userFromCookieHeader(request.headers.cookie);
-    return getPlayerProfile(id, viewer?.id ?? null);
+    const { limit, offset } = request.query as { limit?: string; offset?: string };
+    return getPlayerProfile(id, viewer?.id ?? null, {
+      limit: queryNumber(limit),
+      offset: queryNumber(offset),
+    });
   });
 
   /* ------------------------------ 好友 ------------------------------ */

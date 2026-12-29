@@ -171,11 +171,15 @@ export function ProfilePage() {
   const [relation, setRelation] = useState<FriendRelation>('none');
   const [friendBusy, setFriendBusy] = useState(false);
   const [friendError, setFriendError] = useState('');
+  const [moreLoading, setMoreLoading] = useState(false);
+  const [moreError, setMoreError] = useState('');
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setError('');
+    setMoreLoading(false);
+    setMoreError('');
     api
       .profile(userId)
       .then((data) => {
@@ -305,6 +309,28 @@ export function ProfilePage() {
   const isMe = me?.id === profile.user.id;
   const stats = profile.stats;
   const groups = groupHistory(profile.matches);
+  const hasMoreHistory = profile.matches.length < stats.total;
+
+  async function loadMoreHistory() {
+    if (moreLoading || !profile || !hasMoreHistory) return;
+    const profileId = profile.user.id;
+    const before = profile.matches.length;
+    setMoreLoading(true);
+    setMoreError('');
+    try {
+      const next = await api.profile(profileId, { offset: before, limit: 50 });
+      setProfile((prev) => {
+        if (!prev || prev.user.id !== profileId) return prev;
+        const seen = new Set(prev.matches.map((match) => match.matchId));
+        const appended = next.matches.filter((match) => !seen.has(match.matchId));
+        return { ...prev, matches: [...prev.matches, ...appended] };
+      });
+    } catch (err) {
+      setMoreError(errorMessage(err));
+    } finally {
+      setMoreLoading(false);
+    }
+  }
 
   async function actFriend(action: 'request' | 'accept' | 'decline' | 'remove') {
     if (!me || friendBusy) return;
@@ -512,7 +538,8 @@ export function ProfilePage() {
         <div className="panel-head">
           <h2>历史对局</h2>
           <span className="muted small">
-            {profile.matches.length} 局 · {groups.length} 个游戏
+            {stats.total} 局
+            {hasMoreHistory ? `（已显示 ${profile.matches.length}）` : ''} · {groups.length} 个游戏
             {stats.active > 0 ? ` · ${stats.active} 局进行中` : ''}
           </span>
         </div>
@@ -580,9 +607,27 @@ export function ProfilePage() {
         )}
 
         {profile.matches.length > 0 && (
-          <p className="muted small profile-history-foot">
-            只展示公开对局，以及你作为参与者能看到的私密对局。
-          </p>
+          <>
+            {hasMoreHistory && (
+              <div className="profile-history-more">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => void loadMoreHistory()}
+                  disabled={moreLoading}
+                >
+                  {moreLoading
+                    ? '读取中…'
+                    : `显示更多（还有 ${stats.total - profile.matches.length} 局）`}
+                </button>
+                {moreError && <span className="form-error small">{moreError}</span>}
+              </div>
+            )}
+            <p className="muted small profile-history-foot">
+              只展示公开对局，以及你作为参与者能看到的私密对局。已显示 {profile.matches.length} /{' '}
+              {stats.total} 局。
+            </p>
+          </>
         )}
       </section>
 
