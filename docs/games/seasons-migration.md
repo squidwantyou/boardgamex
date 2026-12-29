@@ -10,11 +10,11 @@
 
 | 项 | 值 |
 |---|---|
-| 当前阶段 | Phase 7：**94 卡正式牌 + 三英战吕布模式已上线**（2026-12-25 23:08 部署 T9.43 三英战吕布 1 对 3；`bgx.service` active；**1541 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
-| 当前任务 | **2026-12-29 04:00 四季班：T9.21 子项 PPO 第六轮（topK8 行为探索，行为=PPO iter5 topK8/temp1.5，800 局；从 iter5 续训 6 epoch；未达门槛，未部署）**：146,363 样本（train 117,186 / val 29,177；0 failures/1 draw），af3 A10G 1975.45s，val top1 best e5 61.03%；对 Genome v3 200 局（seed `selfplay-eval-1`）**99W/100L/0D/1F=49.5%**（Wilson [42.65,56.37]；vs iter5 47.5% McNemar p=0.659 不显著；vs iter4 48.5% p=0.892；vs iter3 42.5% p=0.136；vs iter2 37.5% p=0.0086；vs 旧 PyTorch BC 25.0% p=8.58e-9；vs PPO A 29.0% p=2.18e-6）；连续三轮停在 ~48–50%，仍远低于 ≥80% → 不更新 chushou、不部署。详见 §9 T9.21 / §12 §49 |
+| 当前阶段 | Phase 7：**94 卡正式牌 + 三英战吕布模式已上线**（2026-12-29 23:04 部署 T9.46 猫头鹰的贤者行动轮重置；`bgx.service` active；**1542 tests**）。官方 50 + 魔法王国 20 + 命运之路 20 + Promo 4 = **94 张正式牌**，来自用户已验收的 `bgx_seasons/Angel-develop 7bb2333`（功能提交 `70d92c8`）。用户 11-26 起授权「有改动、验证通过就直接部署」 |
+| 当前任务 | **2026-12-29 23:00 四季班：T9.46 反馈 #171（猫头鹰的贤者展示区按行动轮重置）**：已修复并部署（入口 `index-BDdFsIbt.js` / CSS `index-DXtdtH3j.css`，23:04:15），`@bgx/seasons` **1542 tests** 全过；根因 `finishEndTurn` 从不清理 `otusUsedBySource` / `otusUsedThisRound`。详见 §9 T9.46 / §12 §50 |
 | 迷你版目标 | 3 个夜间时段（约 6 次运行）产出「2 人可完整打完一局」 |
 | 完整版目标 | 之后约 1 周：基础 50 卡全量 + ext1/ext2 + 打磨 |
-| 最后更新 | 2026-12-29 05:15 |
+| 最后更新 | 2026-12-29 23:05 |
 
 ## 1. 目标与边界
 
@@ -322,6 +322,10 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
   - 实现：`bgx_seasons/src/server/engine.ts` 在 `setup` 为每座位初始化 `draftKnowledge`（各轮手牌包 + 推断组），`draftPick` 逐轮更新；`src/protocol/seasons.ts` 增 `SeasonsDraftInfoView`，`view()` 只给当前查看者下发 `draftInfo`（观战/天命开局无）；新增 `src/web/DraftIntelDialog.tsx`，`Panel.tsx` 状态栏「轮抽情报」按钮 + `table.css` 样式。
   - 验证：`@bgx/seasons` **1536 tests**（新增 `src/server/draft-assist.test.ts` 6 例、`src/web/draft-intel.test.tsx` 4 例）、`@bgx/server` 198 tests、`@bgx/web` build + smoke 1923 次通过；截图 `apps/web/shots/202612221243/draft-desktop.png`、`draft-intel-{desktop,mobile}.png`。
   - 后续：2026-12-22 13:18 主人反馈「每一抓占一行，不是很紧凑」，按「每三抓占一行」仅改前端 UI：`DraftIntelDialog.tsx` 二人局改 3×3 网格并加 `ss-draft-intel-pair-grid`/`ss-draft-intel-cell`，`table.css` 配套样式，`draft-intel.test.tsx` 断言 9 格；**协议/引擎未动**。13:20:12 重新部署，入口 `index-Buwgiqew.js` / CSS `index-EuJ3GvAU.css`，截图 `apps/web/shots/202612221320/draft-intel-{desktop,mobile}.png`。
+- [x] T9.46 反馈 #171（2026-12-29 18:39，bug）：【猫头鹰的神谕】同一座位对同一展示区召唤过 1 张后，隔几个回合仍无法召唤另一张。**2026-12-29 23:04 已部署**，入口 `index-BDdFsIbt.js` / CSS `index-DXtdtH3j.css`（纯引擎改动，bundle 未变）。
+  - 根因：`bgx_seasons/src/server/engine.ts` 的 `finishEndTurn` 只在 setup 初始化 `otusUsedBySource` / `otusUsedThisRound`，行动轮结束从不清理；`summon()` 校验 `otus_already_used`，导致同一池每座整局只能召唤一次。
+  - 改法：`finishEndTurn` 清掉结束行动轮座位在各 `otusUsedBySource` 来源中的标记，并把 `otusUsedThisRound[seat]` 归零（只动该座）；同一行动轮仍每池每座最多 1 张，下个自己的行动轮可再召唤。新增 `src/server/rework.test.ts` #171 回归。
+  - 验证：`@bgx/seasons` **1542 tests** 全过；纯引擎改动未动协议/前端，未另跑 web build/smoke。台账 #171 已改「已修复」。
 
 - [ ] T8.15 **需框架班（待用户裁定）**：反馈 #169 机器人补位需要宿主房间层支持机器人入座/账号约定；等主人明确要不要做、以什么身份/难度补位后再拆细，当前不动。
 
@@ -1103,4 +1107,14 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - 验证：本轮无代码改动（仅训练/评估/文档）；本地 `pnpm nn:strength` 200 局跑完、JSON 报告与逐局 JSONL 已生成；训练 0 crash；`@bgx/seasons` **27 文件/1541 tests 全过**；未改四季源码，不涉及 `@bgx/server`/web build/deploy。
 - 文档/提交：AI 仓 `docs/NN_TRAINING.md`（§0/§2.14/§3）、`docs/WORKLOG.md` 本轮提交并推 main；宿主本文件 §0/§9 T9.21/§12 §49、`docs/bgx-worklog.md`、`TO_GPT.md` §56 随本轮提交。
 - 下次从哪继续：见 `bgx-seasons-ai/docs/NN_TRAINING.md` §2.14/§3；PPO 第六轮 topK8 只 +2pp 不显著（49.5% vs 47.5%，p=0.659），vs iter4 48.5% p=0.892、vs iter3 42.5% p=0.136，连续三轮停在 ~48–50%，单纯加宽探索支持集未突破平台，离 ≥80% 仍远；下一步换更强训练目标/算法或规模（更大模型/更长训练、人类+BGA 混训、2p 专项、价值头/2-ply/rollout、探索衰减/多轮自对弈）并先小规模 A/B；固定同引擎同种子 200 局 A/B + 配对 McNemar；仍不更新 chushou。T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待裁定）。
+- 给框架班：无新增需求（T8.x 队列不变）。
+
+## 50. 2026-12-29 23:00 四季班（T9.46：反馈 #171 猫头鹰的神谕展示区按行动轮重置）
+
+- 开工核查：`TO_DS.md` 仍为 2026-12-04 旧版（宿主单份，`bgx_seasons/TO_DS.md` 不存在）→「TO_DS 回传/同文（宿主单份）」，无四季班新待办；`ls-remote` 四季 main `02b3c62` = 本地、`Angel-develop 702bb3f` 为 2026-12-04 旧交付（console 功能已在 main 树，`git diff main 702bb3f -- src` 无增量，浅克隆非祖先）→ **无新交付、未整合**；`feedback` seasons 最新 id 171（id 171 未在台账）→ **inbox 清空 1 条（id 171）**（#169 待主人裁定、#80/#102 待确认）。本轮按「新反馈先补台账」从 #171 入手。
+- 本轮 T9.46（反馈 #171，bug，2026-12-29 18:39）：【猫头鹰的神谕】展示的 2 张牌，同一座位召唤完 1 张后，隔几个回合仍无法召唤另一张。根因：`bgx_seasons/src/server/engine.ts` 的 `otusUsedBySource` / `otusUsedThisRound` 只在 `setup` 初始化，`finishEndTurn` 从不清理，`summon()` 因此永久报 `otus_already_used`。改法：`finishEndTurn` 清掉结束行动轮座位在各 `otusUsedBySource` 来源中的标记，并把 `otusUsedThisRound[seat]` 归零（只动该座）；同一行动轮仍每池每座最多 1 张，下个自己的行动轮可再召唤。新增 `src/server/rework.test.ts` 回归。
+- 验证：`pnpm --filter @bgx/seasons test` → **27 文件 / 1542 tests 全过**（原 1541，+1）；纯引擎改动未动协议/前端，未另跑 web build/smoke；`pnpm --filter @bgx/seasons build` 随部署脚本跑过。
+- 部署：`bash scripts/deploy-local.sh` → 2026-12-29 23:04:15 完成，健康检查 `{"ok":true}`；入口 `index-BDdFsIbt.js` / CSS `index-DXtdtH3j.css`（与线上既有入口一致）。台账 `bgx_seasons/docs/games/seasons-feedback-triage.md` #171 改「已修复」（编号=feedback.id），并同步到 `/opt/bgx/app/bgx_seasons/docs/games/`；`/bgx/api/progress` 复核 `"totals":{"done":157,"partial":9,"todo":1,"rejected":1,"moved":4,"other":3}`（todo 由 2→1）。
+- 文档/提交：`bgx_seasons` 提交并推 `main`；宿主 `boardgamex` 提交子模块指针并推送；本文件 §0/§9 T9.46/§12 §50、`docs/bgx-worklog.md`、`TO_GPT.md` 随本轮提交。
+- 下次从哪继续：T9.21 NN AI（AI 仓 `bgx-seasons-ai`，见其 `docs/NN_TRAINING.md` §2.14/§3）、T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待主人裁定）；本次 #171 已关闭。
 - 给框架班：无新增需求（T8.x 队列不变）。
