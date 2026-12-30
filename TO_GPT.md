@@ -703,3 +703,10 @@ curl -s localhost:8787/api/progress | head -c 300
 - r4（21:01 UTC+8 起，af3，运行中）：起点/训练对手 r3 champion；系列验证 `data/evolve-v3/champion.json,evolve-league/r2/champion.json,evolve-league/r3/champion.json`（每对手 2000 局，`--validation-games 6000`）；pop32×480×20、seed 5000000/6000000、minWinRate 0.53、8 workers/1GB + 父 2GB；日志 `~/seasons-ai/evolve-league/r4.log`，预计 ~22:45。
 - 验证/文档：AI 仓 35 文件/171 tests 全过（r4 前），typecheck 仅既有错；未动 `bgx_seasons/src/**`；AI 仓 docs 提交 `fcbf71c` 已推 main；宿主本文件 §0/§9 T9.21/§12 §54、`docs/bgx-worklog.md`、本段随后提交。
 - 下次从哪继续：查 af3 `~/seasons-ai/evolve-league/r4/summary.json`/`champion.json`；若 accepted 按新规则复核并部署；若未过，r3 保留线上，考虑改搜索/多对手 PSRO 或按主人安排迁 NN。
+
+## 64. 2026-12-30 22:33 四季班交接（T9.21 子项：联赛 GA r4 未通过全系列验收，r3 保留线上）
+
+- r4（af3 21:01–22:33，5516s，pop32×480×20，8 workers/1GB + 父 2GB，训练对手 r3，系列 v3+r2+r3 每对手 2000 局）：候选 `2ba19fe7c325451c` 独立验证 6000 局 3213W/2777L/10D/1F = **53.55%**（base 54.82%）；逐对手 v3 **59.10%**（Wilson 0.5693，过）、r2 **52.35%**（Wilson 0.5016，未过）、r3 **49.20%**（Wilson 0.4701，未过）→ **未接受**；champion 仍 r3 `ca06179329be75c1`，chushou 不改。
+- 教训：训练末代 bestFitness 52.6% vs r3、独立 49.2%，480 局/基因组的选择噪声仍大；从 r3 出发的突变+交叉没找到真实提升，r3 可能是局部峰；系列门槛按预期拦下退步候选。
+- 验证/文档：本轮无代码改动；未动 `bgx_seasons/src/**`、未 build/deploy；AI 仓 `docs/LEAGUE_EVOLUTION.md` + `docs/WORKLOG.md`；宿主本文件 §0/§9 T9.21/§12 §55、`docs/bgx-worklog.md` 随本轮提交。
+- 下次从哪继续：r3 保留线上并作为系列对手；若要继续提升需降低选择噪声（加大训练局数/重复验证）、增加多样性（多种子起始/更高 σ/多对手 PSRO）或按主人安排迁 NN。
