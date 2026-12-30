@@ -686,3 +686,11 @@ curl -s localhost:8787/api/progress | head -c 300
 - r2（2026-12-30 17:54 UTC+8 起，af3，运行中）：起点/对手 `5bf8030e11bfb055`（`data/bga/genome-outcome-2.json`，旧文档对 v3 2000 局 55.47%），pop32×480×20、训练 seed 步长 240、2000 局独立验证、`minWinRate 0.53`、8 workers；日志/产物 af3 `~/seasons-ai/evolve-league/r2*`。目标相对 5bf8 仍显著更强；跑完再决定验收、对 v3 独立复核与上线。
 - 验证：`bgx-seasons-ai` 目标 2/2 + 既有 26 例通过；`tsc` 仅剩既有 scripts 报错；未动 `bgx_seasons/src/**`、未构建/部署，线上入口保持 `index-BDdFsIbt.js` / CSS `index-DXtdtH3j.css`。
 - 给下个班：看 af3 `evolve-league/r2/` 结果；若验收通过，用 `evaluate-v3.ts` 对 5bf8 独立 1000+ 局复核（更强才按 2026-12-19 授权更新 chushou，genome.json 热加载）；若仍未提升，停止在 v3 基因空间砸局数，改搜索策略或按主人后续安排迁 NN。T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待主人裁定）；T8.x 队列不变，本班无新增框架需求。
+
+## 62. 2026-12-30 19:35 四季班交接（T9.21 子项：联赛式 Genome v3 GA r2 成功并上线 chushou / r3 启动）
+
+- 背景：沿用主人 m00408/m00488 指示（先在 af3 用一半 CPU/内存跑大量 GA，拿到强 genome 再迁 NN）；本轮未新读 TO_DS（仍 2026-12-04 旧版、宿主单份，无新增四季待办）；`bgx_seasons` main `ad9d939` = 本地、Angel-develop 无新交付、未整合；inbox 无新 feedback。
+- r2 完成（af3）：champion **`1eef8bd6801b25fa`**，对 5bf8 独立 2000 局 **1128W/869L/3D=56.4%**（base 49.9%，`minWinRate 0.53` accepted），对 v3 champion 2000 局 **55.6%**（1112W/888L，seed `r2-champ-vs-v3`）；random 500 局 98.8%、greedy 500 局 94.8%。当前引擎重测旧 5bf8 对 v3：49.9%/49.65% → 12-06 的 55.47% 过期；r2 是当前引擎下真实新最佳。
+- 上线：按 12-19 授权重打包 chushou engine（旧为 12-07 版）+ r2 genome，备份 `~/.archive/chushou-seasons-20261230-r2/`，`npm test` **53/53**，`sudo systemctl restart bgx-chushou` 后日志确认 `四季 genome 已加载：1eef8bd6801b25fa`；chushou 提交 `338cd39`（无远端）。
+- r3 已启动（19:36 UTC+8，af3）：起点/对手 r2 champion，pop32×480×20、8 workers/1GB+父 2GB、`--seed-base 3000000 --validation-seed-base 4000000 --validation-games 2000 --min-win-rate 0.53`；日志 `~/seasons-ai/evolve-league/r3.log`，预计 ~21:00。给下个班：先查 r3；通过验收则独立 2000 局复核后再按规则评估/上线，否则考虑改搜索策略或迁 NN。r2 对 v3 仅 +5.6pp，是否「远胜 v3」仍需判断。
+- 验证/文档：未动 `bgx_seasons/src/**`；AI 仓目标 2/2 + 既有 26 例此前通过，AI 仓 docs 提交 `02f9beb`+`e0fe2d6` 已推 main；`@bgx/seasons` 未重跑（上轮 1542 tests）；未 build/deploy web；宿主本文件 §0/§9 T9.21/§12 §53、`docs/bgx-worklog.md` 随本轮提交。T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待主人裁定）；T8.x 不变，无新增框架需求。
