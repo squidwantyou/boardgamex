@@ -694,3 +694,12 @@ curl -s localhost:8787/api/progress | head -c 300
 - 上线：按 12-19 授权重打包 chushou engine（旧为 12-07 版）+ r2 genome，备份 `~/.archive/chushou-seasons-20261230-r2/`，`npm test` **53/53**，`sudo systemctl restart bgx-chushou` 后日志确认 `四季 genome 已加载：1eef8bd6801b25fa`；chushou 提交 `338cd39`（无远端）。
 - r3 已启动（19:36 UTC+8，af3）：起点/对手 r2 champion，pop32×480×20、8 workers/1GB+父 2GB、`--seed-base 3000000 --validation-seed-base 4000000 --validation-games 2000 --min-win-rate 0.53`；日志 `~/seasons-ai/evolve-league/r3.log`，预计 ~21:00。给下个班：先查 r3；通过验收则独立 2000 局复核后再按规则评估/上线，否则考虑改搜索策略或迁 NN。r2 对 v3 仅 +5.6pp，是否「远胜 v3」仍需判断。
 - 验证/文档：未动 `bgx_seasons/src/**`；AI 仓目标 2/2 + 既有 26 例此前通过，AI 仓 docs 提交 `02f9beb`+`e0fe2d6` 已推 main；`@bgx/seasons` 未重跑（上轮 1542 tests）；未 build/deploy web；宿主本文件 §0/§9 T9.21/§12 §53、`docs/bgx-worklog.md` 随本轮提交。T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待主人裁定）；T8.x 不变，无新增框架需求。
+
+## 63. 2026-12-30 21:03 四季班交接（T9.21 子项：r3 通过全系列验收并上线 chushou / r4 启动）
+
+- 背景：主人 m01357 新规则——以后新 genome 的验证必须稳定赢过全部之前的系列版本，当时系列为 v3 `e816f55f0506f071` + r2 `1eef8bd6801b25fa`，并要求再迭代一轮、遗传算法包含突变和杂交。GA 现有代码本就用精英保留 + 三体锦标赛 + 交叉+变异；新增逐对手系列验收（`src/evo/series.ts`：每对手 `winRate ≥ minWinRate` 且 95% Wilson 下界 >0.5）、`--series-opponents`、`record.seriesChecks` 和 `scripts/evaluate-series.ts`（`pnpm eval:series`）。AI 仓 `420b8ea` 已推 main。
+- r3（af3 19:36–20:56，pop32×480×20，8 workers/1GB + 父 2GB）：champion **`ca06179329be75c1`**；对 r2 2000 局 1070W/929L/1D = **53.5%**（base 49.85%，minWinRate 0.53 accepted，Wilson 0.5131）；对 v3 2000 局（seed 7000000）1177W/821L/2D/1F = **58.85%**（Wilson 0.5668，avgMargin 10.6355）。两腿均通过 → 合规新系列（v3/r2/r3）。
+- 上线：按 2026-12-19 授权重打包 chushou engine + r3 genome，备份 `.archive/chushou-seasons-20261230-r3/`，`npm test` 53/53，`sudo systemctl restart bgx-chushou` 后日志确认 `四季 genome 已加载：ca06179329be75c1`，四桌 waiting 恢复；chushou 提交 `276d475`（无远端）。
+- r4（21:01 UTC+8 起，af3，运行中）：起点/训练对手 r3 champion；系列验证 `data/evolve-v3/champion.json,evolve-league/r2/champion.json,evolve-league/r3/champion.json`（每对手 2000 局，`--validation-games 6000`）；pop32×480×20、seed 5000000/6000000、minWinRate 0.53、8 workers/1GB + 父 2GB；日志 `~/seasons-ai/evolve-league/r4.log`，预计 ~22:45。
+- 验证/文档：AI 仓 35 文件/171 tests 全过（r4 前），typecheck 仅既有错；未动 `bgx_seasons/src/**`；AI 仓 docs 提交 `fcbf71c` 已推 main；宿主本文件 §0/§9 T9.21/§12 §54、`docs/bgx-worklog.md`、本段随后提交。
+- 下次从哪继续：查 af3 `~/seasons-ai/evolve-league/r4/summary.json`/`champion.json`；若 accepted 按新规则复核并部署；若未过，r3 保留线上，考虑改搜索/多对手 PSRO 或按主人安排迁 NN。
