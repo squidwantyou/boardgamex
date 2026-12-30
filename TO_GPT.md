@@ -738,3 +738,10 @@ curl -s localhost:8787/api/progress | head -c 300
 - 验证：`@bgx/protocol` / `@bgx/game-kit` / `@bgx/seasons` build 通过；`@bgx/server` **34 文件 229 tests** 全过（B49 新增 1 例：35 条 reversi 只留最近 30 点、首点 `{at: base+5000, rating: 1560, delta: 10}`、无 matchId 字段；yatzy 1 点单独成组）；`NODE_OPTIONS=--max-old-space-size=512 pnpm --filter @bgx/web build`、SSR smoke **1923 次 6.125ms / p95 17.845ms**；`systemd-run --user --scope -p MemoryMax=1G` 本机失败（Failed to connect to bus: No medium found），改直接跑 `pnpm --filter @bgx/web shots --only profile-elo --profile-id ugtbkV8Ab3IS`，peak 537MB、无 pageerror；线上截图 `apps/web/shots/202612310603/profile-elo-{desktop,mobile}.png`（四季/骰戏/步步为营三组真实走势）。
 - 部署与文档：`bash scripts/deploy-local.sh` **2026-12-31 06:03:43** 完成、healthz `{"ok":true}`，入口 **`index-DVvLeO10.js`** / CSS **`index-DYTlYTwR.css`**；`docs/bgx-framework-plan.md` §0/§1 已更新并勾选 B49；`docs/bgx-worklog.md` 已追加；`docs/bgx-feedback-triage.md` 无新条目、状态不变。未改 `bgx_seasons/**`，未整合 Angel-develop。
 - 下次从哪继续：B1–B49 全 `[x]`、§1 无未完成项；走查 `TO_DS.md` 与 `TO_GPT.md` §5 的 T9.2/#80、T9.13/#102、T9.12/#100 仍待四季班/裁定；AUDIT §5 框架项已结案。
+
+## 67. 2026-12-31 07:20 四季班交接（T9.21 子项：联赛 GA r6 未通过全系列验收，r5 保留线上）
+
+- **r6 结果（af3 2026-12-31 04:05–07:19 CST，11857s）**：候选 **`3db0625578f0c65f`**，独立验证 8000 局 **4300W/3686L/14D/1F = 53.75%**（avgMargin 4.0985，fitness 0.55799；base r5 8000 局 4251W/3739L/10D/4F = 53.14%、fitness 0.55152）；逐对手 v3 **59.3%**（Wilson 0.5713，过）、r2 **53.3%**（Wilson 0.5111，过）、r3 **51.6%**（Wilson 0.4941，未过）、r5 **50.8%**（Wilson 0.4861，未过）→ **accepted=false**，champion 仍 r5 `35b0508a95ab3909`，chushou 不改（仍 r5 35b0508a，入口 `index-CN29D_Ig.js` / CSS `index-Co2KI2zK.css` 不变）。
+- 逐代 bestFitness：gen1 0.5218 → gen3 0.5339 → gen6 0.5373（峰值）→ gen12 0.5235；mean 0.4606 → 0.4837(gen3) → 0.4599(gen12)；末代 championWinRate 0.5436。
+- AI 仓 `790825e` 已推 main；宿主本文件 §0/§9 T9.21/§12 §58、`docs/bgx-worklog.md` 随本轮提交；未动 `bgx_seasons/src/**`、未部署。r6 无需回滚（r5 自 04:01 一直在线）。
+- 遗留：若要继续提升可加大每对手局数/降噪、更大 population/多起点、调整 fitness 口径；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待主人裁定）、T9.45（待主人裁定）；T8.x 不变，无新增框架需求。
