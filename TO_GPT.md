@@ -719,3 +719,13 @@ curl -s localhost:8787/api/progress | head -c 300
 - r5（af3 2026-12-30 23:04 CST 启动，PID 3473160，运行中）：起点 r3 `ca06179329be75c1`；训练/系列对手均 v3 `e816f55f0506f071` + r2 `1eef8bd6801b25fa` + r3 `ca06179329be75c1`（每对手 640 局）；pop24×1920 局×12 代、8 workers/1GB + 父 2GB、seed 7000000/8000000（stride 960 不重叠）、`--validation-games 6000 --min-win-rate 0.53 --elite 4 --tournament 3 --sigma 1 --fitness-mode series-min`；日志 `~/seasons-ai/evolve-league/r5.log`，预计约 2.1h。af3 node 不在 PATH，用 `~/node-v22.23.5-linux-x64/bin/node` 全路径。
 - 未部署（r3 仍线上，入口 `index-CN29D_Ig.js` / `index-Co2KI2zK.css` 不变）；宿主本文件 §0/§9 T9.21/§12 §56、`docs/bgx-worklog.md` 随本轮提交。
 - 下次从哪继续：查 af3 `~/seasons-ai/evolve-league/r5/summary.json`；accepted 则按 12-19 授权评估更新 chushou（先 `~/.archive` 备份），否则 r3 保留线上。T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待主人裁定）、T9.45（待主人裁定）；T8.x 不变，无新增框架需求。
+
+
+## 66. 2026-12-31 04:05 四季班交接（T9.21 子项：联赛 GA r5 通过全系列验收并上线 chushou / r6 启动）
+
+- 开工核查：`TO_DS.md` 仍 2026-12-04 旧版、宿主单份 →「TO_DS 回传/同文」，§3/§6/§8 无新增四季待办；`git -C bgx_seasons ls-remote` main `ad9d939`=本地 HEAD、Angel-develop `702bb3f` 无新交付、未整合；`feedback` seasons 最新 id 171 已在台账，inbox 清空 0 条。
+- **r5 结果（af3 2026-12-30 23:04–2026-12-31 01:31 CST，8875s；pop24×1920×12，8 workers/1GB+父 2GB，series-min）**：champion **`35b0508a95ab3909`**；独立验证 6000 局 **3353W/2637L/10D/1F = 55.88%**（avgMargin 6.3717，fitness 0.59069；base r3 6000 局 52.80%）；逐对手 v3 `e816f55f0506f071` **58.7%**（Wilson 0.5653）、r2 `1eef8bd6801b25fa` **55.95%**（Wilson 0.5376）、r3 `ca06179329be75c1` **53.0%**（Wilson 0.5081）→ 全部 ≥53% 且 Wilson 下界 >0.5，**accepted**。训练末代 bestFitness 0.56842 / mean 0.49502（选择噪声较 r4 收敛）。
+- **上线 chushou**：按 12-19 授权自动更新——重打包 engine（当前源码，448.1kb）+ r5 genome，备份旧 `engine.mjs`+`genome.json` 到 `/home/squid/DSH_workspace/.archive/chushou-seasons-20261231-r5/`；`npm test` 53/53；`sudo systemctl restart bgx-chushou` 后日志 `四季 genome 已加载：35b0508a95ab3909`，四桌 waiting 恢复（UHACNXQh/FAa1s7B0/3rYGyTOG/zegopei7）；chushou 提交 `4edc59a`（无远端）。新系列 = v3 + r2 + r3 + r5；回滚=拷回备份两文件并重启。
+- **r6（af3 2026-12-31 04:05 CST 启动，PID 3509570）**：起点 r5，训练/系列对手 v3+r2+r3+r5（每对手 640 局），pop24×2560×12、8 workers/1GB+父 2GB、seed 9000000/10000000、`--validation-games 8000 --min-win-rate 0.53 --fitness-mode series-min`；日志 `~/seasons-ai/evolve-league/r6.log`，预计约 3h（~07:00 CST）。**下一班先查 `~/seasons-ai/evolve-league/r6/summary.json`**，通过则按 12-19 授权评估更新 chushou，否则 r5 保留线上。
+- 验证：`pnpm --filter @bgx/seasons test` **27 文件 / 1542 tests 全过**；chushou `npm test` 53/53。AI 仓 `bd4fd6f` 已推 main（`docs/LEAGUE_EVOLUTION.md` + `docs/WORKLOG.md` + `docs/NN_TRAINING.md`）；宿主本文件 §0/§9 T9.21/§12 §57、`docs/bgx-worklog.md` 随本轮提交；未动 `bgx_seasons/src/**`、未部署宿主（入口 `index-CN29D_Ig.js` / `index-Co2KI2zK.css` 不变）。
+- 遗留：T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待主人裁定）、T9.45（待主人裁定）；T8.x 不变，无新增框架需求。
