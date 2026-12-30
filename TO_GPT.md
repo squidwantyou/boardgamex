@@ -710,3 +710,12 @@ curl -s localhost:8787/api/progress | head -c 300
 - 教训：训练末代 bestFitness 52.6% vs r3、独立 49.2%，480 局/基因组的选择噪声仍大；从 r3 出发的突变+交叉没找到真实提升，r3 可能是局部峰；系列门槛按预期拦下退步候选。
 - 验证/文档：本轮无代码改动；未动 `bgx_seasons/src/**`、未 build/deploy；AI 仓 `docs/LEAGUE_EVOLUTION.md` + `docs/WORKLOG.md`；宿主本文件 §0/§9 T9.21/§12 §55、`docs/bgx-worklog.md` 随本轮提交。
 - 下次从哪继续：r3 保留线上并作为系列对手；若要继续提升需降低选择噪声（加大训练局数/重复验证）、增加多样性（多种子起始/更高 σ/多对手 PSRO）或按主人安排迁 NN。
+
+## 65. 2026-12-30 23:05 四季班交接（T9.21 子项：联赛 GA 降噪 series-min + 跨代累计，r5 运行中）
+
+- 开工核查：`TO_DS.md` 仍 2026-12-04 旧版、宿主单份（`bgx_seasons/TO_DS.md` 不存在）→「TO_DS 回传/同文」，§3/§6/§8 无新增四季待办；`git -C bgx_seasons ls-remote` main `ad9d939`=本地 HEAD、Angel-develop `702bb3f` 无新交付、未整合；`feedback` seasons 最新 id 171 已在台账，inbox 清空 0 条。
+- 动机：r4 暴露两个问题——选择只看整体 vs r3、与系列验收逐对手门槛不对齐；480 局/基因组单代选择噪声大（训练 52.6% → 独立 49.2%）。
+- 实现（`bgx-seasons-ai` `f8c997f` 已推 main，未动 `bgx_seasons/src/**`）：`evolve-v3.ts` 导出 `regularizationPenalty`；`evolve-league.ts` 新增 `LeagueFitnessMode='average'|'series-min'`、`leagueFitnessOf`（series-min = 各对手 winRate 最小值 + 0.005×avgMargin − 正则）、`EvalTotals`/`evalTotalsOf`/`mergeEvalTotals`/`scoreOfEvalTotals`，checkpoint 加 `evalHistory` 跨代累计评估（精英重评累计，排名用累计有效分）；`LeagueConfig` 记 `fitnessMode`；CLI 新增 `--fitness-mode`；`test/league.test.ts` +2 例。验证：AI 全仓 **35 文件 / 173 tests 全过**，tsc 新改动 0 错；bundle 重建并 rsync af3。
+- r5（af3 2026-12-30 23:04 CST 启动，PID 3473160，运行中）：起点 r3 `ca06179329be75c1`；训练/系列对手均 v3 `e816f55f0506f071` + r2 `1eef8bd6801b25fa` + r3 `ca06179329be75c1`（每对手 640 局）；pop24×1920 局×12 代、8 workers/1GB + 父 2GB、seed 7000000/8000000（stride 960 不重叠）、`--validation-games 6000 --min-win-rate 0.53 --elite 4 --tournament 3 --sigma 1 --fitness-mode series-min`；日志 `~/seasons-ai/evolve-league/r5.log`，预计约 2.1h。af3 node 不在 PATH，用 `~/node-v22.23.5-linux-x64/bin/node` 全路径。
+- 未部署（r3 仍线上，入口 `index-CN29D_Ig.js` / `index-Co2KI2zK.css` 不变）；宿主本文件 §0/§9 T9.21/§12 §56、`docs/bgx-worklog.md` 随本轮提交。
+- 下次从哪继续：查 af3 `~/seasons-ai/evolve-league/r5/summary.json`；accepted 则按 12-19 授权评估更新 chushou（先 `~/.archive` 备份），否则 r3 保留线上。T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待主人裁定）、T9.45（待主人裁定）；T8.x 不变，无新增框架需求。
