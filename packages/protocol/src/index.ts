@@ -356,6 +356,23 @@ export interface GameRating {
   updatedAt: number;
 }
 
+/** Elo 走势上的一个点：某局结算后的分数（不暴露对局 id，避免泄露私密房信息）。 */
+export interface RatingHistoryPoint {
+  /** 结算时间（毫秒时间戳） */
+  at: number;
+  /** 结算后的 Elo */
+  rating: number;
+  /** 本局变化量 */
+  delta: number;
+}
+
+/** 玩家在某个游戏的近期 Elo 走势；points 按结算时间升序，服务端只保留最近 N 个点。 */
+export interface GameRatingHistory {
+  gameId: GameId;
+  gameName: string;
+  points: RatingHistoryPoint[];
+}
+
 /** 排行榜上的玩家条目：只有公开昵称与 Elo 汇总，不含账号或对局明细。 */
 export interface EloLeaderboardEntry {
   userId: string;
@@ -394,6 +411,8 @@ export interface PlayerProfile {
   };
   /** 每个玩过的游戏的 Elo；按最近结算时间倒序 */
   ratings: GameRating[];
+  /** 每个游戏最近的 Elo 走势（按结算时间升序）；没有结算记录的玩家为空数组 */
+  ratingHistory: GameRatingHistory[];
   /** 对局历史按最近对局倒序；接口默认分页返回最近 50 局（上限 200），总数见 stats.total */
   matches: ProfileMatch[];
   /** 当前登录者与被查看玩家的好友关系；未登录恒为 none */

@@ -83,6 +83,43 @@ describe('个人主页历史对局分页（B48）', () => {
   });
 });
 
+describe('个人主页 Elo 走势（B49）', () => {
+  it('按游戏分组、按结算时间升序、每游戏只留最近 30 个点，且不暴露 matchId', () => {
+    const host = createUser('走势房主');
+    const guest = createUser('走势客人');
+    const base = 1_700_300_000_000;
+    for (let i = 0; i < 35; i += 1) {
+      insertFinished(`e-${i}`, host.id, guest.id, { at: base + i * 1000 });
+      db.prepare(
+        `INSERT INTO match_rating_changes (match_id, user_id, game_id, before, after, delta, created_at)
+         VALUES (?, ?, 'reversi', ?, ?, ?, ?)`,
+      ).run(`e-${i}`, host.id, 1500 + i * 10, 1510 + i * 10, 10, base + i * 1000);
+    }
+    // 另一个游戏只有一个点：应单独成组
+    db.prepare(
+      `INSERT INTO match_rating_changes (match_id, user_id, game_id, before, after, delta, created_at)
+       VALUES (?, ?, 'yatzy', ?, ?, ?, ?)`,
+    ).run('e-0', guest.id, 1500, 1490, -10, base + 999_000);
+
+    const profile = getPlayerProfile(host.id, host.id);
+    expect(profile.ratingHistory).toHaveLength(1);
+    const reversi = profile.ratingHistory[0]!;
+    expect(reversi.gameId).toBe('reversi');
+    expect(reversi.gameName).toBe('reversi');
+    expect(reversi.points).toHaveLength(30);
+    expect(reversi.points[0]).toEqual({ at: base + 5000, rating: 1560, delta: 10 });
+    expect(reversi.points[29]).toEqual({ at: base + 34_000, rating: 1850, delta: 10 });
+    expect(Object.keys(reversi.points[0]!).sort()).toEqual(['at', 'delta', 'rating']);
+
+    // 客人只在另一游戏有 1 个点：应单独成组
+    const guestProfile = getPlayerProfile(guest.id, guest.id);
+    expect(guestProfile.ratingHistory.map((entry) => entry.gameId)).toEqual(['yatzy']);
+    expect(guestProfile.ratingHistory[0]!.points).toEqual([
+      { at: base + 999_000, rating: 1490, delta: -10 },
+    ]);
+  });
+});
+
 describe('GET /api/users/:id 分页参数', () => {
   let app: FastifyInstance;
 

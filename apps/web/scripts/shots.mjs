@@ -45,6 +45,7 @@ const VIEWPORTS = {
   },
 };
 const ONLY = String(arg('only', 'lobby,draft,organize,play')).split(',').map((s) => s.trim());
+const PROFILE_ID = String(arg('profile-id', ''));
 const KEEP_MATCH = Boolean(arg('keep-match', false));
 const WAIT_MS = Number(arg('wait', 900));
 const d = new Date();
@@ -179,6 +180,13 @@ try {
     await shot('friends', BASE + '/friends', A.cookie, 'desktop');
     await shot('friends', BASE + '/friends', A.cookie, 'mobile');
     await shot('profile-friend', BASE + '/p/' + B.userId, A.cookie, 'desktop');
+  }
+
+  // 指定玩家的公开主页（B49 Elo 走势用；用 --profile-id 传入真实玩家 id）
+  if (ONLY.includes('profile-elo')) {
+    if (!PROFILE_ID) throw new Error('profile-elo 需要 --profile-id <userId>');
+    await shot('profile-elo', BASE + '/p/' + encodeURIComponent(PROFILE_ID), '', 'desktop');
+    await shot('profile-elo', BASE + '/p/' + encodeURIComponent(PROFILE_ID), '', 'mobile');
   }
 
   // 大厅（未登录态）

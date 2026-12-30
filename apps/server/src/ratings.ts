@@ -14,7 +14,7 @@
  *   再回落到 `winner_seat`（赢家第 1，其余并列第 2；平局全员并列第 1）。
  * - 结算写入 `match_rating_changes`，它同时是幂等标记：同一局只结算一次。
  */
-import type { GameRating } from '@bgx/protocol';
+import type { GameRating, GameRatingHistory, RatingHistoryPoint } from '@bgx/protocol';
 import { db, tx } from './db.js';
 import { getGame, listGames } from './games/registry.js';
 
@@ -132,6 +132,56 @@ export function ratingChangesForUser(
     });
   }
   return map;
+}
+
+/** 个人主页 Elo 走势：每游戏只保留最近这么多个结算点，避免主页数据随对局无限增长。 */
+export const RATING_HISTORY_PER_GAME = 30;
+
+/**
+ * 玩家在各游戏的近期 Elo 走势（按结算时间升序）。没有结算记录的游戏不出现；
+ * 只取 match_rating_changes，不暴露对局 id/对手等私密房信息。
+ */
+export function ratingHistoryForUser(
+  userId: string,
+  perGame: number = RATING_HISTORY_PER_GAME,
+): GameRatingHistory[] {
+  const rows = db
+    .prepare(
+      `SELECT game_id, before, after, delta, created_at
+         FROM match_rating_changes
+        WHERE user_id = ?
+        ORDER BY created_at ASC, match_id ASC`,
+    )
+    .all(userId) as Array<Record<string, unknown>>;
+
+  const byGame = new Map<string, RatingHistoryPoint[]>();
+  for (const row of rows) {
+    const gameId = String(row.game_id);
+    const point: RatingHistoryPoint = {
+      at: Number(row.created_at),
+      rating: Number(row.after),
+      delta: Number(row.delta),
+    };
+    const list = byGame.get(gameId);
+    if (list) list.push(point);
+    else byGame.set(gameId, [point]);
+  }
+
+  const nameOf = (gameId: string): string => {
+    try {
+      return getGame(gameId).meta.name;
+    } catch {
+      return gameId;
+    }
+  };
+
+  return [...byGame.entries()]
+    .map(([gameId, points]) => ({
+      gameId,
+      gameName: nameOf(gameId),
+      points: points.slice(-Math.max(1, perGame)),
+    }))
+    .sort((a, b) => (b.points[b.points.length - 1]?.at ?? 0) - (a.points[a.points.length - 1]?.at ?? 0));
 }
 
 /** 每个座位的名次；返回 null 表示这局没有可用的名次信息。 */

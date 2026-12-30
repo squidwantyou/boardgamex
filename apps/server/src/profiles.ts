@@ -4,7 +4,7 @@ import { AppError } from './errors.js';
 import { getGame } from './games/registry.js';
 import { relationOf } from './friends.js';
 import { isUserOnline } from './presence.js';
-import { listRatings, ratingChangesForUser } from './ratings.js';
+import { listRatings, ratingChangesForUser, ratingHistoryForUser } from './ratings.js';
 
 interface UserProfileRow {
   id: string;
@@ -247,6 +247,7 @@ export function getPlayerProfile(
     },
     stats,
     ratings: listRatings(userId),
+    ratingHistory: ratingHistoryForUser(userId),
     matches: matches.slice(offset, offset + limit),
     relation,
     online,

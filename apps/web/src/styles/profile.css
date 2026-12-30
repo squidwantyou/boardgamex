@@ -508,9 +508,45 @@
   border-top: 0;
 }
 
+.profile-page .elo-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+
 .profile-page .elo-game {
   font-family: var(--serif);
   font-size: 16px;
+}
+
+.profile-page .elo-spark {
+  display: block;
+  width: 112px;
+  height: 26px;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.profile-page .elo-spark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.profile-page .elo-spark circle {
+  fill: currentColor;
+}
+
+.profile-page .elo-spark.is-up {
+  color: var(--ok);
+}
+
+.profile-page .elo-spark.is-down {
+  color: var(--danger);
 }
 
 .profile-page .elo-rating {

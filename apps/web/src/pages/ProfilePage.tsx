@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { FriendRelation, ProfileMatch, ProfileResult, PlayerProfile } from '@bgx/protocol';
+import type { FriendRelation, ProfileMatch, ProfileResult, PlayerProfile, RatingHistoryPoint } from '@bgx/protocol';
 import { api, ApiError, errorMessage, setCachedMe } from '../lib/api';
 import { useMe } from '../hooks/useMe';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -33,6 +33,44 @@ function profileDescription(profile: PlayerProfile | null): string {
   const solo = profile.stats.solo > 0 ? `，${profile.stats.solo} 次单人挑战` : '';
   const aborted = profile.stats.aborted > 0 ? `，${profile.stats.aborted} 局中止` : '';
   return `${profile.user.name} 的 BGX 主页：共 ${profile.stats.total} 局，${profile.stats.wins} 胜 ${profile.stats.losses} 负 ${profile.stats.draws} 和${solo}${aborted}。`;
+}
+
+/** 个人主页 Elo 走势小图：至少 2 个结算点才显示，宽度固定，桌面/手机都能放在游戏名下面。 */
+function EloSparkline({ points }: { points: RatingHistoryPoint[] }) {
+  if (points.length < 2) return null;
+  const width = 112;
+  const height = 26;
+  const pad = 3;
+  const values = points.map((point) => point.rating);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const coords = points.map((point, index) => ({
+    x: pad + (index / (points.length - 1)) * (width - pad * 2),
+    y: pad + (1 - (point.rating - min) / span) * (height - pad * 2),
+  }));
+  const first = points[0]!;
+  const last = points[points.length - 1]!;
+  const lastCoord = coords[coords.length - 1]!;
+  const trend = last.rating >= first.rating ? 'is-up' : 'is-down';
+  const path = coords
+    .map((coord, index) => `${index === 0 ? 'M' : 'L'}${coord.x.toFixed(1)} ${coord.y.toFixed(1)}`)
+    .join(' ');
+  const label = `近 ${points.length} 场 Elo 走势：${first.rating} → ${last.rating}`;
+  return (
+    <svg
+      className={`elo-spark ${trend}`}
+      viewBox={`0 0 ${width} ${height}`}
+      width={width}
+      height={height}
+      role="img"
+      aria-label={label}
+    >
+      <title>{label}</title>
+      <path d={path} />
+      <circle cx={lastCoord.x.toFixed(1)} cy={lastCoord.y.toFixed(1)} r="2" />
+    </svg>
+  );
 }
 
 interface HistoryGroup {
@@ -309,6 +347,9 @@ export function ProfilePage() {
   const isMe = me?.id === profile.user.id;
   const stats = profile.stats;
   const groups = groupHistory(profile.matches);
+  const ratingHistoryByGame = new Map(
+    profile.ratingHistory.map((entry) => [entry.gameId, entry.points]),
+  );
   const hasMoreHistory = profile.matches.length < stats.total;
 
   async function loadMoreHistory() {
@@ -520,7 +561,10 @@ export function ProfilePage() {
         <ul className="elo-list">
           {profile.ratings.map((rating) => (
             <li key={rating.gameId}>
-              <span className="elo-game">{rating.gameName}</span>
+              <span className="elo-name">
+                <span className="elo-game">{rating.gameName}</span>
+                <EloSparkline points={ratingHistoryByGame.get(rating.gameId) ?? []} />
+              </span>
               <strong className={`elo-rating${rating.rating >= 1500 ? ' is-up' : ' is-down'}`}>
                 {rating.rating}
               </strong>
