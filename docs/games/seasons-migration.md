@@ -1243,3 +1243,11 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **代表对局预筛**：champion 当轮真正败局中，优先选「已被当前种群另一个 genome 赢过」的（按对方排名、分差），最多 3 个；子代 crossover+mutation 必须全赢才进下一代，否则重试（80 次上限，兜底取胜场最多）。若严格取 champion 3 个最接近败局，100 全量突变/100 crossover/每档 120 次 1/3/5/10 基因小突变全通过率均 0；改为可赢败局口径后探针 10/120，pilot screening 累计 100 次尝试、18 通过、兜底 0。
 - **pilot**（`data/evolve-v5/pilot-1`，pop10×160 局/基因组×4 代，seedBase 11M / 验证 12M，r6 验证 600 局）：基线（old-dice 起点）对 r6 **38.5%**；最终代最佳 `c60f6c78e3cafad0` **38.17%**（229W-370L-1D，avgMargin -12.22），**accepted=false**；最终最佳另对 r5（300 局 seedBase 690000）**41.33%**（1 failure）。四代训练整体胜率 38.75/45.63/37.5/33.75%，160 局/基因组噪声太大，本 pilot 只验证工程链路。
 - **验证/提交**：`pnpm test` **39 文件 / 197 tests 全过**；typecheck 新文件 0 错；AI 仓 `2901c06` 已推 main；宿主本文件 §62、`docs/bgx-worklog.md` 随本轮提交。**未部署**：线上仍 r5 `35b0508a95ab3909`、入口 `index-CN29D_Ig.js` / `index-Co2KI2zK.css` 不变；v5 仍无 planner（v4 planner 仍包 v3），无 checkpoint/worker。下次：定代表对局口径，放大训练局数/代数（可 af3 夜间），再考虑 checkpoint/worker。
+
+## 63. 2026-12-31 15:22 四季班/主人指示（T9.21 子项：放宽突变接受门，pilot-2，未部署）
+
+- 主人 14:54：不要求赢下失败对局，只要终局分数比突变前高就接受，试试。
+- **实现**（AI 仓 `c991f1c`）：`src/evo/evolve-v5.ts` 每槽位先 crossover 得 `preMutation`，再反复 mutation（≤80 次）。子代在代表对局上的**自己终局得分之和**（`result.scores[focusSeat]` 求和）> `preMutation` 同指标才接收；不看胜负/分差；80 次无通过取 delta 最大者兜底。代表对局口径保持不变（champion 当轮败局中已被当前种群其他 genome 赢过的，最多 3 个）。新增 `scoreOnBank` + 1 单测；旧全赢函数保留对照但 runner 不再用。
+- **pilot-2**（同 pilot-1 配置：pop10×160 局/基因组×4 代，seedBase 11M / 验证 12M，r5+r6 训练、r6 验证 600 局，hardSeedCount=3/attempts=80）：基线 old-dice 对 r6 **38.5%**；最终最佳 `ddb0f6d3a634dfd1` 对 r6 214W-386L=**35.67%**（avgMargin -13.75），**accepted=false**；对 r5（300 局 seedBase 690000）**40.67%**（0 failures）。四代训练 38.75/44.38/36.88/34.38%；screening 141 次 5 过 1 兜底、55 次 6 过、20 次 6 过（合计 216 次 17 过 1 兜底）。对照 pilot-1（全赢门）：100 次 18 过 0 兜底，最终对 r6 38.17%、对 r5 41.33%。
+- **观察**：新门在这个实现下通过率反而更低（17/216 vs 18/100），因为 `preMutation` 是两个精英的 crossover 子代，随机 mutation 通常改 ~68 个基因，得分经常低于它。160 局/基因组仍太小。下一轮需定：比较对象（preMutation/父本/champion）、指标（自己分数/分差/任意一局）、严格度（> vs >=）、代表对局数、mutation 幅度，并把每对手局数加到 400–640。
+- **验证/提交**：`pnpm test` **39 文件 / 198 tests 全过**；typecheck 新文件 0 错；未部署，线上仍 r5 `35b0508a95ab3909`、入口哈希不变；v5 仍无 planner/checkpoint/worker。宿主本文件 §63、`docs/bgx-worklog.md` 随本轮提交。
