@@ -745,3 +745,14 @@ curl -s localhost:8787/api/progress | head -c 300
 - 逐代 bestFitness：gen1 0.5218 → gen3 0.5339 → gen6 0.5373（峰值）→ gen12 0.5235；mean 0.4606 → 0.4837(gen3) → 0.4599(gen12)；末代 championWinRate 0.5436。
 - AI 仓 `790825e` 已推 main；宿主本文件 §0/§9 T9.21/§12 §58、`docs/bgx-worklog.md` 随本轮提交；未动 `bgx_seasons/src/**`、未部署。r6 无需回滚（r5 自 04:01 一直在线）。
 - 遗留：若要继续提升可加大每对手局数/降噪、更大 population/多起点、调整 fitness 口径；T9.2（#80 未复现）、T9.13（#102 待裁定）、T9.44（#169 待主人裁定）、T9.45（待主人裁定）；T8.x 不变，无新增框架需求。
+
+## 68. 2026-12-31 09:20 四季班/主人指示交接（T9.21 子项：停止 v3 系列，新 Genome v4 = prior + rollout planner，v3/r6 benchmark）
+
+- 主人 07:58 指示：「好，请停止在这个genome 系列上继续进化。接下来总结经验，设计一种新的genome 结构，进化，然后以v3，r6两个对手为benchmark。你要总结经验，把新的结构设计得强很多。」
+- 经验：v3 线性动作分 + 低秩交互停在 49–56%（r5 55.88%、r6 未过系列）；NN BC/PPO 最高 49.5%、NN value + 1-ply 更差（14.25% vs 15.5%）；整局 rollout 临时 24 局对 v3 冠军 22-2=91.7% → 新结构应是「完整 v3 prior + 搜索预算基因」。
+- 新结构（`bgx-seasons-ai`）：`src/policy/schema4.ts`（`GenomeV4Params`：`schema:4, policy:'planner-v4', prior:GenomeV3Params, planner:{candidateLimit,marginThreshold,playouts,minMonth,maxMonth}`）+ `src/policy/planner-v4.ts`（`PlannerPolicyV4 implements StateAwarePolicy`；play 阶段 prior 排序取候选、整局 rollout（common random numbers）、按终局分差选动作）+ `scripts/evaluate-v4.ts`（`pnpm evaluate:v4`）+ `scripts/evolve-v4.ts`（planner 基因 GA，`pnpm evolve:v4`）+ `test/schema4.test.ts`（4 例）。
+- 进化（本地 08:50–08:57，2 代 pop5 × 16 局，seedBase 620000，对手 v3 `e816f55f0506f071` + r6 `3db0625578f0c65f`）：起点 r5 包装 k2 `0b9624d4db16f7ad` 75%（12-4）；gen1 best **`b7c56992fb29ea26`**（planner 6/1000/1/12–35）**81.25%（13-3）**、margin 36.06；不搜（candidateLimit=1）37.5%。产物 `data/evolve-v4/{best,result,generation-0,generation-1}.json`（data/ 不入库）。
+- benchmark（独立 seedBase 630000、40 pairs、每对手 80 局、共 160 局，`data/evolve-v4/bench-v3-r6-agg.json`）：对 v3 **62-18 = 77.50%**（Wilson 67.2–85.3%）、对 r6 **63-17 = 78.75%**（Wilson 68.6–86.3%），合计 **125-35 = 78.125%**（Wilson 71.1–83.8%）、avgMargin **+40.925**、0 失败；相比 v3 系列 49–56% 是质变，训练 16 局 81.25% 与独立 160 局 78.125% 接近。
+- 成本/部署：160 局 4 workers 约 9 分钟（折合 ~13–14 s/局 CPU；v3 ~0.27 s/局，约 50×），**不部署**；线上 chushou 仍 r5 `35b0508a95ab3909`、入口 `index-CN29D_Ig.js` / CSS `index-Co2KI2zK.css` 不变。
+- 验证/提交：AI 仓 `pnpm test` 36 文件/177 tests 全过、typecheck 新文件 0 错（既有 4 文件旧错）；AI 仓 **`a925f60`** 已推 main（`docs/GENOME_V4_DESIGN.md` 新增，`docs/WORKLOG.md`、`docs/LEAGUE_EVOLUTION.md`、`README.md` 等）；宿主本文件 §0/§9 T9.21/§12 §59、`docs/bgx-worklog.md` 已更新；未动 `bgx_seasons/src/**`、未跑宿主 build/deploy、未整合 Angel-develop（尖端 `702bb3f` 不变）；开工核查 `TO_DS.md` 旧版/宿主单份、`feedback` inbox 清空 0 条。
+- 下次：更大样本验证（多 seed、每对手 400–1000 局）；若上线 chushou 先做延迟/并发评估，考虑 2-ply、学习价值截断、rollout 并行化、draft 搜索、prior+planner 联合进化。
