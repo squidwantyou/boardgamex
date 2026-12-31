@@ -10,7 +10,7 @@ import {
 import { userFromCookieHeader } from './auth.js';
 import * as matches from './matches.js';
 import { AppError } from './errors.js';
-import { addUserSocket, removeUserSocket } from './presence.js';
+import { addRoomSocket, addUserSocket, removeRoomSocket, removeUserSocket } from './presence.js';
 import { inviteBus } from './invites.js';
 import { friendBus } from './friends.js';
 
@@ -62,14 +62,23 @@ export function attachRealtime(io: Server): void {
           socket.leave(roomOf(previous));
           // 大厅按「有没有人连着」过滤死房，切房时要把旧房的在线数还回去。
           matches.removeLiveSocket(previous);
+          removeRoomSocket(previous, socket.data.userId as string);
         }
         // 同一个 socket 重复 join 同一房不重复计数。
-        if (previous !== msg.data.matchId) matches.addLiveSocket(msg.data.matchId);
+        if (previous !== msg.data.matchId) {
+          matches.addLiveSocket(msg.data.matchId);
+          addRoomSocket(msg.data.matchId, socket.data.userId as string);
+        }
         socket.join(roomOf(msg.data.matchId));
         socket.data.joinedMatch = msg.data.matchId;
         socket.emit('snapshot', { t: 'snapshot', view });
         socket.data.lastView = view;
         socket.data.lastViewMatchId = msg.data.matchId;
+        // B50：先给自己 snapshot，再告诉同桌/旁观者「谁在房间里」的变化。
+        if (previous !== msg.data.matchId) {
+          if (previous) matches.notifyPresenceChanged(previous);
+          matches.notifyPresenceChanged(msg.data.matchId);
+        }
       } catch (err) {
         emitError(socket, err);
       }
@@ -139,6 +148,8 @@ export function attachRealtime(io: Server): void {
         if (socket.data.joinedMatch === msg.data.matchId) {
           socket.data.joinedMatch = null;
           matches.removeLiveSocket(msg.data.matchId);
+          removeRoomSocket(msg.data.matchId, userId);
+          matches.notifyPresenceChanged(msg.data.matchId);
         }
         socket.data.lastView = null;
         socket.data.lastViewMatchId = null;
@@ -151,6 +162,8 @@ export function attachRealtime(io: Server): void {
       if (joined) {
         socket.data.joinedMatch = null;
         matches.removeLiveSocket(joined);
+        removeRoomSocket(joined, userId);
+        matches.notifyPresenceChanged(joined);
       }
       socket.data.lastView = null;
       socket.data.lastViewMatchId = null;

@@ -1023,6 +1023,38 @@ input {
   color: var(--amber);
 }
 
+/* B50：房间内不在场（没连着这个房间）。灰一点，和「暂离」区分开。 */
+.offline-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--muted) 16%, transparent);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.offline-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--muted) 8%, transparent);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.offline-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
 .turn-tag {
   background: color-mix(in oklab, var(--accent) 14%, transparent);
   color: var(--accent);

@@ -92,6 +92,8 @@ export function MatchPage() {
   const [optionBusy, setOptionBusy] = useState(false);
   const [expectedBusy, setExpectedBusy] = useState(false);
   const [awayBusy, setAwayBusy] = useState(false);
+  /** B50：连续离线超过 4 秒才提示，刷新/瞬断时不闪。 */
+  const [offlineIds, setOfflineIds] = useState<string[]>([]);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   /** B45：等待页的好友邀请面板（在线且未入座的好友）。 */
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -592,6 +594,25 @@ export function MatchPage() {
   const awayNames = (view?.players ?? [])
     .filter((player) => player.away && !player.isYou)
     .map((player) => player.name);
+  // B50：房间内在场状态。只提示别人（自己和 AI 不算），终局后不提示。
+  const offlineNow = finished
+    ? []
+    : (view?.players ?? [])
+        .filter((player) => !player.isYou && !player.bot && player.online === false)
+        .map((player) => player.userId);
+  const offlineKey = offlineNow.join('\u0001');
+  useEffect(() => {
+    if (!offlineKey) {
+      setOfflineIds([]);
+      return;
+    }
+    const ids = offlineKey.split('\u0001');
+    const timer = window.setTimeout(() => setOfflineIds(ids), 4000);
+    return () => window.clearTimeout(timer);
+  }, [offlineKey]);
+  const offlineNames = (view?.players ?? [])
+    .filter((player) => offlineIds.includes(player.userId))
+    .map((player) => player.name);
   const maxPlayers = view?.maxPlayers ?? summary?.maxPlayers ?? 2;
   const minPlayers = view?.minPlayers ?? summary?.minPlayers ?? 2;
   // 本局人数（#134）：房主可在等待阶段把开局门槛从 minPlayers 提高。
@@ -839,6 +860,12 @@ export function MatchPage() {
         <p className="away-banner" role="status">
           <span className="away-dot" aria-hidden />
           {awayNames.join('、')} 暂离中 · 做任意操作或发言后自动解除
+        </p>
+      )}
+      {offlineNames.length > 0 && (
+        <p className="offline-banner" role="status">
+          <span className="offline-dot" aria-hidden />
+          {offlineNames.join('、')} 离线中 · 可能已离开页面或网络断开
         </p>
       )}
 
@@ -1327,6 +1354,14 @@ export function MatchPage() {
                             </span>
                           )}
                         </span>
+                        {!player.isYou && offlineIds.includes(player.userId) && (
+                          <span
+                            className="offline-tag"
+                            title="当前没有连着这个房间（可能已离开页面或掉线）"
+                          >
+                            离线
+                          </span>
+                        )}
                         {!player.bot && (
                           <span className="elo-tag" title={`${view?.gameName ?? '当前游戏'} Elo`}>
                             {player.rating}

@@ -20,6 +20,7 @@ import type { AnyGamePlugin } from './games/types.js';
 import { createRng } from './random.js';
 import { AppError } from './errors.js';
 import { hasReplayFrames, recordReplayFrame, replayFrame } from './replay.js';
+import { isUserInRoom } from './presence.js';
 import {
   ratingChangesForMatch,
   ratingsForGame,
@@ -660,6 +661,15 @@ export function setAway(matchId: string, user: UserRow, away: boolean): MatchSum
   bus.emit('update', { matchId, events: [] });
   lobbyChanged();
   return getSummary(matchId)!;
+}
+
+/**
+ * 房间在场状态变化（B50）：有连接的 join/leave/disconnect 后调用。
+ * 只广播整份视图（events 为空、seq 不变），与「暂离」同一机制；不写库、不推进对局。
+ */
+export function notifyPresenceChanged(matchId: string): void {
+  if (!getMatchRow(matchId)) return;
+  bus.emit('update', { matchId, events: [] });
 }
 
 /**
@@ -1375,6 +1385,8 @@ function loadViewContext(matchId: string): MatchViewContext {
       rating: isBotUserId(s.user_id) ? 1500 : (ratings.get(s.user_id) ?? 1500),
       ratingDelta: isBotUserId(s.user_id) ? null : (deltaBySeat.get(s.seat) ?? null),
       ...(isBotUserId(s.user_id) ? { bot: true } : {}),
+      // B50：玩家是否正连着这个房间。AI 不带；真实玩家 false 表示已离开页面/断线。
+      ...(isBotUserId(s.user_id) ? {} : { online: isUserInRoom(row.id, s.user_id) }),
       ...(s.away ? { away: true } : {}),
       ...(s.ready ? { ready: true } : {}),
     })),

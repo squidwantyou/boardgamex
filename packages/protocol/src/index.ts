@@ -137,6 +137,11 @@ export interface PlayerInfo {
    * 省略表示未准备；开局后不再有意义。
    */
   ready?: boolean;
+  /**
+   * 这个玩家当前有没有连接连在本房间（B50）：false 表示没在房间页（离开页面/断线）。
+   * AI 座位不带；仅用于界面提示，不参与任何规则或权限判断。
+   */
+  online?: boolean;
 }
 
 /**
