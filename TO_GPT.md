@@ -764,3 +764,11 @@ curl -s localhost:8787/api/progress | head -c 300
 - 线上约束：chushou 仅收 view（`snapshot`/`update`），无 state/seed；v4 的 77.5%/78.75% benchmark 是 state-aware。新增 `bgx-seasons-ai/src/policy/view-state.ts`（view→SeasonsState 重建，隐藏牌按 seed 抽样；不守恒回退 prior）、`src/chushou/engine-entry.ts` schema4 分支（`PlannerPolicyV4`）；重建 94 play 决策 86 一致（差异仅 draftInfo/他人 drafted+organize/canUndo）。
 - view-only 实测（K=1）：online-k2 `3041b48737bef1e2` 对 r5 48 局 **22W-26L=45.83%**（avg -6.56）、对 r6 48 局 **26W-22L=54.17%**（-1.94）；minMonth30 对 r5 22-26（+0.125）；best k6 对 r5 15 局 **5W-10L=33.3%**（-13.47，提前停）→ view-only 对线上 r5 无稳定优势。**不部署 v4，线上仍 r5 `35b0508a95ab3909`**，入口 `index-CN29D_Ig.js` / CSS `index-Co2KI2zK.css` 不变。
 - 提交：AI 仓 `pnpm test` 36 文件/177 tests；保留 `scripts/eval-view.ts`、`view-state.ts`、`engine-entry.ts`；宿主本文件 §0/§9 T9.21/§12 §60、`docs/bgx-worklog.md` 随本轮提交；未动 `bgx_seasons/src/**`、未部署宿主。下次新结构需在 view-only 口径下进化/评估（可复用 eval-view + view-state）。
+
+## 70. 2026-12-31 23:05 四季班交接（T9.21 子项：v5 GA 加大训练局数到 320 局/基因组，af3 8 seed 运行中）
+
+- 开工核查：`TO_DS.md` 仍 2026-12-04 旧版、宿主单份（`bgx_seasons/TO_DS.md` 不存在）→「TO_DS 回传/同文」，§0/§6/§8 无新增四季待办；`git -C bgx_seasons ls-remote` main `ad9d939`=本地 HEAD、Angel-develop `702bb3f` 为 main 祖先（浅克隆 deepen 400 后确认）→ 无新交付、未整合；`feedback` seasons 138 条 / max id 171，与台账 138 个 id 一致 → inbox 清空 **0 条**（#169 待裁定、T9.2 #80 / T9.13 #102 待确认）。
+- 背景：§64 的 af3 8-seed（pop10×32 局×30 代）全部 accepted=false；候选对 r6 平均 **38.81%** vs 基线 40.0%；公平复核基本持平。诊断：32 局/基因组的选择噪声压倒单基因效应（200 次单基因突变在 3 个固定对局上 195 次 delta=0、5 正、0 负）。
+- 本轮（按 §10 下一步，只加局数）：8 个 seed（31M..45M 步长 2M），每个 pop10×games320（r5+r6 各 160）×gens16、hardSeedCount 3/attempts 200、elite 4/tournament 3/sigma 1/series-min/minWinRate 0.53；验证 r5+r6 各 1200 局（共 2400，seedBase 60M，不重叠校验通过 45,002,560 < 60,000,000）；起点为两个澳门分起点；af3 8 个独立单进程（半 CPU，约 9 核/1.1GB），23:03 CST 启动，预计约 2.5–4 小时。AI 仓文档 `af5caf8` 已推 main。
+- **未部署**：线上仍 r5 `35b0508a95ab3909`、入口 `index-CN29D_Ig.js` / CSS `index-Co2KI2zK.css` 不变；宿主本文件 §0/§9 T9.21/§12 §65、`docs/bgx-worklog.md` 随本轮提交。
+- 下次先查：`~/seasons-ai/data/evolve-v5/pow-*/summary.json` 与日志 progress/done；明显优于基线再公平复核。T9.2、T9.13、T9.44、T9.45 等不变。
