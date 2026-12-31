@@ -756,3 +756,10 @@ curl -s localhost:8787/api/progress | head -c 300
 - 成本/部署：160 局 4 workers 约 9 分钟（折合 ~13–14 s/局 CPU；v3 ~0.27 s/局，约 50×），**不部署**；线上 chushou 仍 r5 `35b0508a95ab3909`、入口 `index-CN29D_Ig.js` / CSS `index-Co2KI2zK.css` 不变。
 - 验证/提交：AI 仓 `pnpm test` 36 文件/177 tests 全过、typecheck 新文件 0 错（既有 4 文件旧错）；AI 仓 **`a925f60`** 已推 main（`docs/GENOME_V4_DESIGN.md` 新增，`docs/WORKLOG.md`、`docs/LEAGUE_EVOLUTION.md`、`README.md` 等）；宿主本文件 §0/§9 T9.21/§12 §59、`docs/bgx-worklog.md` 已更新；未动 `bgx_seasons/src/**`、未跑宿主 build/deploy、未整合 Angel-develop（尖端 `702bb3f` 不变）；开工核查 `TO_DS.md` 旧版/宿主单份、`feedback` inbox 清空 0 条。
 - 下次：更大样本验证（多 seed、每对手 400–1000 局）；若上线 chushou 先做延迟/并发评估，考虑 2-ply、学习价值截断、rollout 并行化、draft 搜索、prior+planner 联合进化。
+
+## 69. 2026-12-31 09:45 四季班/主人指示交接（T9.21 子项：v4 线上 view-only 复核，不部署）
+
+- 主人 09:11：「新genome多少参数呀，这么明显强的话就部署上吧，线上很慢的」；**参数**：best.json prior 数值 2701 + planner 5 = **2708 数值 / 2704 可进化基因**。
+- 线上约束：chushou 仅收 view（`snapshot`/`update`），无 state/seed；v4 的 77.5%/78.75% benchmark 是 state-aware。新增 `bgx-seasons-ai/src/policy/view-state.ts`（view→SeasonsState 重建，隐藏牌按 seed 抽样；不守恒回退 prior）、`src/chushou/engine-entry.ts` schema4 分支（`PlannerPolicyV4`）；重建 94 play 决策 86 一致（差异仅 draftInfo/他人 drafted+organize/canUndo）。
+- view-only 实测（K=1）：online-k2 `3041b48737bef1e2` 对 r5 48 局 **22W-26L=45.83%**（avg -6.56）、对 r6 48 局 **26W-22L=54.17%**（-1.94）；minMonth30 对 r5 22-26（+0.125）；best k6 对 r5 15 局 **5W-10L=33.3%**（-13.47，提前停）→ view-only 对线上 r5 无稳定优势。**不部署 v4，线上仍 r5 `35b0508a95ab3909`**，入口 `index-CN29D_Ig.js` / CSS `index-Co2KI2zK.css` 不变。
+- 提交：AI 仓 `pnpm test` 36 文件/177 tests；保留 `scripts/eval-view.ts`、`view-state.ts`、`engine-entry.ts`；宿主本文件 §0/§9 T9.21/§12 §60、`docs/bgx-worklog.md` 随本轮提交；未动 `bgx_seasons/src/**`、未部署宿主。下次新结构需在 view-only 口径下进化/评估（可复用 eval-view + view-state）。
