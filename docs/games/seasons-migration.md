@@ -1251,3 +1251,14 @@ function randInt(state: S, n: number): [number, S]   // 返回新 state（cursor
 - **pilot-2**（同 pilot-1 配置：pop10×160 局/基因组×4 代，seedBase 11M / 验证 12M，r5+r6 训练、r6 验证 600 局，hardSeedCount=3/attempts=80）：基线 old-dice 对 r6 **38.5%**；最终最佳 `ddb0f6d3a634dfd1` 对 r6 214W-386L=**35.67%**（avgMargin -13.75），**accepted=false**；对 r5（300 局 seedBase 690000）**40.67%**（0 failures）。四代训练 38.75/44.38/36.88/34.38%；screening 141 次 5 过 1 兜底、55 次 6 过、20 次 6 过（合计 216 次 17 过 1 兜底）。对照 pilot-1（全赢门）：100 次 18 过 0 兜底，最终对 r6 38.17%、对 r5 41.33%。
 - **观察**：新门在这个实现下通过率反而更低（17/216 vs 18/100），因为 `preMutation` 是两个精英的 crossover 子代，随机 mutation 通常改 ~68 个基因，得分经常低于它。160 局/基因组仍太小。下一轮需定：比较对象（preMutation/父本/champion）、指标（自己分数/分差/任意一局）、严格度（> vs >=）、代表对局数、mutation 幅度，并把每对手局数加到 400–640。
 - **验证/提交**：`pnpm test` **39 文件 / 198 tests 全过**；typecheck 新文件 0 错；未部署，线上仍 r5 `35b0508a95ab3909`、入口哈希不变；v5 仍无 planner/checkpoint/worker。宿主本文件 §63、`docs/bgx-worklog.md` 随本轮提交。
+
+## 64. 2026-12-31 17:52 四季班/主人决定（T9.21 子项：mutation-only/单基因 GA 的 af3 8-seed 长局，未部署）
+
+- 主人 15:24 决定：① 只 mutation，不用 crossover；② 仍以终局分数更高为接受判定；③ 每次只改一个基因；④ 增加迭代、减少每次内部对局数；训练放 62GB 内存的 af3。
+- **实现**（AI 仓 `5c7a485`）：`mutateOneGeneV5`（按 per-gene mutationProbability 加权选 1 个基因、整数阈值 ±1）；runner 删除 crossover，“突变前”= tournament 父本；初始/补齐/兜底全改单基因；GA RNG 加 `trainSeedBase` 让多个 seed 独立；`pnpm build:v5-ga` → 929K 单文件 bundle（af3 无 node_modules）。`pnpm test` **39 文件 / 199 tests 全过**。
+- **af3 配置**：8 个 seed（训练 seedBase 13M/15M/…/27M），每个 `pop10 / games32（r5+r6 各16）/ gens30 / hardSeedCount3 / attempts200`；r6 验证 600 局，所有 seed 共用 seedBase 30M。耗时 91–129 分钟，全部正常完成。
+- **结果**：全部 `accepted=false`。基线（old-dice）对 r6 = 240-358-2 = **40.0%**；候选对 r6 分别为 13m 36.00%、15m 40.17%、17m 38.67%、19m 42.00%、21m 39.83%、23m 36.17%、25m 40.00%、27m 37.67%，平均 **38.81%**（低于基线；最高 19m 42% 的 Wilson 下界约 38.1%）。预筛合计 **120,643 次尝试 / 1,079 通过 / 313 兜底**（通过率 0.89%；1,392 个子代中 22.5% 兜底）。训练 champion 胜率在 6.25%–75% 间乱跳（32 局噪声），最高 bestFitness 多出现在早期代后回落。
+- **公平复核**（19m `529881294f5c0fdc` 与基线同 seedBase 700000，各对 r5/r6 300 局）：候选 36.00%/36.00%，基线 36.33%/34.33%，**基本持平**；30M 上的 42% 是训练选择/小样本偶然。
+- **诊断**：old-dice 起点、r6、3 个固定对局，200 次单基因突变中 **195 次 delta=0、5 正、0 负**——单基因改动通常不影响这几个对局，“严格更高”把中性突变全部拒掉；这也是通过率只有 ~0.9% 的原因。
+- **结论/下一步**：mutation-only + 单基因 + 32 局/基因组在这个规模下不产生更强基因组；每对手仅 16 局、选择在拟合当轮种子。下一步应把训练局数加到 ≥300–600 局/基因组（或固定大验证集）、再评估接受门的口径；可继续用 af3 夜间。**未部署**：线上仍 r5 `35b0508a95ab3909`、入口 `index-CN29D_Ig.js` 不变；v5 仍无 planner/checkpoint/worker。
+- 文档/提交：AI 仓 `9ac06d9`（§10），宿主本文件 §64、`docs/bgx-worklog.md` 随本轮提交。
