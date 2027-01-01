@@ -284,11 +284,19 @@ export function Preview() {
                   const names = match.players.map((p) => p.name).join(' · ');
                   return (
                     <li key={match.id}>
-                      <Link to={`/m/${match.id}`} className="pv-mine-chip" title={names || undefined}>
+                      <Link
+                        to={`/m/${match.id}`}
+                        className={`pv-mine-chip${match.yourTurn ? ' is-turn' : ''}`}
+                        title={names || undefined}
+                      >
                         <i className={`pv-dot${waiting ? '' : ' is-live'}`} aria-hidden />
                         <b>{match.gameName}</b>
                         <span>
-                          {waiting ? `等人 ${match.playerCount}/${match.expectedPlayers}` : '进行中'}
+                          {waiting
+                            ? `等人 ${match.playerCount}/${match.expectedPlayers}`
+                            : match.yourTurn
+                              ? '轮到你'
+                              : '进行中'}
                           {match.visibility === 'private' ? ' · 私密' : ''}
                         </span>
                         <em>{waiting ? '回到房间 ↗' : '回到对局 ↗'}</em>

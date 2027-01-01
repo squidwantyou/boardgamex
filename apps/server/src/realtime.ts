@@ -193,6 +193,30 @@ export function attachRealtime(io: Server): void {
   friendBus.on('friend', (payload: { toUserId: string; notice: FriendNotice }) => {
     io.to(userRoomOf(payload.toUserId)).emit('friend', { t: 'friend', notice: payload.notice });
   });
+
+  // B51：「轮到你」点对点提醒。只推给行动权刚转到的真人玩家（AI/自己连走不推），
+  // 不落库；玩家不在线也没关系，大厅与对局页都按当前状态兜底。
+  matches.bus.on(
+    'turn',
+    (payload: {
+      matchId: string;
+      userId: string;
+      seat: number;
+      gameId: string;
+      gameName: string;
+    }) => {
+      io.to(userRoomOf(payload.userId)).emit('turn', {
+        t: 'turn',
+        notice: {
+          matchId: payload.matchId,
+          gameId: payload.gameId,
+          gameName: payload.gameName,
+          seat: payload.seat,
+          createdAt: Date.now(),
+        },
+      });
+    },
+  );
 }
 
 async function broadcastUpdate(io: Server, matchId: string, events: GameEvent[]): Promise<void> {

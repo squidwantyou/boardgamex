@@ -713,6 +713,27 @@ body.pv-body {
 .pv-mine-chip .pv-dot.is-live {
   background: var(--pv-ink-soft);
 }
+/* B51：轮到你 —— 朱红描边 + 呼吸点，在大厅一眼认出该回哪一局 */
+.pv-mine-chip.is-turn {
+  border-color: var(--pv-accent);
+}
+.pv-mine-chip.is-turn b,
+.pv-mine-chip.is-turn span {
+  color: var(--pv-accent);
+}
+.pv-mine-chip.is-turn .pv-dot {
+  background: var(--pv-accent);
+  animation: pv-turn-pulse 1.4s ease-in-out infinite;
+}
+@keyframes pv-turn-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
 
 /* ---------- 房间 ---------- */
 .pv-rooms {

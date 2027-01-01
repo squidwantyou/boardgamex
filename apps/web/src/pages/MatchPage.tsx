@@ -575,11 +575,14 @@ export function MatchPage() {
   const metaGameName = view?.gameName ?? summary?.gameName;
   // 大厅 / 等待页 / 对局页共用的元信息：四季用协议目录的轻量 meta，不加载 Panel。
   const gameInfo = getGameUiMeta(metaGameId);
+  // B51：轮到自己行动时给标签页标题加「轮到你」，切到别的标签也能看到提醒。
+  const myTurn =
+    view?.status === 'active' && view.you.seat !== null && view.currentSeat === view.you.seat;
   usePageMeta(
     notFound
       ? '房间不存在 · BGX'
       : metaGameId
-        ? `${metaGameName ?? '对局'} · 房间 #${matchId} · BGX`
+        ? `${myTurn ? '轮到你 · ' : ''}${metaGameName ?? '对局'} · 房间 #${matchId} · BGX`
         : `房间 #${matchId} · BGX`,
     notFound
       ? '这个房间不存在或已经结束。'

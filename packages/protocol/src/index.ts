@@ -247,6 +247,11 @@ export interface MatchSummary {
   tournament?: MatchTournamentInfo | null;
   /** 创建对局时带上的备注；无则空串 */
   note?: string;
+  /**
+   * 仅 `GET /api/matches` 的 `mine`（我坐着的等待/进行中房间）会带：
+   * 进行中且现在轮到「我」行动时为 true（B51）。公开房间列表、等待房不带。
+   */
+  yourTurn?: boolean;
 }
 
 export interface ReplayRound {
@@ -295,6 +300,20 @@ export interface FriendNotice {
   kind: 'request' | 'accepted' | 'declined' | 'removed';
   fromId: string;
   fromName: string;
+  createdAt: number;
+}
+
+/**
+ * 「轮到你」提醒（B51）：对局里行动权转到某位真人玩家时，点对点推给该玩家。
+ * 不落库、不排队；对方不在线就收不到（大厅/对局页有各自的当前状态兜底）。
+ */
+export interface TurnNotice {
+  matchId: string;
+  gameId: string;
+  gameName: string;
+  /** 轮到行动的座位下标（0 起） */
+  seat: number;
+  /** 发出提醒的毫秒时间戳 */
   createdAt: number;
 }
 
@@ -641,5 +660,6 @@ export type ServerMessage =
   | { t: 'chat'; message: ChatMessage }
   | { t: 'invite'; invite: MatchInvite }
   | { t: 'friend'; notice: FriendNotice }
+  | { t: 'turn'; notice: TurnNotice }
   | { t: 'rematch'; matchId: string }
   | { t: 'error'; code: string; message: string; actionId?: string };

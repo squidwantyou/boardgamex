@@ -1313,6 +1313,29 @@ export function applyAction(
     }
   }
   bus.emit('update', { matchId, events, seq: nextSeq, winner });
+  // B51：行动权换到另一位真人玩家时点对点提醒「轮到你」。
+  // 放在 update 之后：客户端先拿到新视图再弹提醒；同一玩家连续行动（轮次没换）、
+  // 对局结束、轮到 AI 都不提醒。引擎 turn() 抛错不能影响已经提交的动作。
+  if (!finished) {
+    try {
+      const beforeTurn = engine.turn(state);
+      const afterTurn = engine.turn(result.state);
+      if (afterTurn !== null && afterTurn !== beforeTurn) {
+        const target = listSeats(matchId).find((entry) => entry.seat === afterTurn);
+        if (target && !isBotUserId(target.user_id)) {
+          bus.emit('turn', {
+            matchId,
+            userId: target.user_id,
+            seat: afterTurn,
+            gameId: row.game_id,
+            gameName: engine.meta.name,
+          });
+        }
+      }
+    } catch (error) {
+      console.error('[bgx] turn notice failed', { matchId, error });
+    }
+  }
   // 终局后会从大厅消失；每步动作本身不需要大厅推送。
   if (finished) lobbyChanged();
   scheduleBots(matchId, 250);
@@ -1526,6 +1549,8 @@ interface SummaryRow {
   tournament_id: string | null;
   tournament_fixture_id: string | null;
   note: string;
+  /** 仅「你的对局」查询会取：进行中房间的最新状态，用于算 yourTurn（B51） */
+  state?: string;
 }
 
 /** 对局上挂的比赛信息；普通对局返回 null。 */
@@ -1716,6 +1741,7 @@ export function listMatchesForUser(userId: string, limit = 12): MatchSummary[] {
     .prepare(
       `SELECT m.id, m.game_id, m.host_id, m.status, m.visibility, m.created_at, m.started_at, m.ended_at,
               m.expected_players, m.options, m.teams,
+              CASE WHEN m.status = 'active' THEN m.state ELSE NULL END AS state,
               m.tournament_id, m.tournament_fixture_id, m.note
          FROM matches m
          JOIN match_seats s ON s.match_id = m.id
@@ -1726,7 +1752,34 @@ export function listMatchesForUser(userId: string, limit = 12): MatchSummary[] {
     )
     .all(userId, limit) as unknown as SummaryRow[];
   const seats = seatsForMatches(rows.map((row) => row.id));
-  return rows.map((row) => summaryOf(row, seats.get(row.id) ?? []));
+  return rows.map((row) => {
+    const matchSeats = seats.get(row.id) ?? [];
+    const summary = summaryOf(row, matchSeats);
+    markYourTurn(row, summary, matchSeats, userId);
+    return summary;
+  });
+}
+
+/**
+ * B51：大厅「你的对局」里标出「轮到你」。
+ * 只在进行中的房间、且引擎给出的当前行动座位就是自己时置 true；
+ * 队内/坏状态/引擎抛错一律不标记，绝不影响大厅列表本身。
+ */
+function markYourTurn(
+  row: SummaryRow,
+  summary: MatchSummary,
+  seats: SeatRow[],
+  userId: string,
+): void {
+  if (row.status !== 'active' || !row.state) return;
+  const seat = seats.find((entry) => entry.user_id === userId)?.seat;
+  if (seat === undefined) return;
+  try {
+    const engine = getGame(row.game_id);
+    if (engine.turn(JSON.parse(row.state)) === seat) summary.yourTurn = true;
+  } catch {
+    // 老局/坏状态/未知游戏：不标记即可，大厅列表照旧返回。
+  }
 }
 
 /**

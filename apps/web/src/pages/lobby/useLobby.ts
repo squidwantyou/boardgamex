@@ -116,6 +116,8 @@ export function useLobby() {
       socket.on('disconnect', onDisconnect);
       socket.on('connect_error', onConnectError);
       socket.on('lobby', onLobby);
+      // B51：对手走完一步、行动权转到我时立刻刷新「你的对局」，让「轮到你」不用等轮询。
+      socket.on('turn', onLobby);
       socket.connect();
     }
 
